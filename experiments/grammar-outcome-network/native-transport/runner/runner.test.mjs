@@ -87,7 +87,7 @@ test('published changelog fragments can be absent without allowing any other mis
     /frozen Git blob identity/u);
 });
 
-test('shared JavaScript dependencies accept both released roots and refuse every other byte change',()=>{
+test('shared JavaScript dependencies accept qualified releases and refuse every other byte change',()=>{
   const repository = fileURLToPath(new URL('../../../../', import.meta.url));
   const manifest = 'js/package.json';
   const lockfile = 'js/package-lock.json';
@@ -95,8 +95,10 @@ test('shared JavaScript dependencies accept both released roots and refuse every
     [file, Buffer.from(git(repository, ['show', `${commit}:${file}`]))]));
   const verify = files => verifySharedJavaScriptDependencies(repository, {readWorking: (_directory, file) => files[file]});
   const released = readRelease('8fd7c884ecf8467fd85b6fd8b7db465b0e9b0a18');
+  const majorRelease = readRelease('9fa94f32437f0d5145fca59e63e7eed1f377f9f5');
   verify(readRelease(overlayPolicy.baseCommit));
   verify(released);
+  verify(majorRelease);
   verifySharedJavaScriptDependencies(repository);
 
   const edit = (file, mutate) => {
@@ -110,8 +112,12 @@ test('shared JavaScript dependencies accept both released roots and refuse every
     document.packages[''].version = '1.1.1';
   });
   verify({...patchManifest, [lockfile]: patchLockfile[lockfile]});
-  for (const version of ['2.0.0', '1.1.1-rc.0', '1.1.1\n']) {
+  for (const version of ['2.0.0', '2.0.1', '1.1.1-rc.0', '1.1.1\n']) {
     assert.throws(() => verify(edit(manifest, document => {document.version = version;})), /uncovered JavaScript package version/u);
+  }
+  for (const file of [manifest, lockfile]) {
+    const altered = Buffer.concat([majorRelease[file], Buffer.from('\n')]);
+    assert.throws(() => verify({...majorRelease, [file]: altered}), /uncovered JavaScript package version/u);
   }
   assert.throws(() => verify(edit(manifest, document => {document.dependencies['links-notation'] = '0.23.0';})), /frozen input/u);
   assert.throws(() => verify(edit(lockfile, document => {document.packages['node_modules/links-notation'].version = '0.23.0';})), /frozen input/u);
