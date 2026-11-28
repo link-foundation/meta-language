@@ -76,8 +76,7 @@ function pointerPart(key) {
   return key.replaceAll('~', '~0').replaceAll('/', '~1');
 }
 
-function missingRequiredProperties(value, schema) {
-  const issues = [];
+function collectMissingRequiredProperties(value, schema, issues) {
   const pending = [[value, schema, '']];
   while (pending.length) {
     const [item, rule, pointer] = pending.pop();
@@ -105,7 +104,6 @@ function missingRequiredProperties(value, schema) {
       }
     }
   }
-  return issues;
 }
 
 function collectEdits(tree, bytes, offset, allow, edits, fromProse = false) {
@@ -226,8 +224,8 @@ export function recoverJson(text, options = {}) {
     value = parseValue(recovered);
     if (value === undefined) return refuse({ start: 0, end: bytes.length });
   }
-  const missing = missingRequiredProperties(value, schema);
-  issues.push(...missing);
-  const complete = missing.length === 0 && !edits.some(({ kind }) => kind === 'closeOpenContainers');
+  const issueCount = issues.length;
+  collectMissingRequiredProperties(value, schema, issues);
+  const complete = issues.length === issueCount && !edits.some(({ kind }) => kind === 'closeOpenContainers');
   return { text: recovered, value, edits, complete, issues };
 }

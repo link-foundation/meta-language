@@ -52,6 +52,21 @@ test('unknown allow-list operations and non-Unicode source are rejected', () => 
   assert.throws(() => recoverJson('\ud800'), TypeError);
 });
 
+test('JSON recovery reports every missing property in a large required list', () => {
+  const required = Array.from({ length: 150_000 }, (_, index) => `field${index}`);
+  const result = recoverJson('{}', { schema: { required } });
+  assert.equal(result.text, '{}');
+  assert.deepEqual(result.value, {});
+  assert.deepEqual(result.edits, []);
+  assert.equal(result.complete, false);
+  assert.equal(result.issues.length, required.length);
+  for (const [index, issue] of result.issues.entries()) {
+    assert.equal(issue.kind, 'missingRequiredProperty');
+    assert.equal(issue.property, required[index]);
+    assert.equal(issue.pointer, `/${required[index]}`);
+  }
+});
+
 test('JSON recovery closes deeply nested objects within the native rule limit', () => {
   const depth = 60;
   const input = '{"value":'.repeat(depth) + '0';
