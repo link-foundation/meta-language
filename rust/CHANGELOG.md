@@ -70,6 +70,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+
+## [2.1.0] - 2026-11-28
+
+### Added
+
+- Recover malformed JSON in JavaScript and Rust with selectable repairs, replayable UTF-8 byte spans, and diagnostics for truncation, missing required properties and degenerate repetition.
+
 ## [2.0.0] - 2026-11-28
 
 ### Changed
