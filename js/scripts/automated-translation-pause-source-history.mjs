@@ -72,8 +72,37 @@ export const nativeLintCaptureSources = Object.freeze([
 export const nativePlatformPausePredecessor = '7853a7351adf37d1ccc8f73479abf3d1960623bc';
 
 const archive = new URL('../../parity/self-translation/automated-translation-pause-source-history.lino', import.meta.url);
-const archiveDigest = '6abe17d329ecea31c777d89d87255aed7cae3985f56524f93228f34514bc051f';
+const archiveDigest = 'db4f302a15b2585294566b8af76374ff1db77d3bc0b11dfa50980e9134296097';
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
+// These exact source variants retain the same certified source views.
+const certifiedSourceVersions = new Map([
+  ['js/scripts/own-codebase-baseline-naming-history.mjs', [
+    'f089808f51973527899dcd87fb067ae5ab8e429872a7d1d98375703bcb6b5580',
+    '24c8a023126e27a6bca8ec1faf31d7284431c87cc69664701e8567eda17f832e',
+  ]],
+  ['js/tests/issue-195-naming.test.js', [
+    'd4ef8b3a3cd9179a9c27c21f4fd2b405a6ec8b6c53bcd587b3271cb5dcb27cda',
+    '0c0503b13183e554bc0570e2f0d383213da07016ba603151d884b36b49c991cd',
+    '0858dbefc23a475c65eb1c16a444a0ba4220cb1ae9097359e9119ee759b4d428',
+  ]],
+  ['parity/fixtures/grammar-selection-diagnostic-order.lino', [
+    '88f63f235958da792e4be01fd583c73fdcb372e2f22cd183958f4d3a2d25d38a',
+    '786030d4bfc91257536a300c6aeac59f21b120d927b0685b363fe11c7a9afe79',
+    '819bf2640c4858a11791623a929c097d17e1abb2afd9047375dc22eec9234cf2',
+    'c8939d3a3fb26f0ab951899cd24ded6a2a25916efe052fafb113a1bc5fae5964',
+  ]],
+  ['rust/tests/unit/translation_arrays.rs', [
+    'a26d9c1f298f37138b82a364b989bc2d502f0f968934f99001f640e95c5086f7',
+    '7be073c8c4cfc6f0f2d3fbb5dbadb7415096c664287302e57c84373bb357b04c',
+    '8590953cd77b208243ce30a88e7b4f77b4f048593b304083e84e4fa2b9a9cc57',
+    'dd217e6fcc61535484ef6e7d46b66d2405de541a8b8da5840e9c4edeaaa9b0fe',
+  ]],
+  ['rust/tests/unit/translation_surface_reference_analysis.rs', [
+    '536f0c3165e5cc676f89c6f6d1a78a77565bdf8f79daf51a5ce4a2a7f229aef5',
+    'a7821e3902f632dd22123b88ddb8f5e9ac85c2ce7637db0a7bb4d60f183ed167',
+    '92eb362f33d3600ac49958d3ac577628c91d4c4cb910286a32f195bca0b8972f',
+  ]],
+]);
 let history;
 
 export function restoreAutomatedTranslationPauseSource(source, file, revision) {
@@ -108,7 +137,9 @@ export function restoreAutomatedTranslationPauseSource(source, file, revision) {
   // Some older workflow readers identify the owner by digest alone. A match
   // still has to authenticate the predecessor under its actual Git path.
   const current = digest(source);
-  const entry = history.sources.find((row) => row.current === current &&
+  const versions = certifiedSourceVersions.get(file);
+  const entry = history.sources.find((row) =>
+    (row.current === current || (row.file === file && versions?.includes(current) && versions.includes(row.current))) &&
     (revision === undefined || row.predecessor === revision) &&
     (row.file === file || (workflow && row.file.startsWith('.github/workflows/'))));
   if (!entry) return source;
