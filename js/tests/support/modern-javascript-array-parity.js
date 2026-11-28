@@ -36,6 +36,9 @@ export function assertModernArrayIdentityTranslation(source,previousMessage){
    {id:'source-qualified reference implementation in 1.1.0 and 1.1.1',minimum:'1.1.0',maximum:'1.1.2',
     includeMinimum:true,includeMaximum:false,expected:true,
     evidence:'1.1.0 and 1.1.1 use the same checked reference policy bytes and independent Node owner identity oracle below.'},
+   {id:'source-qualified reference implementation in 2.0.0',minimum:'2.0.0',maximum:'2.0.1',
+    includeMinimum:true,includeMaximum:false,expected:true,
+    evidence:'2.0.0 uses the same checked reference policy bytes and independent Node owner identity oracle below.'},
   ],
  },active);
  assert.equal(selected.expected,true);

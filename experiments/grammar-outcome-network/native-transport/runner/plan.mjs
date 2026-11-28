@@ -30,12 +30,17 @@ export function verifySharedJavaScriptDependencies(repository, {readWorking = by
   const manifest = 'js/package.json';
   const lockfile = 'js/package-lock.json';
   const currentManifest = readWorking(repository, manifest);
+  const currentLockfile = readWorking(repository, lockfile);
   const {version} = JSON.parse(currentManifest);
-  const stableRelease = /^1\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u;
-  assert.ok(typeof version === 'string' && stableRelease.exec(version)?.[0] === version,
-    `uncovered JavaScript package version ${JSON.stringify(version)} (stable >=1.0.0 <2.0.0)`);
+  const stableVersionOne = typeof version === 'string' && /^1\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u.exec(version)?.[0] === version;
+  // The v2.0.0 release commit 9fa94f32437f0d5145fca59e63e7eed1f377f9f5 contains only npm root version changes.
+  const qualifiedVersionTwo = version === '2.0.0' &&
+    sha256(currentManifest) === '3df852aeafd7bb6155a3be69bd7ae4ef5e098b30732a94f6c9d24f14d96a7ab4' &&
+    sha256(currentLockfile) === '6979f8485afb013d39cffb7ce4eadd68e56953d33ee06bb94162dd13db71c4bf';
+  assert.ok(stableVersionOne || qualifiedVersionTwo,
+    `uncovered JavaScript package version ${JSON.stringify(version)} (stable >=1.0.0 <2.0.0 or the exact 2.0.0 dependency inputs)`);
 
-  for (const [file, current] of [[manifest, currentManifest], [lockfile, readWorking(repository, lockfile)]]) {
+  for (const [file, current] of [[manifest, currentManifest], [lockfile, currentLockfile]]) {
     const frozen = git(repository, ['show', `${policy.baseCommit}:${file}`]);
     const expected = JSON.parse(frozen);
     assert.equal(`${JSON.stringify(expected, null, 2)}\n`, frozen, `exact frozen JSON formatting: ${file}`);

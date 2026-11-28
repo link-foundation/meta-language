@@ -72,24 +72,46 @@ export const nativeLintCaptureSources = Object.freeze([
 export const nativePlatformPausePredecessor = '7853a7351adf37d1ccc8f73479abf3d1960623bc';
 
 const archive = new URL('../../parity/self-translation/automated-translation-pause-source-history.lino', import.meta.url);
-const archiveDigest = '4d91f65b8f8a6d77c6f5e2797d3b9501cd4ad825b6550fb7a15a62dd67d614d7';
+const archiveDigest = '92197d20e2b1cd63d464fd3bdcf642ee49c681fcd2242a42a7b4165d2e082ed1';
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
-// The 1.1.0 and 1.1.1 assertion updates retain the same inputs and historical source views.
-const releaseAssertionSourcePredecessors = new Map([
+// These exact source variants retain the same certified source views.
+const certifiedSourceVersions = new Map([
+  ['js/scripts/own-codebase-baseline-naming-history.mjs', [
+    'f089808f51973527899dcd87fb067ae5ab8e429872a7d1d98375703bcb6b5580',
+    '24c8a023126e27a6bca8ec1faf31d7284431c87cc69664701e8567eda17f832e',
+  ]],
+  ['js/scripts/generate-modern-javascript-array-parity-fixtures.mjs', [
+    '5f2dd9df1ef1bafd20d643806c68b4e5c236ca7db4f898b7ef4f58cc4bd89ced',
+    '957614748849e3618839b8c0de537ee3ed660897472a98b50a26f0f9761bc6b7',
+  ]],
+  ['js/tests/issue-195-naming.test.js', [
+    'd4ef8b3a3cd9179a9c27c21f4fd2b405a6ec8b6c53bcd587b3271cb5dcb27cda',
+    '0c0503b13183e554bc0570e2f0d383213da07016ba603151d884b36b49c991cd',
+    '0858dbefc23a475c65eb1c16a444a0ba4220cb1ae9097359e9119ee759b4d428',
+  ]],
+  ['js/tests/support/modern-javascript-array-parity.js', [
+    '805a0a09c2deb3cf091692b4112cd8561e98a56ae31c850aedd5546a1a0156e8',
+    'fd5cfc18a81daeaf858fca0a9f7545bf6da31a31f88c0f37e4c8ea6bc153bfe3',
+  ]],
   ['parity/fixtures/grammar-selection-diagnostic-order.lino', [
-    ['88f63f235958da792e4be01fd583c73fdcb372e2f22cd183958f4d3a2d25d38a',
-      '786030d4bfc91257536a300c6aeac59f21b120d927b0685b363fe11c7a9afe79'],
+    '88f63f235958da792e4be01fd583c73fdcb372e2f22cd183958f4d3a2d25d38a',
+    '786030d4bfc91257536a300c6aeac59f21b120d927b0685b363fe11c7a9afe79',
     '819bf2640c4858a11791623a929c097d17e1abb2afd9047375dc22eec9234cf2',
+    'c8939d3a3fb26f0ab951899cd24ded6a2a25916efe052fafb113a1bc5fae5964',
+    'b8d756eec494b598e94ed9aeedc6287386718b75933f429f8225570f021eeec0',
   ]],
   ['rust/tests/unit/translation_arrays.rs', [
-    ['a26d9c1f298f37138b82a364b989bc2d502f0f968934f99001f640e95c5086f7',
-      '7be073c8c4cfc6f0f2d3fbb5dbadb7415096c664287302e57c84373bb357b04c'],
+    'a26d9c1f298f37138b82a364b989bc2d502f0f968934f99001f640e95c5086f7',
+    '7be073c8c4cfc6f0f2d3fbb5dbadb7415096c664287302e57c84373bb357b04c',
     '8590953cd77b208243ce30a88e7b4f77b4f048593b304083e84e4fa2b9a9cc57',
+    'dd217e6fcc61535484ef6e7d46b66d2405de541a8b8da5840e9c4edeaaa9b0fe',
+    '8958079afaedfddabdc8ee130fd5dad19810ea0f519cfdb7e0e2b2a65ccffc88',
   ]],
   ['rust/tests/unit/translation_surface_reference_analysis.rs', [
-    ['536f0c3165e5cc676f89c6f6d1a78a77565bdf8f79daf51a5ce4a2a7f229aef5',
-      'a7821e3902f632dd22123b88ddb8f5e9ac85c2ce7637db0a7bb4d60f183ed167'],
+    '536f0c3165e5cc676f89c6f6d1a78a77565bdf8f79daf51a5ce4a2a7f229aef5',
+    'a7821e3902f632dd22123b88ddb8f5e9ac85c2ce7637db0a7bb4d60f183ed167',
     '92eb362f33d3600ac49958d3ac577628c91d4c4cb910286a32f195bca0b8972f',
+    '8ff44aa06d97545bf87421fafed0b463c7129b6bdceab6be4c78b1cb6cf63e2b',
   ]],
 ]);
 let history;
@@ -111,6 +133,8 @@ export function restoreAutomatedTranslationPauseSource(source, file, revision) {
     'js/tests/issue-195-evidence-translation-partition-conservation.test.js',
     'js/tests/issue-195-formal-ai-partitions.test.js', 'js/tests/issue-195-naming.test.js', 'js/tests/link-network-binary.test.js',
     'js/tests/own-codebase-baseline-naming-history.test.js',
+    'js/scripts/generate-modern-javascript-array-parity-fixtures.mjs',
+    'js/tests/support/modern-javascript-array-parity.js',
     'js/tests/test-groups.test.js', 'rust/src/formal_concept_definition.rs', 'rust/src/shared_numeric_function_model.rs',
     'parity/fixtures/grammar-selection-diagnostic-order.lino', 'rust/src/translation/javascript/declarations.rs',
     'rust/tests/unit/translation_surface_reference_analysis.rs'].includes(file)) {
@@ -124,9 +148,9 @@ export function restoreAutomatedTranslationPauseSource(source, file, revision) {
   // Some older workflow readers identify the owner by digest alone. A match
   // still has to authenticate the predecessor under its actual Git path.
   const current = digest(source);
-  const [successors, predecessor] = releaseAssertionSourcePredecessors.get(file) ?? [];
-  const archivedCurrent = successors?.includes(current) ? predecessor : current;
-  const entry = history.sources.find((row) => row.current === archivedCurrent &&
+  const versions = certifiedSourceVersions.get(file);
+  const entry = history.sources.find((row) =>
+    (row.current === current || (row.file === file && versions?.includes(current) && versions.includes(row.current))) &&
     (revision === undefined || row.predecessor === revision) &&
     (row.file === file || (workflow && row.file.startsWith('.github/workflows/'))));
   if (!entry) return source;

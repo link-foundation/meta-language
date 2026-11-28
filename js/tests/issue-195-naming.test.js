@@ -189,8 +189,37 @@ test('the normal naming source profile retains every actual current name and bot
   const precedingCount = 2 + policy.additionalSourceViews.views.reduce((count, view) => count + view.names.length, 0);
   const precedingNames = historicalNames.slice(0, precedingCount);
   const remainingNames = historicalNames.slice(precedingCount);
-  const pauseNames = remainingNames.filter(({ file }) =>
-    !nativeRepairNamingSources.includes(file) && !nativeLintCaptureSources.includes(file));
+  const releaseRevision = '8fd7c884ecf8467fd85b6fd8b7db465b0e9b0a18';
+  const releaseNames = remainingNames.filter(({ sourceView }) => sourceView.revision === releaseRevision);
+  // The combined binding registry recognizes the same identities in both
+  // release source bodies. Verify the archived names and their current owners.
+  for (const [file, names] of [
+    ['js/scripts/generate-modern-javascript-array-parity-fixtures.mjs', [
+      'build retained modern array parity fixture with array classification reference identity and binding identifier model source',
+      'evaluate array classification reference identity and binding identifier model module twenty nine source original identity source body',
+    ]],
+    ['js/tests/support/modern-javascript-array-parity.js', [
+      'validate retained modern array fixture with array classification reference identity and binding identifier model source',
+      'run retained modern array parity assertions with array classification reference identity and binding identifier model source',
+      'evaluate array classification reference identity and binding identifier model module forty six source assert modern array identity translation',
+    ]],
+  ]) {
+    const inventory = 'B70 physical field source view names for ' + file;
+    const entry = NAME_INVENTORIES.find((candidate) => candidate.inventory === inventory && candidate.files.includes(file));
+    assert.ok(entry, inventory);
+    const current = readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
+    const original = restoreAutomatedTranslationPauseSource(current, file, releaseRevision);
+    assert.notEqual(original, current, file);
+    const originalNames = new Set(entry.extract(original, file));
+    for (const name of names) {
+      assert.ok(originalNames.has(name), name);
+      assert.ok(currentNames.some((row) => row.inventory === inventory && row.file === file
+        && row.name === name && row.record === entry.recordOf(name)), name);
+    }
+  }
+  const pauseNames = remainingNames.filter(({ file, sourceView }) =>
+    !nativeRepairNamingSources.includes(file) && !nativeLintCaptureSources.includes(file)
+    && sourceView.revision !== releaseRevision);
   const repairedNames = remainingNames.filter(({ file }) => nativeRepairNamingSources.includes(file));
   const lintCaptureNames = remainingNames.filter(({ file }) => nativeLintCaptureSources.includes(file));
   assert.equal(precedingNames.length, precedingCount);
@@ -199,7 +228,8 @@ test('the normal naming source profile retains every actual current name and bot
   assert.deepEqual([...new Set(repairedNames.map(({ file }) => file))].sort(), [...nativeRepairNamingSources].sort());
   assert.equal(lintCaptureNames.length, 17, 'every naming witness from the three lint captures remains present');
   assert.deepEqual([...new Set(lintCaptureNames.map(({ file }) => file))].sort(), [...nativeLintCaptureSources].sort());
-  assert.deepEqual(remainingNames, [...pauseNames, ...repairedNames, ...lintCaptureNames], 'native repair and lint capture source views are appended');
+  assert.equal(releaseNames.length, 0, 'the release source names are covered by the current inventory');
+  assert.deepEqual(remainingNames, [...pauseNames, ...repairedNames, ...lintCaptureNames, ...releaseNames], 'native repair, lint capture and release source views are appended');
   assert.deepEqual(repository.names, [...currentNames, ...historicalNames]);
   assert.deepEqual(repository.names.slice(0, currentNames.length), currentNames);
   for (const view of policy.views) {
