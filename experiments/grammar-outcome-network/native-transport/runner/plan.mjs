@@ -33,12 +33,14 @@ export function verifySharedJavaScriptDependencies(repository, {readWorking = by
   const currentLockfile = readWorking(repository, lockfile);
   const {version} = JSON.parse(currentManifest);
   const stableVersionOne = typeof version === 'string' && /^1\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u.exec(version)?.[0] === version;
-  // The v2.0.0 release commit 9fa94f32437f0d5145fca59e63e7eed1f377f9f5 contains only npm root version changes.
-  const qualifiedVersionTwo = version === '2.0.0' &&
-    sha256(currentManifest) === '3df852aeafd7bb6155a3be69bd7ae4ef5e098b30732a94f6c9d24f14d96a7ab4' &&
-    sha256(currentLockfile) === '6979f8485afb013d39cffb7ce4eadd68e56953d33ee06bb94162dd13db71c4bf';
+  // Release commits 9fa94f324 and 8e7d40e39 changed only the npm root versions.
+  const qualifiedVersionTwo = [
+    ['2.0.0', '3df852aeafd7bb6155a3be69bd7ae4ef5e098b30732a94f6c9d24f14d96a7ab4', '6979f8485afb013d39cffb7ce4eadd68e56953d33ee06bb94162dd13db71c4bf'],
+    ['2.1.0', '150e33b96438a872a4f298bf220cbd8377aa51aeb347f14cb9777c288f299316', '45cf13fa82724f366e0384a8d5b5b491b855b42cf7abfdfb0058fe6cf2c899d6'],
+  ].some(([release, manifestHash, lockHash]) =>
+    version === release && sha256(currentManifest) === manifestHash && sha256(currentLockfile) === lockHash);
   assert.ok(stableVersionOne || qualifiedVersionTwo,
-    `uncovered JavaScript package version ${JSON.stringify(version)} (stable >=1.0.0 <2.0.0 or the exact 2.0.0 dependency inputs)`);
+    `uncovered JavaScript package version ${JSON.stringify(version)} (stable >=1.0.0 <2.0.0 or exact 2.0.0 and 2.1.0 dependency inputs)`);
 
   for (const [file, current] of [[manifest, currentManifest], [lockfile, currentLockfile]]) {
     const frozen = git(repository, ['show', `${policy.baseCommit}:${file}`]);

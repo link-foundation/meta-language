@@ -60,8 +60,8 @@ fn late_structural_equality_selection_marks_actual_types_and_preserves_reference
     // the certified source archive; current behavior requires the actual new policy.
     let active = env!("CARGO_PKG_VERSION");
     assert!(
-        matches!(active, "1.0.0" | "1.1.0" | "1.1.1" | "2.0.0"),
-        "uncovered package version {active}; supported [1.0.0,1.0.1) || [1.1.0,1.1.2) || [2.0.0,2.0.1)"
+        matches!(active, "1.0.0" | "1.1.0" | "1.1.1" | "2.0.0" | "2.1.0"),
+        "uncovered package version {active}; supported [1.0.0,1.0.1) || [1.1.0,1.1.2) || [2.0.0,2.0.1) || [2.1.0,2.1.1)"
     );
     let profile = meta_language::read_structured_data_lino(include_str!(
         "../../src/data/reference-identity-rules.lino"
