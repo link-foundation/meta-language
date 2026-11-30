@@ -581,7 +581,7 @@ fn lark_records_every_lowering() {
     assert_eq!(
         text,
         "main: /(?i:a\\.b)/ | /[a-f]/ | /[\\x00-\\U0010FFFF]/ | TOK* | TOK+ | TOK ~ 3 TOK* | TOK \
-         | /[^\"]/ | TOK | TOK | /a\\/b\\n/ | /[xy]/ |  | /[\\x00-\\U0010FFFF]/ | \"\"\n\
+         | /[^\"]/ | TOK | TOK | /a\\/b\\n/ | /[xy]/ | | /[\\x00-\\U0010FFFF]/ | \"\"\n\
          // line one\n\
          // line two\n\
          TOK.3: main\n\
