@@ -2170,6 +2170,7 @@ export const AREA_SPECIFICATIONS = Object.freeze({
   'external-conformance': 'acceptance-and-evidence',
   'generative-testing': 'acceptance-and-evidence',
   'acceptance-gate-fault-injection': 'acceptance-and-evidence',
+  'continuous-integration': 'continuous-integration',
   'package-delivery': 'packages-and-publication',
   'cache-cleanup': 'cache-cleanup',
 });

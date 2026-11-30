@@ -131,6 +131,7 @@ export const ISSUE_195_SOURCES = Object.freeze({
   naturalLanguageSentenceCiFeedback:
     'https://github.com/link-foundation/meta-language/pull/247#issuecomment-7127823448',
   naturalLanguageIdentification: 'https://github.com/link-foundation/meta-language/issues/237',
+  placeholderVerification: 'https://github.com/link-foundation/meta-language/pull/255#issuecomment-7278398503',
 });
 
 // The rows the audit of c39470d0 lists as open work.
@@ -1050,6 +1051,30 @@ function buildLarkRegexRequirements(fixtureCatalog) {
   });
 }
 
+function buildPlaceholderVerificationRequirement(fixtureCatalog) {
+  const id = 'I195-CI-PLACEHOLDER-VERIFICATION';
+  const fixtureId = 'ci-placeholder-verification:workflow';
+  const workflow = '.github/workflows/ci.yml';
+  fixtureCatalog[fixtureId] = pinnedFixture(workflow, 'pre-merge verification for a root placeholder update');
+  return requirement({
+    id,
+    source: ISSUE_195_SOURCES.placeholderVerification,
+    area: 'continuous-integration',
+    scope: { language: 'GitHub Actions', version: 'pull_request synchronize event', edition: 'pre-merge CI',
+      construct: 'placeholder-only updates', aliases: [], extensions: ['.yml'] },
+    expectedBehavior: 'Reuse successful CI for a pull request update limited to the root .gitkeep only when the current base and all other merge inputs match. Report that proof in the required check and run full verification when proof is unavailable.',
+    requiredRuntimes: ['javascript'],
+    implementationEntryPoints: { javascript: [workflow, 'js/scripts/select-placeholder-verification.mjs'] },
+    verifications: [verification({
+      requirementId: id,
+      runtime: 'javascript',
+      suffix: 'behavior',
+      fixtureIds: [fixtureId],
+      assertions: ['placeholderUsesVerifiedMerge', 'unverifiedUpdatesRunCompleteChecks'],
+    })],
+  });
+}
+
 export async function buildIssue195Manifest(root) {
   const inventoryPath = path.join(root, 'parity', 'language-grammar-inventory.json');
   const corpusPath = path.join(root, 'parity', 'fixtures', 'four-language-conformance.json');
@@ -1155,6 +1180,7 @@ export async function buildIssue195Manifest(root) {
         ...Object.fromEntries(FINISH_THE_WORK_ROWS.map((id) => [id, ISSUE_195_SOURCES.bulkDeliveryRepost])),
       },
     }),
+    buildPlaceholderVerificationRequirement(fixtureCatalog),
   ];
   const consumersByRow = downstreamByRow(parseConsumerMatrix(consumerMatrixText));
   for (const entry of requirements) {

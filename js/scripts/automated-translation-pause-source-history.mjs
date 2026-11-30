@@ -76,6 +76,10 @@ const archiveDigest = '92197d20e2b1cd63d464fd3bdcf642ee49c681fcd2242a42a7b4165d2
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 // These exact source variants retain the same certified source views.
 const certifiedSourceVersions = new Map([
+  ['.github/workflows/ci.yml', [
+    '4bfb687df512b7f3e169c97706ea9344dee317694619e058d2dbe80ac991ce54',
+    '359ce648bdfd29be2bdedf0cae69e6cdc48c9c63cffa08c2e94ecdb314668695',
+  ]],
   ['js/scripts/own-codebase-baseline-naming-history.mjs', [
     'f089808f51973527899dcd87fb067ae5ab8e429872a7d1d98375703bcb6b5580',
     '24c8a023126e27a6bca8ec1faf31d7284431c87cc69664701e8567eda17f832e',
