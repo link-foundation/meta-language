@@ -359,6 +359,11 @@ test('strict commands and native selectors remain available without claiming pau
         } else if (oldStep.name === 'Require every JavaScript test group') {
           const guarded = currentSteps.find((entry) => entry.name === oldStep.name).run;
           assert.equal(guarded.replaceAll('[ "$AUTOMATED_TRANSLATION" = true ] && ', ''), oldStep.run);
+        } else if (name === 'ci' && oldJob.id === 'acceptance' && oldStep.name === 'Require delivery candidates') {
+          // A verified placeholder update adds an early return. Preserve every command on the ordinary path.
+          const guarded = step(ci.acceptance, oldStep.name).run;
+          assert.match(oldStep.run, /^\|\n/u);
+          assert.ok(guarded.trimEnd().endsWith('\n' + oldStep.run.slice(2).trimEnd()));
         } else {
           assert.ok(currentSteps.some((entry) => entry.name === oldStep.name && entry.run.trim() === oldStep.run.trim()),
             `${name}/${oldJob.id}/${oldStep.name}`);
