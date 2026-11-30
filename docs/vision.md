@@ -2257,6 +2257,17 @@ catalog starts with:
 
 This list is a minimum and is reconciled with the other widely used formats.
 
+The Lark importer lowers regular-expression terminals to native grammar
+expressions in both runtimes. It supports character sets, Unicode digit and
+word categories, whitespace shorthands, grouping, and greedy repetition
+and alternation where the native token can preserve the regex match priority.
+Tokens support `i` for ASCII letters and their Unicode case equivalents,
+`s` for dot-all, `u` for default Unicode classes, and `x` for verbose
+syntax. Unsupported constructs and flags, including `m` and multiline
+anchors, report UTF-8 byte offsets during import. Native Links preserve the
+executable token and its source spelling. Lark export checks that spelling
+against the current expression before reusing it.
+
 The JavaScript Yacc/Lex draft lowers declared token rules, left and right
 precedence, `%prec`, lexical modes, trivia and supported arithmetic or textual
 actions to shared native Links operations. Rejection actions become explicit
@@ -3505,6 +3516,15 @@ before every JavaScript job passed, and the Rust jobs show as skipped when
 JavaScript fails. Inside the acceptance workflow, the Rust evidence stages,
 the Rust native translations and the Rust consumers likewise need the
 JavaScript stages.
+On a pull request update that changes only the ordinary root `.gitkeep`
+placeholder, CI can reuse a successful full run from the same pull request.
+It checks the before-and-after push, confirms the merge preview and the
+current base, and compares the complete tested and current merge trees outside
+that file. The previous run must have produced delivery candidates for its
+merge commit and passed the Full Requirements Aggregate. The current aggregate
+reports that prior run without recording observations for the new commit.
+Relevant changes, a changed base, missing proof and explicit full verification
+all run the existing suites.
 Verification concurrency uses stable pull request numbers for updates and
 individual run identifiers for other events, through every nested job group.
 Release write jobs retain their separate non-cancelling queue. The retained

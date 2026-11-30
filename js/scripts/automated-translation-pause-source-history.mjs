@@ -76,6 +76,10 @@ const archiveDigest = '92197d20e2b1cd63d464fd3bdcf642ee49c681fcd2242a42a7b4165d2
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 // These exact source variants retain the same certified source views.
 const certifiedSourceVersions = new Map([
+  ['.github/workflows/ci.yml', [
+    '4bfb687df512b7f3e169c97706ea9344dee317694619e058d2dbe80ac991ce54',
+    '359ce648bdfd29be2bdedf0cae69e6cdc48c9c63cffa08c2e94ecdb314668695',
+  ]],
   ['js/scripts/own-codebase-baseline-naming-history.mjs', [
     'f089808f51973527899dcd87fb067ae5ab8e429872a7d1d98375703bcb6b5580',
     '24c8a023126e27a6bca8ec1faf31d7284431c87cc69664701e8567eda17f832e',
@@ -83,6 +87,7 @@ const certifiedSourceVersions = new Map([
   ['js/scripts/generate-modern-javascript-array-parity-fixtures.mjs', [
     '5f2dd9df1ef1bafd20d643806c68b4e5c236ca7db4f898b7ef4f58cc4bd89ced',
     '957614748849e3618839b8c0de537ee3ed660897472a98b50a26f0f9761bc6b7',
+    'c6c11e41cfe6e220ad8955cab363229257463c952f348e88755dd45f4de82d65',
   ]],
   ['js/tests/issue-195-naming.test.js', [
     'd4ef8b3a3cd9179a9c27c21f4fd2b405a6ec8b6c53bcd587b3271cb5dcb27cda',
@@ -92,6 +97,7 @@ const certifiedSourceVersions = new Map([
   ['js/tests/support/modern-javascript-array-parity.js', [
     '805a0a09c2deb3cf091692b4112cd8561e98a56ae31c850aedd5546a1a0156e8',
     'fd5cfc18a81daeaf858fca0a9f7545bf6da31a31f88c0f37e4c8ea6bc153bfe3',
+    '9ddc330492e878555f25ed1ec3d6f2c6663db2cba83f4925edb468606a0308c9',
   ]],
   ['parity/fixtures/grammar-selection-diagnostic-order.lino', [
     '88f63f235958da792e4be01fd583c73fdcb372e2f22cd183958f4d3a2d25d38a',
@@ -99,6 +105,7 @@ const certifiedSourceVersions = new Map([
     '819bf2640c4858a11791623a929c097d17e1abb2afd9047375dc22eec9234cf2',
     'c8939d3a3fb26f0ab951899cd24ded6a2a25916efe052fafb113a1bc5fae5964',
     'b8d756eec494b598e94ed9aeedc6287386718b75933f429f8225570f021eeec0',
+    '38d900a1da3c5dce13a7ac83758867d4163ed6e12711f1990bab92d5d316a651',
   ]],
   ['rust/tests/unit/translation_arrays.rs', [
     'a26d9c1f298f37138b82a364b989bc2d502f0f968934f99001f640e95c5086f7',
@@ -106,12 +113,14 @@ const certifiedSourceVersions = new Map([
     '8590953cd77b208243ce30a88e7b4f77b4f048593b304083e84e4fa2b9a9cc57',
     'dd217e6fcc61535484ef6e7d46b66d2405de541a8b8da5840e9c4edeaaa9b0fe',
     '8958079afaedfddabdc8ee130fd5dad19810ea0f519cfdb7e0e2b2a65ccffc88',
+    '0a03b3bdc71abfd4f583098ad218428eb4df2b1040225674b90f0c31ed7f9485',
   ]],
   ['rust/tests/unit/translation_surface_reference_analysis.rs', [
     '536f0c3165e5cc676f89c6f6d1a78a77565bdf8f79daf51a5ce4a2a7f229aef5',
     'a7821e3902f632dd22123b88ddb8f5e9ac85c2ce7637db0a7bb4d60f183ed167',
     '92eb362f33d3600ac49958d3ac577628c91d4c4cb910286a32f195bca0b8972f',
     '8ff44aa06d97545bf87421fafed0b463c7129b6bdceab6be4c78b1cb6cf63e2b',
+    '8861ead7abcf2c76a82a66f5390516b2191182353512cd3eb0e16628891ce3e5',
   ]],
 ]);
 let history;

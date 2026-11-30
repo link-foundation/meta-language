@@ -13,6 +13,7 @@ export const ISSUE_195_MANIFEST_SCHEMA_VERSION = 1;
 export const ISSUE_195_SOURCES = Object.freeze({
   issue: 'https://github.com/link-foundation/meta-language/issues/195',
   remainingScope: 'https://github.com/link-foundation/meta-language/issues/199',
+  larkRegexTerminals: 'https://github.com/link-foundation/meta-language/issues/233',
   jsonRecovery: 'https://github.com/link-foundation/meta-language/issues/241',
   automatedTranslationPause: 'https://github.com/link-foundation/meta-language/issues/248',
   nativePlatformPause: 'https://github.com/link-foundation/meta-language/pull/250#issuecomment-7127536709',
@@ -130,6 +131,7 @@ export const ISSUE_195_SOURCES = Object.freeze({
   naturalLanguageSentenceCiFeedback:
     'https://github.com/link-foundation/meta-language/pull/247#issuecomment-7127823448',
   naturalLanguageIdentification: 'https://github.com/link-foundation/meta-language/issues/237',
+  placeholderVerification: 'https://github.com/link-foundation/meta-language/pull/255#issuecomment-7278398503',
 });
 
 // The rows the audit of c39470d0 lists as open work.
@@ -1005,6 +1007,74 @@ function buildJsonRecoveryRequirements(fixtureCatalog) {
   });
 }
 
+function buildLarkRegexRequirements(fixtureCatalog) {
+  const cases = {
+    matching: {
+      expectedBehavior: 'Execute Lark regex terminals, including character classes, digit and whitespace shorthands and greedy repetition, on accepted and rejected inputs before and after Links and Lark round trips.',
+      assertions: ['regexMatchesExpectedInputs', 'regexBehaviorSurvivesRoundTrip'],
+    },
+    flags: {
+      expectedBehavior: 'Apply case-insensitive, dot-all and verbose regex modes, preserving the input language across Links and Lark round trips.',
+      assertions: ['regexMatchesExpectedInputs', 'regexBehaviorSurvivesRoundTrip'],
+    },
+    errors: {
+      expectedBehavior: 'Reject unsupported regex constructs and flags at import time with their UTF-8 byte offsets.',
+      assertions: ['regexImportErrorHasLocation'],
+    },
+  };
+  const fixturePath = 'parity/fixtures/lark-regular-expression-terminals.lino';
+  const runtimes = ['javascript', 'rust'];
+  return Object.entries(cases).map(([group, { expectedBehavior, assertions }]) => {
+    const id = `I195-LARK-REGEX-${group.toUpperCase()}`;
+    const fixtureId = `lark-regular-expression-terminals:${group}`;
+    fixtureCatalog[fixtureId] = pinnedFixture(fixturePath, group);
+    return requirement({
+      id,
+      source: ISSUE_195_SOURCES.larkRegexTerminals,
+      area: 'grammar-importer',
+      scope: { language: 'Lark', version: 'documented terminal syntax', edition: 'regex terminals',
+        construct: group, aliases: ['lark'], extensions: ['.lark'] },
+      expectedBehavior,
+      requiredRuntimes: runtimes,
+      implementationEntryPoints: {
+        javascript: ['js/src/grammar-importers/lark.js', 'js/src/grammar-importers/lark-regular-expression.js'],
+        rust: ['rust/src/grammar/import/lark.rs', 'rust/src/grammar/import/lark/regular_expression.rs'],
+      },
+      verifications: runtimes.map(runtime => verification({
+        requirementId: id,
+        runtime,
+        suffix: 'behavior',
+        fixtureIds: [fixtureId],
+        assertions,
+      })),
+    });
+  });
+}
+
+function buildPlaceholderVerificationRequirement(fixtureCatalog) {
+  const id = 'I195-CI-PLACEHOLDER-VERIFICATION';
+  const fixtureId = 'ci-placeholder-verification:workflow';
+  const workflow = '.github/workflows/ci.yml';
+  fixtureCatalog[fixtureId] = pinnedFixture(workflow, 'pre-merge verification for a root placeholder update');
+  return requirement({
+    id,
+    source: ISSUE_195_SOURCES.placeholderVerification,
+    area: 'continuous-integration',
+    scope: { language: 'GitHub Actions', version: 'pull_request synchronize event', edition: 'pre-merge CI',
+      construct: 'placeholder-only updates', aliases: [], extensions: ['.yml'] },
+    expectedBehavior: 'Reuse successful CI for a pull request update limited to the root .gitkeep only when the current base and all other merge inputs match. Report that proof in the required check and run full verification when proof is unavailable.',
+    requiredRuntimes: ['javascript'],
+    implementationEntryPoints: { javascript: [workflow, 'js/scripts/select-placeholder-verification.mjs'] },
+    verifications: [verification({
+      requirementId: id,
+      runtime: 'javascript',
+      suffix: 'behavior',
+      fixtureIds: [fixtureId],
+      assertions: ['placeholderUsesVerifiedMerge', 'unverifiedUpdatesRunCompleteChecks'],
+    })],
+  });
+}
+
 export async function buildIssue195Manifest(root) {
   const inventoryPath = path.join(root, 'parity', 'language-grammar-inventory.json');
   const corpusPath = path.join(root, 'parity', 'fixtures', 'four-language-conformance.json');
@@ -1025,6 +1095,7 @@ export async function buildIssue195Manifest(root) {
     ...buildSemanticRequirements(fixtureCatalog, inventory.extensionDispatch),
     ...buildTransformationRequirements(fixtureCatalog, inventory.extensionDispatch),
     ...buildJsonRecoveryRequirements(fixtureCatalog),
+    ...buildLarkRegexRequirements(fixtureCatalog),
     ...buildTranslationRequirements(fixtureCatalog, inventory.extensionDispatch),
     ...buildCrossCuttingRequirements(fixtureCatalog, inventory.extensionDispatch),
     ...buildValidationAndDeliveryRequirements(fixtureCatalog, inventory.extensionDispatch),
@@ -1109,6 +1180,7 @@ export async function buildIssue195Manifest(root) {
         ...Object.fromEntries(FINISH_THE_WORK_ROWS.map((id) => [id, ISSUE_195_SOURCES.bulkDeliveryRepost])),
       },
     }),
+    buildPlaceholderVerificationRequirement(fixtureCatalog),
   ];
   const consumersByRow = downstreamByRow(parseConsumerMatrix(consumerMatrixText));
   for (const entry of requirements) {

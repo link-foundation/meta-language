@@ -7,8 +7,8 @@ name: CI
 # Requirements Aggregate reports one gate error naming the failed JavaScript
 # jobs. js.yml and rust.yml keep their release and dispatch triggers, so a
 # release runs them standalone; here a release runs only the acceptance
-# release-delivery checkpoint. Every push and pull request runs, without path
-# filters, because Full Requirements Aggregate is a required check.
+# release-delivery checkpoint. Keep workflow triggers unfiltered so the Full
+# Requirements Aggregate can also report verified placeholder-only updates.
 on:
   workflow_dispatch:
     inputs:
@@ -43,16 +43,29 @@ jobs:
     if: ${{ github.event_name != 'release' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
     outputs:
       rust: ${{ steps.paths.outputs.rust }}
       native_test_inputs_changed: ${{ steps.paths.outputs.native_test_inputs_changed }}
+      previous_verification_run: ${{ steps.placeholder.outputs.run }}
+      previous_verification_merge: ${{ steps.placeholder.outputs.merge }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
+      - name: Select verification for a placeholder-only update
+        id: placeholder
+        if: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' && !(inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node js/scripts/select-placeholder-verification.mjs
+
       - name: Detect whether the Rust workflow is needed
         id: paths
+        if: ${{ steps.placeholder.outputs.run == '' }}
         env:
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
@@ -78,8 +91,9 @@ jobs:
 
   js:
     name: JavaScript
+    needs: changes
     # js.yml has its own release trigger; calling it here too would publish twice.
-    if: ${{ github.event_name != 'release' }}
+    if: ${{ github.event_name != 'release' && needs.changes.outputs.previous_verification_run == '' }}
     uses: ./.github/workflows/js.yml
     with:
       external_reports: true
@@ -207,7 +221,8 @@ jobs:
   # workflows and holds neither back.
   grammar-bulk-pipeline:
     name: Bulk Grammar Pipeline
-    if: ${{ github.event_name != 'release' }}
+    needs: changes
+    if: ${{ github.event_name != 'release' && needs.changes.outputs.previous_verification_run == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -1954,8 +1969,8 @@ jobs:
   acceptance:
     name: Full Requirements Aggregate
     needs: [changes, js, rust, grammar-bulk-pipeline, self-translation-report-validation, candidates, consumers, rml-workloads, formal-ai-workloads, javascript-suite-independent, runtime-parity, native-javascript, native-rust, native-translations, javascript-suite, rust-suite, delivery]
-    # GitHub reports a skipped job as a successful required check. This job
-    # always runs and fails itself when there are no candidates to evaluate.
+    # Keep the required check present. It verifies the previous run selection
+    # for placeholder-only updates and requires candidates on the full path.
     if: ${{ always() }}
     # actions: read lists the failed JavaScript jobs for the gate error.
     permissions:
@@ -1975,9 +1990,20 @@ jobs:
         env:
           CANDIDATES_RESULT: ${{ needs.candidates.result }}
           JAVASCRIPT_RESULT: ${{ needs.js.result }}
+          RUST_RESULT: ${{ needs.rust.result }}
+          GRAMMAR_RESULT: ${{ needs.grammar-bulk-pipeline.result }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          PREVIOUS_RUN: ${{ needs.changes.outputs.previous_verification_run }}
+          PREVIOUS_MERGE: ${{ needs.changes.outputs.previous_verification_merge }}
           REPORTS_RESULT: ${{ needs.self-translation-report-validation.result }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [ -n "$PREVIOUS_RUN" ] && [ -n "$PREVIOUS_MERGE" ] &&
+             [ "$CHANGES_RESULT:$JAVASCRIPT_RESULT:$RUST_RESULT:$GRAMMAR_RESULT:$CANDIDATES_RESULT" = success:skipped:skipped:skipped:skipped ]; then
+            printf 'Only the root `.gitkeep` changed. The previous [full CI run](%s/%s/actions/runs/%s) verified merge commit `%s` with the same base and all other tracked files. No tests ran for this update.\n' \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$PREVIOUS_RUN" "$PREVIOUS_MERGE" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           if [ "$JAVASCRIPT_RESULT" = failure ] || [ "$JAVASCRIPT_RESULT" = cancelled ] || [ "$REPORTS_RESULT" = failure ] || [ "$REPORTS_RESULT" = cancelled ]; then
             if failed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" --paginate \
               --jq '.jobs[] | select(.name | startswith("JavaScript / ")) | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | .name'); then
@@ -1993,10 +2019,12 @@ jobs:
           exit 1
 
       - uses: actions/checkout@v7
+        if: ${{ needs.changes.outputs.previous_verification_run == '' }}
         with:
           fetch-depth: 0
 
       - name: Setup Node.js
+        if: ${{ needs.changes.outputs.previous_verification_run == '' }}
         uses: actions/setup-node@v7
         with:
           node-version: 24.22.0
@@ -2004,10 +2032,12 @@ jobs:
           cache-dependency-path: js/package-lock.json
 
       - name: Install JavaScript dependencies
+        if: ${{ needs.changes.outputs.previous_verification_run == '' }}
         run: npm ci --ignore-scripts
         working-directory: js
 
       - name: Provision the authenticated grammar input for manifest validation
+        if: ${{ needs.changes.outputs.previous_verification_run == '' }}
         run: node js/scripts/external-grammar-cache.mjs --asset parity/grammars/links-notation-0.22.0.pegjs --materialize
 
       - name: Identify admitted Rust physical profiles
@@ -2040,6 +2070,7 @@ jobs:
           if [ "$RUST_EVIDENCE_RESULT" != skipped ]; then test "$RUST_EVIDENCE_RESULT" = success; fi
 
       - name: Validate atomic manifest and protected scope baseline
+        if: ${{ needs.changes.outputs.previous_verification_run == '' }}
         env:
           BASELINE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.event.release.target_commitish }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
@@ -2095,7 +2126,7 @@ jobs:
           node js/scripts/rust-test-shards.mjs --verify-workflow-platforms "$RUNNER_TEMP/workflow-platforms.json"
 
       - name: Verify paused checkout for PR ${{ github.event.pull_request.number }} at ${{ github.event.pull_request.head.sha }} against ${{ github.event.pull_request.base.sha }}
-        if: ${{ success() && github.event_name == 'pull_request' && !(inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true') }}
+        if: ${{ success() && needs.changes.outputs.previous_verification_run == '' && github.event_name == 'pull_request' && !(inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true') }}
         env:
           PULL_REQUEST_HEAD: ${{ github.event.pull_request.head.sha }}
           PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}

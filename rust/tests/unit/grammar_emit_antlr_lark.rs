@@ -2,10 +2,12 @@
 //! collisions, lossy reports, re-import equivalence through `import_antlr`
 //! and `import_lark`, and the emission fixpoint from the first re-import.
 
+use meta_language::grammar::{FeatureExpr, FeatureForm, FieldValue};
 use meta_language::{
     CharClassItem, EmitReport, Grammar, GrammarEmitError, GrammarExpr, GrammarFormat,
-    GrammarImportError, GrammarParser, GrammarRule, RuleKind, emit_antlr, emit_lark, import_abnf,
-    import_antlr, import_bnf, import_ebnf, import_lark, import_pest, import_tree_sitter_json,
+    GrammarImportError, GrammarParser, GrammarRule, RuleKind, accepts_text, emit_antlr, emit_lark,
+    import_abnf, import_antlr, import_bnf, import_ebnf, import_lark, import_pest,
+    import_tree_sitter_json,
 };
 use serde_json::Value;
 
@@ -512,6 +514,17 @@ fn lark_emits_native_constructs_verbatim() {
     );
     assert!(report.lossy.is_empty(), "{:#?}", report.lossy);
     let mut expected = structure(&g);
+    let trailer = expected
+        .iter_mut()
+        .find(|(name, _, _)| name == "trailer")
+        .expect("trailer rule");
+    trailer.2 = GrammarExpr::feature(FeatureExpr::Form(FeatureForm::new(
+        "token",
+        vec![FieldValue::Expression(GrammarExpr::capture(
+            "Lark regular expression /[a-z]+/",
+            GrammarExpr::one_or_more(class(false, vec![CharClassItem::Range('a', 'z')])),
+        ))],
+    )));
     let ignore = expected.remove(6);
     expected.push(ignore);
     assert_eq!(structure(&reimported), expected);
@@ -568,7 +581,7 @@ fn lark_records_every_lowering() {
     assert_eq!(
         text,
         "main: /(?i:a\\.b)/ | /[a-f]/ | /[\\x00-\\U0010FFFF]/ | TOK* | TOK+ | TOK ~ 3 TOK* | TOK \
-         | /[^\"]/ | TOK | TOK | /a\\/b\\n/ | /[xy]/ | /(?:)/ | /[\\x00-\\U0010FFFF]/ | \"\"\n\
+         | /[^\"]/ | TOK | TOK | /a\\/b\\n/ | /[xy]/ | | /[\\x00-\\U0010FFFF]/ | \"\"\n\
          // line one\n\
          // line two\n\
          TOK.3: main\n\
@@ -594,7 +607,7 @@ fn lark_records_every_lowering() {
         "Lark dropped anonymous capture",
         "Lark escaped regex /a/b\n/ as /a\\/b\\n/",
         "Lark regex /[xy]/ re-imports as a character class",
-        "Lark emitted an empty regex as /(?:)/",
+        "Lark emitted an empty regex as an empty alternative",
         "Lark emitted an empty negated character class as any character",
         "Lark keeps an empty literal",
         "Lark terminal \"TOK\" references rule \"main\"",
@@ -783,11 +796,12 @@ fn cross_format_sources_keep_rule_structure() {
     let lark =
         import_lark(include_str!("../fixtures/grammar/lark/covering.lark")).expect("imports");
     let (text, report, _) = round_trip(&lark, emit_antlr, import_antlr);
+    assert!(text.contains("trailer : [a-z]+ ;"), "{text}");
     assert!(
-        text.contains("trailer : [a-z]+ ;") || text.contains("regex="),
-        "{text}"
+        report.lossy.iter().any(
+            |note| note.contains("emitted a Lark regex body without its greedy token boundary")
+        )
     );
-    assert_ne!(report.lossy, [] as [String; 0]);
 }
 
 fn fixture_importer(format: &str) -> Importer {
@@ -841,10 +855,12 @@ fn shared_importer_fixtures_round_trip_through_antlr_and_lark() {
                     .iter()
                     .all(|note| note.contains(" renamed ") || note.contains("ordered choice"))
                 {
-                    assert!(
-                        GrammarParser::new(reimported.clone()).accepts(accepted),
-                        "{id} -> {target} accepts {accepted:?}:\n{text}"
-                    );
+                    let matches = if target == "lark" {
+                        accepts_text(&reimported, accepted)
+                    } else {
+                        GrammarParser::new(reimported.clone()).accepts(accepted)
+                    };
+                    assert!(matches, "{id} -> {target} accepts {accepted:?}:\n{text}");
                 }
             }
         }
