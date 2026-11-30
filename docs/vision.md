@@ -2257,6 +2257,17 @@ catalog starts with:
 
 This list is a minimum and is reconciled with the other widely used formats.
 
+The Lark importer lowers regular-expression terminals to native grammar
+expressions in both runtimes. It supports character sets, Unicode digit and
+word categories, whitespace shorthands, grouping, and greedy repetition
+and alternation where the native token can preserve the regex match priority.
+Tokens support `i` for ASCII letters and their Unicode case equivalents,
+`s` for dot-all, `u` for default Unicode classes, and `x` for verbose
+syntax. Unsupported constructs and flags, including `m` and multiline
+anchors, report UTF-8 byte offsets during import. Native Links preserve the
+executable token and its source spelling. Lark export checks that spelling
+against the current expression before reusing it.
+
 The JavaScript Yacc/Lex draft lowers declared token rules, left and right
 precedence, `%prec`, lexical modes, trivia and supported arithmetic or textual
 actions to shared native Links operations. Rejection actions become explicit

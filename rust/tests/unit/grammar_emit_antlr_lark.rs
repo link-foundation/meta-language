@@ -568,7 +568,7 @@ fn lark_records_every_lowering() {
     assert_eq!(
         text,
         "main: /(?i:a\\.b)/ | /[a-f]/ | /[\\x00-\\U0010FFFF]/ | TOK* | TOK+ | TOK ~ 3 TOK* | TOK \
-         | /[^\"]/ | TOK | TOK | /a\\/b\\n/ | /[xy]/ | /(?:)/ | /[\\x00-\\U0010FFFF]/ | \"\"\n\
+         | /[^\"]/ | TOK | TOK | /a\\/b\\n/ | /[xy]/ |  | /[\\x00-\\U0010FFFF]/ | \"\"\n\
          // line one\n\
          // line two\n\
          TOK.3: main\n\
@@ -594,7 +594,7 @@ fn lark_records_every_lowering() {
         "Lark dropped anonymous capture",
         "Lark escaped regex /a/b\n/ as /a\\/b\\n/",
         "Lark regex /[xy]/ re-imports as a character class",
-        "Lark emitted an empty regex as /(?:)/",
+        "Lark emitted an empty regex as an empty alternative",
         "Lark emitted an empty negated character class as any character",
         "Lark keeps an empty literal",
         "Lark terminal \"TOK\" references rule \"main\"",
@@ -783,11 +783,12 @@ fn cross_format_sources_keep_rule_structure() {
     let lark =
         import_lark(include_str!("../fixtures/grammar/lark/covering.lark")).expect("imports");
     let (text, report, _) = round_trip(&lark, emit_antlr, import_antlr);
+    assert!(text.contains("trailer : [a-z]+ ;"), "{text}");
     assert!(
-        text.contains("trailer : [a-z]+ ;") || text.contains("regex="),
-        "{text}"
+        report.lossy.iter().any(
+            |note| note.contains("emitted a Lark regex body without its greedy token boundary")
+        )
     );
-    assert_ne!(report.lossy, [] as [String; 0]);
 }
 
 fn fixture_importer(format: &str) -> Importer {

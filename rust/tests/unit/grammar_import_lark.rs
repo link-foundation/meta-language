@@ -1,6 +1,121 @@
+use meta_language::grammar::{FeatureExpr, FeatureForm, FieldValue};
 use meta_language::{
-    CharClassItem, GrammarExpr, GrammarFormat, GrammarImportError, RuleKind, import_lark,
+    CharClassItem, FeatureParseOptions, FromLinks, Grammar, GrammarExpr, GrammarFormat,
+    GrammarImportError, GrammarRoundTrip, GrammarRoundTripStatus, LinksDecoder, LinksEncoder,
+    RuleKind, ToLinks, check_grammar_round_trip, compile_feature_grammar, emit_lark, import_lark,
 };
+use serde::Deserialize;
+
+use crate::issue_195_observations::{Observation, record};
+
+const FIXTURE_FILE: &str = "parity/fixtures/lark-regular-expression-terminals.lino";
+
+#[derive(Deserialize)]
+struct RegularExpressionFixtures {
+    matching: Vec<MatchingFixture>,
+    flags: Vec<MatchingFixture>,
+    errors: Vec<ErrorFixture>,
+}
+
+#[derive(Deserialize)]
+struct MatchingFixture {
+    grammar: String,
+    accept: Vec<String>,
+    reject: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct ErrorFixture {
+    grammar: String,
+    byte: usize,
+    message: String,
+}
+
+#[test]
+fn lark_regular_expression_terminals_match_and_survive_round_trips() {
+    let fixtures: RegularExpressionFixtures = crate::project_data::read_project_data(include_str!(
+        "../../../parity/fixtures/lark-regular-expression-terminals.lino"
+    ))
+    .expect("Lark regex fixtures");
+    for (group, cases) in [("matching", fixtures.matching), ("flags", fixtures.flags)] {
+        for case in cases {
+            let imported = import_lark(&case.grammar).expect(&case.grammar);
+            let mut encoder = LinksEncoder::new();
+            let root = imported.to_links(&mut encoder);
+            let network = encoder.into_network();
+            let mut decoder = LinksDecoder::new(&network);
+            let restored = Grammar::from_links(&mut decoder, root).expect("grammar decodes");
+            assert_eq!(restored, imported, "{}", case.grammar);
+            let (source, _) = emit_lark(&restored).expect("grammar emits");
+            let reimported = import_lark(&source).expect(&source);
+            assert_eq!(emit_lark(&reimported).expect("grammar re-emits").0, source);
+            for candidate in [imported, restored, reimported] {
+                let options = FeatureParseOptions::default();
+                let parser = compile_feature_grammar(&candidate, None, options.clone())
+                    .expect("grammar compiles for the native executor");
+                for (expected, inputs) in [(true, &case.accept), (false, &case.reject)] {
+                    for input in inputs {
+                        let outcome = parser
+                            .parse_tree(input.as_bytes(), &options)
+                            .expect("grammar executes");
+                        assert_eq!(outcome.ok, expected, "{}: {input:?}", case.grammar);
+                    }
+                }
+            }
+        }
+        record(&Observation {
+            requirement_id: &format!("I195-LARK-REGEX-{}", group.to_ascii_uppercase()),
+            suffix: "behavior",
+            fixture_id: &format!("lark-regular-expression-terminals:{group}"),
+            fixture_file: FIXTURE_FILE,
+            assertions: &[
+                "regexMatchesExpectedInputs",
+                "regexBehaviorSurvivesRoundTrip",
+            ],
+            test_name: "lark_regular_expression_terminals_match_and_survive_round_trips",
+        });
+    }
+}
+
+#[test]
+fn lark_regular_expression_survives_a_mutated_round_trip() {
+    let accepted = ["123".to_owned()];
+    let rejected = ["\\d+".to_owned()];
+    let round_trip =
+        GrammarRoundTrip::new(&import_lark, &emit_lark).with_samples(&accepted, &rejected);
+    let report = check_grammar_round_trip(r"start: /\d+/", &round_trip).expect("round trip runs");
+    assert_eq!(
+        report.status,
+        GrammarRoundTripStatus::Preserved,
+        "{:?}",
+        report.failures
+    );
+}
+
+#[test]
+fn lark_refuses_unsupported_regular_expression_syntax_at_its_byte_offset() {
+    let fixtures: RegularExpressionFixtures = crate::project_data::read_project_data(include_str!(
+        "../../../parity/fixtures/lark-regular-expression-terminals.lino"
+    ))
+    .expect("Lark regex fixtures");
+    for case in fixtures.errors {
+        let error = import_lark(&case.grammar).expect_err(&case.grammar);
+        assert!(
+            matches!(error, GrammarImportError::Parse { format: GrammarFormat::Lark, ref message }
+            if message.contains(&case.message) && message.ends_with(&format!("at byte {}", case.byte))),
+            "{error:?} for {}",
+            case.grammar
+        );
+    }
+    record(&Observation {
+        requirement_id: "I195-LARK-REGEX-ERRORS",
+        suffix: "behavior",
+        fixture_id: "lark-regular-expression-terminals:errors",
+        fixture_file: FIXTURE_FILE,
+        assertions: &["regexImportErrorHasLocation"],
+        test_name: "lark_refuses_unsupported_regular_expression_syntax_at_its_byte_offset",
+    });
+}
 
 #[test]
 fn imports_covering_lark_fixture() {
@@ -64,10 +179,16 @@ fn imports_covering_lark_fixture() {
     );
     assert_eq!(
         grammar.rule("trailer").expect("trailer").expr(),
-        &GrammarExpr::Capture {
-            label: Some("regex".to_string()),
-            expr: Box::new(GrammarExpr::Terminal("[a-z]+".to_string())),
-        }
+        &GrammarExpr::feature(FeatureExpr::Form(FeatureForm::new(
+            "token",
+            vec![FieldValue::Expression(GrammarExpr::capture(
+                "Lark regular expression /[a-z]+/",
+                GrammarExpr::OneOrMore(Box::new(GrammarExpr::CharClass {
+                    negated: false,
+                    items: vec![CharClassItem::Range('a', 'z')],
+                })),
+            ))],
+        )))
     );
     assert!(grammar.undefined_nonterminals().is_empty());
 }
