@@ -1030,7 +1030,7 @@ function buildLarkRegexRequirements(fixtureCatalog) {
     return requirement({
       id,
       source: ISSUE_195_SOURCES.larkRegexTerminals,
-      area: 'grammar-import',
+      area: 'grammar-importer',
       scope: { language: 'Lark', version: 'documented terminal syntax', edition: 'regex terminals',
         construct: group, aliases: ['lark'], extensions: ['.lark'] },
       expectedBehavior,

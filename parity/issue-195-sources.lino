@@ -1569,7 +1569,7 @@
 (1569: 55 1449 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (1570: (meta: (t: semantic) (n: 1) (term: string%20value) (def: 2026-11-21T21%3A55%3A53Z) (lang: meta-language%20structured%20data)))
 (1571: 58 1570 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
-(1572: (meta: (t: semantic) (n: 1) (term: string%20value) (def: 2026-11-30T08%3A04%3A57Z) (lang: meta-language%20structured%20data)))
+(1572: (meta: (t: semantic) (n: 1) (term: string%20value) (def: 2026-11-30T08%3A46%3A34Z) (lang: meta-language%20structured%20data)))
 (1573: 61 1572 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (1574: (meta: (t: semantic) (n: 1) (term: number%20value) (def: 2610) (lang: meta-language%20structured%20data)))
 (1575: 64 1574 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
