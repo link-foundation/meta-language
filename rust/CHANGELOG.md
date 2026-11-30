@@ -71,6 +71,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+
+## [2.1.1] - 2026-11-30
+
+### Fixed
+
+- Lark regular-expression terminals now match input in JavaScript and Rust.
+  Unsupported regex syntax and flags report their byte offsets during import.
+
 ## [2.1.0] - 2026-11-28
 
 ### Added
