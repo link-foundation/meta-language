@@ -12,7 +12,7 @@ use super::{
 const REGULAR_EXPRESSION_SOURCE: &str = "Lark regular expression ";
 const MAXIMUM_GROUP_DEPTH: usize = 64;
 const MAXIMUM_REPEAT_COUNT: usize = 1_000_000;
-const SPECIAL_CASES: [&str; 4] = ["Iiİı", "KkK", "Ssſ", "ßẞ"];
+const SPECIAL_CASES: [&str; 4] = ["Iiİı", "Kk\u{212a}", "Ssſ", "ßẞ"];
 
 pub(super) fn lower(
     value: &str,
@@ -36,9 +36,8 @@ pub(super) fn lower(
     ))))
 }
 
-pub(crate) fn lark_regular_expression_source(
-    expression: &GrammarExpr,
-) -> Option<(&str, &GrammarExpr)> {
+/// Retrieves the retained Lark spelling and its executable token body.
+pub fn lark_regular_expression_source(expression: &GrammarExpr) -> Option<(&str, &GrammarExpr)> {
     let GrammarExpr::Feature(feature) = expression else {
         return None;
     };
@@ -84,34 +83,34 @@ enum ClassPart {
 
 struct RegularExpression<'text> {
     remaining: &'text str,
+    flags: &'text str,
     position: usize,
     offset: usize,
     ignore_case: bool,
-    dot_all: bool,
-    verbose: bool,
     bare_class: bool,
 }
 
 impl<'text> RegularExpression<'text> {
-    fn new(value: &'text str, flags: &str, offset: usize) -> Result<Self, GrammarImportError> {
-        let mut seen = String::new();
+    fn new(
+        value: &'text str,
+        flags: &'text str,
+        offset: usize,
+    ) -> Result<Self, GrammarImportError> {
         for (index, flag) in flags.char_indices() {
             let position = offset + value.len() + 2 + index;
             if !"isux".contains(flag) {
                 return Err(error_at(position, format!("unsupported regex flag {flag}")));
             }
-            if seen.contains(flag) {
+            if flags[..index].contains(flag) {
                 return Err(error_at(position, format!("duplicate regex flag {flag}")));
             }
-            seen.push(flag);
         }
         Ok(Self {
             remaining: value,
+            flags,
             position: offset + 1,
             offset,
-            ignore_case: seen.contains('i'),
-            dot_all: seen.contains('s'),
-            verbose: seen.contains('x'),
+            ignore_case: flags.contains('i'),
             bare_class: false,
         })
     }
@@ -152,7 +151,7 @@ impl<'text> RegularExpression<'text> {
     }
 
     fn skip_verbose_text(&mut self) {
-        if !self.verbose {
+        if !self.flags.contains('x') {
             return;
         }
         loop {
@@ -325,7 +324,7 @@ impl<'text> RegularExpression<'text> {
                 ClassPart::Character(value) => self.literal(value, position)?,
                 ClassPart::Set { negated, items } => class_expression(negated, items),
             },
-            '.' if self.dot_all => GrammarExpr::any_char(),
+            '.' if self.flags.contains('s') => GrammarExpr::any_char(),
             '.' => class_expression(true, vec![UnicodeClassItem::Char('\n')]),
             '^' | '$' => return Err(error_at(position, "unsupported regex anchor")),
             '*' | '+' | '?' | '{' | '}' | ']' => {

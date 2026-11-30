@@ -2,7 +2,7 @@ use super::{GrammarImportError, parse_error, unsupported_error};
 use crate::grammar::{Grammar, GrammarExpr, GrammarFormat, GrammarRule, RuleKind};
 
 mod regular_expression;
-pub(crate) use regular_expression::lark_regular_expression_source;
+pub use regular_expression::lark_regular_expression_source;
 
 const FORMAT: GrammarFormat = GrammarFormat::Lark;
 
