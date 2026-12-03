@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync,mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
-import {dirname,join} from 'node:path';
+import {dirname,join,posix} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import test from 'node:test';
@@ -117,6 +117,17 @@ test('current crate root retains complete certified predecessors actual export o
   assert.deepEqual(proof.current.selectedOwners.map(({name,source})=>({name,source})),proof.predecessor.selectedOwners.map(({name,source})=>({name,source})));
   assert.ok(proof.current.reexports.some(row=>row.source.includes('encode_formal_function_declaration_value')));
   assert.equal(proof.predecessor.reexports.some(row=>row.source.includes('encode_formal_function_declaration_value')),false);
+  assert.ok(proof.current.reexports.some(row=>row.source.includes('check_controlled_language_with_morphology')));
+  const historicalRecipe=posix.join(posix.dirname(OUTCOME_CRATE_ROOT_SOURCE_PROFILE.recipe),'crate-root-source-successor.lino');
+  const historicalPair=verifyOutcomeCrateRootSourcePacket(readProjectData(join(root,historicalRecipe)));
+  assert.equal(historicalPair.predecessor.source,pair.predecessor.source);
+  assert.notEqual(historicalPair.successor.source,pair.successor.source);
+  const historical=restoreOutcomeCrateRootSource(outcomeCrateRootPath,historicalPair.successor.source);
+  assert.equal(historical.receipt.recipe.path,historicalRecipe);
+  const historicalView=finalizeOutcomeCrateRootSourceView(view.predecessorView,{
+    file:outcomeCrateRootPath,predecessorSource:historical.predecessor,currentSource:historical.current,receipt:historical.receipt,
+  });
+  assert.deepEqual(checkOutcomeSourceViews({...inventory,sourceViews:historicalView},diagnosticOrderDecorator),historicalView);
   assert.deepEqual(checkOutcomeSourceViews(inventory,diagnosticOrderDecorator),view);
   assert.deepEqual(checkOutcomeSourceViews({...inventory,sourceViews:view.predecessorView},diagnosticOrderDecorator),view.predecessorView);
   const encoded=encodeStructuredDataLinks(view),network=LinkNetwork.fromLino(structuredDataToLino(view));

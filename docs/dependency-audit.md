@@ -72,7 +72,7 @@ they are.
 | GitHub Actions | 22 | 22 | 0 | 0 |
 | Build images | 1 | 0 | 1 | 0 |
 | Runners | 3 | 3 | 0 | 0 |
-| Published artifact contents | 94 | 0 | 0 | 94 |
+| Published artifact contents | 96 | 0 | 0 | 96 |
 
 ## JavaScript engines
 
@@ -964,6 +964,8 @@ they are.
 | `tests/unit/self_translation_recursive_declaration_groups/ownership_metadata.rs` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
 | `src/data/json-recovery-decorators.lino` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
 | `src/data/json-recovery-grammar.lino` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
+| `src/data/controlled-language-english.lino` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
+| `src/data/controlled-language-russian.lino` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
 
 ## Behind the current stable release
 

@@ -9,25 +9,37 @@ import {tokenize} from '../../../../js/src/translation/lexer.js';
 import {outcomeWirePolicy} from '../wire/wire-policy.mjs';
 
 export const outcomeCrateRootPath='rust/src/lib.rs';
-export const OUTCOME_CRATE_ROOT_SOURCE_PROFILE=Object.freeze({
+const origin=Object.freeze({path:'parity/naming/own-codebase-baseline-predecessor-source-history.lino',sha256:'2aab89c9bf21a9e6f3addf28776bed84ccfdb192e6bb69b59c3fa546e1734abc'});
+const predecessorProfile=Object.freeze({
   revision:'897bfc8b2dcc5ec561feffa455ddeb9f95d24335',
   file:outcomeCrateRootPath,
   current:Object.freeze({bytes:20851,sha256:'9f4f452ae9ebcf5165506c47d67585af423bfd99d5ccd8640e8226a936dbbc46'}),
-  origin:Object.freeze({path:'parity/naming/own-codebase-baseline-predecessor-source-history.lino',sha256:'2aab89c9bf21a9e6f3addf28776bed84ccfdb192e6bb69b59c3fa546e1734abc'}),
+  origin,
   recipe:'experiments/grammar-outcome-network/native-transport/diagnostic-order/crate-root-source-successor.lino',
 });
-const recipeSha256='c4048cdefd81b07b4ac6130a96476e143b3c40c0426d642dfb8d46c5896c6d13';
+export const OUTCOME_CRATE_ROOT_SOURCE_PROFILE=Object.freeze({
+  ...predecessorProfile,
+  current:Object.freeze({bytes:21337,sha256:'dbd82eabfe152b68d0ba48106588d72905dd4e8e00df41480b7c26f08815a817'}),
+  recipe:'experiments/grammar-outcome-network/native-transport/diagnostic-order/crate-root-controlled-language-source-successor.lino',
+});
+const recipeSha256='bfe76fd9a3f05a479b1ce084855c2f6e8fbcc28e7fe948dd78cb20436f58e260';
+const recipeDigests=new Map([
+  [predecessorProfile,'c4048cdefd81b07b4ac6130a96476e143b3c40c0426d642dfb8d46c5896c6d13'],
+  [OUTCOME_CRATE_ROOT_SOURCE_PROFILE,recipeSha256],
+]);
 const root=new URL('../../../../',import.meta.url);
 const pin=value=>({bytes:Buffer.byteLength(value),sha256:createHash('sha256').update(value).digest('hex')});
 const canonical=value=>serializeProjectData(value,'crate-root-source-view.lino');
 const tokenText=source=>tokenize(source,'Rust').tokens.filter(token=>token.kind!=='eof').map(token=>token.value).join('');
-let sourcePair;
+const sourcePairs=new Map();
 const crateRootOwnerProofs=new Map();
 
 /** Check the original complete Git source and derive one bounded exact byte successor.
  * This certificate proves source membership and inversion, never runtime semantics. */
 export function verifyOutcomeCrateRootSourcePacket(packet) {
-  const profile=OUTCOME_CRATE_ROOT_SOURCE_PROFILE,row=packet.source;
+  const row=packet.source;
+  const profile=[...recipeDigests.keys()].find(candidate=>candidate.current.sha256===row?.current?.sha256);
+  assert.ok(profile,'unregistered crate-root source successor');
   assert.deepEqual(Object.keys(packet).sort(),['boundary','origin','revision','schemaVersion','source']);
   assert.deepEqual(packet.origin,profile.origin);
   assert.deepEqual(Object.keys(row).sort(),['bytes','certificate','commit','current','edit','file','sha256','sourceText']);
@@ -51,24 +63,32 @@ export function verifyOutcomeCrateRootSourcePacket(packet) {
   return{file:row.file,revision:row.commit,predecessor:{source:row.sourceText,...pin(before)},successor:{source:after.toString('utf8'),...pin(after)},edit:structuredClone(edit)};
 }
 
-export function readOutcomeCrateRootSourcePair() {
-  if(!sourcePair){
-    const path=new URL(OUTCOME_CRATE_ROOT_SOURCE_PROFILE.recipe,root),bytes=readFileSync(path);
-    assert.equal(pin(bytes).sha256,recipeSha256,'complete independently pinned crate-root successor recipe');
-    sourcePair=verifyOutcomeCrateRootSourcePacket(readProjectData(path));
+function readCrateRootSourcePair(profile) {
+  if(!sourcePairs.has(profile)){
+    const path=new URL(profile.recipe,root),bytes=readFileSync(path);
+    assert.equal(pin(bytes).sha256,recipeDigests.get(profile),'complete independently pinned crate-root successor recipe');
+    const pair=verifyOutcomeCrateRootSourcePacket(readProjectData(path));
+    assert.deepEqual(pin(pair.successor.source),profile.current);
+    sourcePairs.set(profile,pair);
   }
-  return structuredClone(sourcePair);
+  return sourcePairs.get(profile);
 }
 
-/** Admit only the complete original crate root or its independently registered exact successor. */
+export function readOutcomeCrateRootSourcePair() {
+  return structuredClone(readCrateRootSourcePair(OUTCOME_CRATE_ROOT_SOURCE_PROFILE));
+}
+
+/** Admit only the complete original crate root and independently registered exact successors. */
 export function restoreOutcomeCrateRootSource(file,source) {
   assert.equal(file,outcomeCrateRootPath);assert.equal(typeof source,'string');assert.ok(Buffer.byteLength(source)<=131072);
-  const pair=readOutcomeCrateRootSourcePair();
-  if(source===pair.predecessor.source)return{file,predecessor:source,current:source,changed:false,receipt:null};
-  assert.equal(source,pair.successor.source,'unknown complete crate-root source edits refuse');
+  const current=readCrateRootSourcePair(OUTCOME_CRATE_ROOT_SOURCE_PROFILE);
+  if(source===current.predecessor.source)return{file,predecessor:source,current:source,changed:false,receipt:null};
+  const profile=source===current.successor.source?OUTCOME_CRATE_ROOT_SOURCE_PROFILE:predecessorProfile;
+  const pair=readCrateRootSourcePair(profile);
+  assert.ok(source===pair.successor.source,'unknown complete crate-root source edits refuse');
   return{file,predecessor:pair.predecessor.source,current:source,changed:true,receipt:{
     schemaVersion:1,profile:'complete grammar transport crate root source successor 1',file,revision:pair.revision,
-    recipe:{path:OUTCOME_CRATE_ROOT_SOURCE_PROFILE.recipe,sha256:recipeSha256},
+    recipe:{path:profile.recipe,sha256:recipeDigests.get(profile)},
     predecessor:pin(pair.predecessor.source),current:pin(source),inverseVerified:true,
     boundary:'Exact source succession and original Git membership only; complete current reexport proofs are separate and native execution remains a CI obligation.'}};
 }
