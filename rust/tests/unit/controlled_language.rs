@@ -138,23 +138,30 @@ fn controlled_language_rules_match_the_shared_fixture() {
                 configured.rules = serde_json::from_value(rules).unwrap();
             }
             let check = || {
-                match &case.analyses {
-                    Some(analyses) => check_controlled_language_with_morphology(
-                        &case.source,
-                        &configured,
-                        |words| {
-                            words
-                                .iter()
-                                .map(|word| {
-                                    assert_eq!(&case.source[word.start..word.end], word.text);
-                                    analyses.get(word.text).cloned().unwrap_or_default()
-                                })
-                                .collect()
+                case.analyses
+                    .as_ref()
+                    .map_or_else(
+                        || check_controlled_language(&case.source, &configured),
+                        |analyses| {
+                            check_controlled_language_with_morphology(
+                                &case.source,
+                                &configured,
+                                |words| {
+                                    words
+                                        .iter()
+                                        .map(|word| {
+                                            assert_eq!(
+                                                &case.source[word.start..word.end],
+                                                word.text
+                                            );
+                                            analyses.get(word.text).cloned().unwrap_or_default()
+                                        })
+                                        .collect()
+                                },
+                            )
                         },
-                    ),
-                    None => check_controlled_language(&case.source, &configured),
-                }
-                .unwrap()
+                    )
+                    .unwrap()
             };
             let result = check();
             let actual: Vec<Value> = result
