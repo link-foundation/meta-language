@@ -2122,8 +2122,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" --paginate --slurp > "$RUNNER_TEMP/workflow-platforms.json"
-          node js/scripts/rust-test-shards.mjs --verify-workflow-platforms "$RUNNER_TEMP/workflow-platforms.json"
+          jobs_api="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs"
+          jobs_file="$RUNNER_TEMP/workflow-platforms.json"
+          if ! gh api "$jobs_api?per_page=100" --paginate --slurp > "$jobs_file"; then
+            echo 'Retrying the Jobs API with smaller pages.'
+            gh api "$jobs_api?per_page=30" --paginate --slurp > "$jobs_file"
+          fi
+          node js/scripts/rust-test-shards.mjs --verify-workflow-platforms "$jobs_file"
 
       - name: Verify paused checkout for PR ${{ github.event.pull_request.number }} at ${{ github.event.pull_request.head.sha }} against ${{ github.event.pull_request.base.sha }}
         if: ${{ success() && needs.changes.outputs.previous_verification_run == '' && github.event_name == 'pull_request' && !(inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true') }}

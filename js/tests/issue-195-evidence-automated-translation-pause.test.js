@@ -168,7 +168,10 @@ test('Linux scheduling preserves every native platform definition and all strict
   assert.throws(() => verifyWorkflowPlatforms([settled(consumer.name, 'failure'), ...selectedJobs.slice(1)], policy), /unsuccessful.*Consumer/u);
   assert.throws(() => verifyWorkflowPlatforms([...selectedJobs, settled('Clean Consumer (macos-latest)')], policy), /runner work was admitted/u);
   assert.throws(() => verifyWorkflowPlatforms([...selectedJobs, settled('Opaque job label', 'success', ['windows-2025'])], policy), /runner work was admitted/u);
-  assert.match(step(ci.acceptance, 'Verify Linux-only workflow scheduling').run, /attempts\/\$GITHUB_RUN_ATTEMPT\/jobs\?per_page=100.*\n.*--verify-workflow-platforms/u);
+  const scheduling = step(ci.acceptance, 'Verify Linux-only workflow scheduling').run;
+  assert.match(scheduling, /attempts\/\$GITHUB_RUN_ATTEMPT\/jobs"/u);
+  assert.match(scheduling, /\?per_page=100" --paginate --slurp/u);
+  assert.match(scheduling, /--verify-workflow-platforms "\$jobs_file"/u);
   assert.throws(() => readShardAdmission(linuxJobs, policy), /missing or duplicate scheduled physical jobs/u);
   const corpus = readProjectData(new URL('parity/fixtures/issue-195-evidence.json', root));
   const linuxReport = { platform: 'linux-x64', corpusSha256: 'fixture', agreement: { mismatches: [] } };
@@ -182,6 +185,49 @@ test('Linux scheduling preserves every native platform definition and all strict
   for (const requirementId of ['I195-CI-NATIVE-PLATFORM-PAUSE', 'I195-CI-NON-LINUX-PAUSE']) {
     recordIssue195DirectiveObservation(requirementId, assertions, context.name);
   }
+});
+
+test('Linux scheduling verifies the job inventory after a Jobs API page fails', (context) => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'meta-language-jobs-pages-'));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  const script = `
+    gh() {
+      [ "$#" -eq 4 ] && [ "$1" = api ] && [ "$3" = --paginate ] && [ "$4" = --slurp ] || return 2
+      case "$2" in
+        'repos/example/project/actions/runs/42/attempts/3/jobs?per_page=100')
+          printf '[{"jobs":['
+          printf 'Jobs API HTTP 502\\n' >&2
+          return 1 ;;
+        'repos/example/project/actions/runs/42/attempts/3/jobs?per_page=30')
+          [ "$SMALL_PAGE_AVAILABLE" = true ] || return 1
+          printf '%s\\n' "$WORKFLOW_JOBS" ;;
+        *) return 2 ;;
+      esac
+    }
+    ${step(ci.acceptance, 'Verify Linux-only workflow scheduling').run.replace(/^\|\n/u, '')}
+  `;
+  const complete = (name) => ({ name, status: 'completed', conclusion: 'success' });
+  const nativeJobs = nativeTestMatrix(readPhysicalShardPolicy()).include
+    .filter(({ os }) => os === 'ubuntu-latest')
+    .map(({ os, suite, logical_suite }) => complete(`Rust / Test (${os}, ${logical_suite ?? suite})`));
+  const workflowJobs = [
+    { jobs: nativeJobs },
+    { jobs: [complete('Rust / Cargo Check'), complete('Clean Consumer (ubuntu-latest)')] },
+  ];
+  const run = (smallPageAvailable) => spawnSync('bash', ['-e', '-c', script], {
+    cwd: fileURLToPath(root), encoding: 'utf8',
+    env: { ...process.env, RUNNER_TEMP: directory, GITHUB_REPOSITORY: 'example/project',
+      GITHUB_RUN_ID: '42', GITHUB_RUN_ATTEMPT: '3', SMALL_PAGE_AVAILABLE: String(smallPageAvailable),
+      WORKFLOW_JOBS: JSON.stringify(workflowJobs) },
+  });
+
+  const recovered = run(true);
+  assert.equal(recovered.status, 0, recovered.stderr);
+  assert.match(recovered.stderr, /Jobs API HTTP 502/u);
+  assert.match(recovered.stdout, /Verified 30 Linux native test jobs and 1 Linux clean consumer jobs/u);
+  const unavailable = run(false);
+  assert.equal(unavailable.status, 1, unavailable.stderr);
+  assert.doesNotMatch(unavailable.stdout, /Verified/u);
 });
 
 function when(text, overrides = {}) {
