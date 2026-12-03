@@ -31,8 +31,8 @@ function requireRecord(value, fields) {
 }
 
 function requireText(value) {
-  if (typeof value !== 'string' || whitespace.test(value)) {
-    throw new TypeError('Expected nonempty controlled language text');
+  if (typeof value !== 'string' || !value.isWellFormed() || whitespace.test(value)) {
+    throw new TypeError('Expected nonempty, well-formed controlled language text');
   }
   return value;
 }

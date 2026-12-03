@@ -40,6 +40,9 @@ test('the package loads and validates shared Links profiles', ({ name }) => {
   }
   assert.throws(() => parseControlledLanguageProfile('unrecognized format'));
   const profile = loadControlledLanguageProfile('en');
+  const malformedProfile = { ...profile, forbidden: [{ lemma: 'word', replacement: '\uD800' }] };
+  assert.throws(() => parseControlledLanguageProfile(structuredDataToLino(malformedProfile)));
+  assert.throws(() => checkControlledLanguage('word.', malformedProfile));
   assert.throws(() => checkControlledLanguage('\0', profile));
   assert.throws(() => checkControlledLanguage('\uD800', profile));
   assert.throws(() => checkControlledLanguageWithMorphology('Open it.', profile, () => []));
