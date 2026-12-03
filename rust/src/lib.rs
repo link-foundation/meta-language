@@ -7,6 +7,7 @@ mod concept_distinctions;
 mod concept_ontology;
 mod concept_records;
 pub mod configuration;
+mod controlled_language;
 pub mod decorators;
 mod discovered_concept_links;
 mod discovered_concept_rules;
@@ -106,6 +107,13 @@ pub use concept_records::{
 pub use configuration::{
     AccessMode, FormalizationLevel, LanguageIdentificationDetector, NaturalizationDirection,
     ParseConfiguration, RegionDetectionPolicy, TriviaAttachmentPolicy,
+};
+pub use controlled_language::{
+    ControlledLanguageAnalysis, ControlledLanguageDiagnostic, ControlledLanguageError,
+    ControlledLanguageForm, ControlledLanguageProfile, ControlledLanguageProhibition,
+    ControlledLanguageReplacement, ControlledLanguageRules, ControlledLanguageUse,
+    ControlledLanguageWord, check_controlled_language, check_controlled_language_with_morphology,
+    load_controlled_language_profile, parse_controlled_language_profile,
 };
 pub use decorators::{
     DECORATOR_LEVELS, Decorator, DecoratorAction, DecoratorError, DecoratorLevel, DecoratorRecord,

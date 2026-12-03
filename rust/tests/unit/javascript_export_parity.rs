@@ -254,6 +254,16 @@ const EXPORTS: &[(&str, &str, &str)] = &[
         "check_concept_distinctions",
         "function",
     ),
+    (
+        "checkControlledLanguage",
+        "check_controlled_language",
+        "function",
+    ),
+    (
+        "checkControlledLanguageWithMorphology",
+        "check_controlled_language_with_morphology",
+        "function",
+    ),
     ("checkGrammarLowering", "check_grammar_lowering", "function"),
     (
         "checkGrammarReverseConversion",
@@ -513,6 +523,11 @@ const EXPORTS: &[(&str, &str, &str)] = &[
     ("languageEntry", "language_entry", "function"),
     ("languageForPath", "language_for_path", "function"),
     ("languageSupport", "language_support", "function"),
+    (
+        "loadControlledLanguageProfile",
+        "load_controlled_language_profile",
+        "function",
+    ),
     ("lowerGrammar", "lower_grammar", "function"),
     ("lowerGraphQL", "lower_graphql", "function"),
     ("lowerGraphQl", "lower_graphql", "function"),
@@ -552,6 +567,11 @@ const EXPORTS: &[(&str, &str, &str)] = &[
     (
         "normalizedRuleDefinition",
         "normalized_rule_definition",
+        "function",
+    ),
+    (
+        "parseControlledLanguageProfile",
+        "parse_controlled_language_profile",
         "function",
     ),
     ("parseEngine", "LinkNetwork::parse_engine", "method"),

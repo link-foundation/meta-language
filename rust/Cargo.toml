@@ -26,6 +26,8 @@ include = [
     "src/data/json-recovery-decorators.lino",
     "src/data/json-recovery-grammar.lino",
     "src/data/concept-records.lino",
+    "src/data/controlled-language-english.lino",
+    "src/data/controlled-language-russian.lino",
     "src/data/foundation-models.lino",
     "src/data/native-text-metadata.lino",
     "src/data/native-text-grammar.lino",
