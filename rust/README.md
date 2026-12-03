@@ -107,6 +107,13 @@ description, an interactive WebAssembly demo, and the full
   choose a threshold in `0.0..=1.0`. Trigram runs shorter than three letters
   such as `Да` return `None`. Han and Bengali can be recognized from script
   evidence alone. See the [identification policy](../docs/vision.md#natural-language-identification).
+- `check_controlled_language` checks generated prose for vocabulary, sentence
+  length, passive voice, multiple instructions and long noun clusters. Load the
+  English or Russian example vocabulary with `load_controlled_language_profile`
+  or pass your own Links profile through `parse_controlled_language_profile`.
+  Findings carry rule IDs, half-open UTF-8 byte offsets, guidance and optional
+  replacements. The `check_controlled_language_with_morphology` variant accepts
+  contextual word analyses. See the [controlled language rules](../docs/vision.md#controlled-language-checking).
 - Coverage targets for full `txt`, Markdown, HTML, PDF, and DOCX support, mixed
   grammar embedding, ten programming-language parser targets, and ten
   natural-language parser targets.

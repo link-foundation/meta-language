@@ -107,6 +107,32 @@ Runs with fewer than three letters such as `Да` are unknown when they require
 trigram evidence. Han and Bengali can be recognized by script alone. The
 complete scoring and sampling policy is in the [vision](../docs/vision.md#natural-language-identification).
 
+## Check controlled language
+
+```js
+import { checkControlledLanguage, loadControlledLanguageProfile } from 'meta-language';
+
+const profile = loadControlledLanguageProfile('ru');
+const findings = checkControlledLanguage(
+  'Кандидат обладает релевантным опытом, который был получен в ходе реализации проектов',
+  profile,
+);
+// forbidden-word at bytes 34–56, with replacement «нужным»
+// active-voice at bytes 86–107, with guidance to use the active voice
+```
+
+The English (`en`) and Russian (`ru`) profiles provide example vocabularies and
+configurable writing rules. To use your own vocabulary, pass a profile object
+or load one from Links Notation with `parseControlledLanguageProfile`. Use
+`checkControlledLanguageWithMorphology` to supply contextual readings, with
+one array of analyses for each word in the sentence. An empty array uses the
+profile's readings for that word.
+
+Each finding has a rule ID, half-open UTF-8 byte offsets, a message, and a
+replacement when the profile supplies one. A CI check can fail when the
+returned array is nonempty. The [vision](../docs/vision.md#controlled-language-checking)
+describes the rule model.
+
 ## Command line
 
 The package installs a `meta-language` command whose `grammar` subcommand

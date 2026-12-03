@@ -2090,6 +2090,28 @@ export const VISION_REQUIREMENTS = Object.freeze([
     javascript: ['js/src/index.js', 'js/src/language-identification.js'],
     rust: ['rust/src/lib.rs', 'rust/src/language_catalog.rs', 'rust/src/language_identification.rs'],
   })),
+  ...[
+    ['Profile', 'controlled language profiles', 'Expose shared Links profiles with configurable vocabulary, morphology and writing rules from both packages.'],
+    ['Vocabulary', 'approved and forbidden vocabulary', 'Use lemma, part of speech and optional meaning to check vocabulary and supply declared replacements, including inflected English and Russian forms.'],
+    ['Sentence', 'maximum words per sentence', 'Check the configured inclusive word limit on native sentence boundaries, including abbreviations and decimal numbers.'],
+    ['Voice', 'active voice', 'Report supported passive constructions using explicit voice or a profiled auxiliary and a past participle, preserving active controls.'],
+    ['Instruction', 'one instruction per sentence', 'Report multiple imperatives in one sentence from contextual mood or profiled command positions and allow separate commands.'],
+    ['Noun', 'maximum noun cluster length', 'Report consecutive nouns above the configured inclusive limit and preserve punctuation boundaries.'],
+    ['Diagnostics', 'located controlled language diagnostics', 'Return stable rule identifiers, exact UTF-8 byte spans, guidance and available replacements in deterministic order, including for the Russian issue reproduction.'],
+  ].map(([section, construct, expectedBehavior]) => ({
+    id: `I195-CONTROLLED-LANGUAGE-${section.toUpperCase()}`,
+    sourceKey: 'controlledLanguageIssue',
+    area: 'controlled-language-checking',
+    specification: 'controlled-language-checking',
+    fixtureId: `controlled-language:${section.toLowerCase()}`,
+    fixture: 'parity/fixtures/controlled-language.lino',
+    construct,
+    aliases: ['en', 'ru'],
+    expectedBehavior,
+    assertions: [`controlledLanguage${section}`],
+    javascript: ['js/src/index.js', 'js/src/controlled-language.js', 'js/tests/language-style-checking.test.js'],
+    rust: ['rust/src/lib.rs', 'rust/src/controlled_language.rs', 'rust/tests/unit/controlled_language.rs'],
+  })),
 ]);
 
 const RUNTIMES = ['javascript', 'rust', 'tooling'];
@@ -2157,6 +2179,7 @@ export function visionEvidenceGroup(requirementId) {
 // Sections of docs/vision.md that specify each ledger area.
 export const AREA_SPECIFICATIONS = Object.freeze({
   'natural-language-identification': 'natural-language-identification',
+  'controlled-language-checking': 'controlled-language-checking',
   'default-cst': 'concrete-and-abstract-syntax-trees',
   'embedded-language': 'language-catalog-and-default-parsing',
   'grammar-importer': 'grammar-import-conversion-and-reverse-conversion',

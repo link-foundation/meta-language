@@ -6,6 +6,7 @@ mod concept_distinctions;
 mod concept_ontology;
 mod concept_records;
 mod concept_views;
+mod controlled_language;
 mod cross_format_reconstruction;
 mod cross_language_reconstruction;
 mod cst_lines;

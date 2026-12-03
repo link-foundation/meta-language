@@ -1599,6 +1599,44 @@ Longer runs such as `Готов` can still have insufficient or ambiguous eviden
 Han and Bengali runs can use script evidence alone, including a single letter.
 Inputs with no letters produce no candidates or spans.
 
+### Controlled language checking
+
+The JavaScript and Rust package entry points check generated prose against a
+controlled language profile. A profile is structured Links Notation containing
+approved lemma, part of speech and optional meaning records, prohibited lemmas
+and replacements, surface-form analyses, and writing rules. The two packages
+ship byte-identical example profiles for English and Russian. A caller can
+author its own profile, with vocabulary and rules for a selected natural
+language. The examples cover a bounded working vocabulary.
+
+The checker uses the native sentence and lexical concrete trees. It combines
+words joined by internal apostrophes or hyphens and counts adjacent decimal
+digits and their separator as one word. It compares vocabulary in NFC and
+lowercase while retaining the original bytes. Caller-supplied sentence
+morphology can provide contextual lemma, Universal Dependencies part of speech,
+features and profile-specific meaning alternatives. Empty results use the
+profile's explicit form readings and then the known lemma and part-of-speech
+readings for the exact word. A restricted meaning requires a matching form or
+contextual reading. A literal prohibition wins, and an inferred prohibition
+requires all readings to be forbidden. A shared replacement must agree across
+the forbidden readings.
+
+The rules check the maximum words per sentence, passive constructions, multiple
+imperatives in one sentence, and maximum consecutive nouns including proper
+nouns. Passive readings use explicit voice features or a profiled auxiliary
+followed by a past participle, allowing intervening adverbs and particles.
+Imperatives use mood evidence or the profiled base-verb positions at the start
+of a command or after coordination. In those positions, the verb can follow
+adverbs, auxiliary `do` and negation particles. Structural inference requires
+the word's readings to agree. Punctuation breaks a noun cluster. The coverage
+of the structural rules depends on the available readings and the profile.
+
+Diagnostics carry a stable rule identifier, a half-open UTF-8 range, guidance,
+and an exact replacement when the profile supplies one. Diagnostics are sorted
+by their start, end and identifier so editors and CI can consume repeatable
+results. The checker reports a parser or profile error when it cannot check the
+complete input.
+
 ## Grammar feature union
 
 Grammar attributes preserve ordinary JavaScript own-key order: canonical

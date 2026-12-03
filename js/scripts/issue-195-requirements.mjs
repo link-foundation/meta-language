@@ -131,6 +131,7 @@ export const ISSUE_195_SOURCES = Object.freeze({
   naturalLanguageSentenceCiFeedback:
     'https://github.com/link-foundation/meta-language/pull/247#issuecomment-7127823448',
   naturalLanguageIdentification: 'https://github.com/link-foundation/meta-language/issues/237',
+  controlledLanguageIssue: 'https://github.com/link-foundation/meta-language/issues/257',
   placeholderVerification: 'https://github.com/link-foundation/meta-language/pull/255#issuecomment-7278398503',
 });
 

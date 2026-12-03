@@ -2477,6 +2477,68 @@ export function identifyLanguage(
   options?: { readonly threshold?: number },
 ): LanguageIdentification;
 
+export interface ControlledLanguageUse {
+  lemma: string;
+  partOfSpeech: string;
+  /** Optional profile-specific sense identifier. */
+  meaning?: string | null;
+}
+
+export interface ControlledLanguageAnalysis extends ControlledLanguageUse {
+  /** Universal Dependencies features, for example `Mood=Imp`. */
+  features?: readonly string[];
+}
+
+export interface ControlledLanguageRules {
+  maximumSentenceWords: number;
+  maximumNounCluster: number;
+  activeVoice: boolean;
+  oneInstructionPerSentence: boolean;
+  passiveAuxiliaries?: readonly string[];
+  baseVerbInstructions?: boolean;
+  instructionConnectors?: readonly string[];
+}
+
+export interface ControlledLanguageProfile {
+  language: string;
+  approved: readonly ControlledLanguageUse[];
+  forbidden?: readonly {
+    lemma: string;
+    replacement: string;
+    surfaceReplacements?: readonly { surface: string; replacement: string }[];
+  }[];
+  forms?: readonly { surface: string; analyses: readonly ControlledLanguageAnalysis[] }[];
+  rules: ControlledLanguageRules;
+}
+
+export interface ControlledLanguageWord {
+  readonly text: string;
+  /** Inclusive UTF-8 byte offset. */
+  readonly start: number;
+  /** Exclusive UTF-8 byte offset. */
+  readonly end: number;
+}
+
+export interface ControlledLanguageDiagnostic {
+  ruleId: 'unknown-word' | 'unapproved-word-use' | 'forbidden-word' | 'sentence-length'
+    | 'active-voice' | 'one-instruction' | 'noun-cluster';
+  /** Inclusive UTF-8 byte offset. */
+  start: number;
+  /** Exclusive UTF-8 byte offset. */
+  end: number;
+  message: string;
+  replacement: string | null;
+}
+
+export function loadControlledLanguageProfile(language: string): ControlledLanguageProfile;
+export function parseControlledLanguageProfile(text: string): ControlledLanguageProfile;
+export function checkControlledLanguage(source: string, profile: ControlledLanguageProfile): ControlledLanguageDiagnostic[];
+export function checkControlledLanguageWithMorphology(
+  source: string,
+  profile: ControlledLanguageProfile,
+  analyzeSentence: (words: readonly ControlledLanguageWord[]) => readonly (readonly ControlledLanguageAnalysis[])[],
+): ControlledLanguageDiagnostic[];
+
 // --- JSON recovery ---
 
 export type JsonRepairKind = 'closeOpenContainers' | 'dropTrailingCommas' | 'stripCodeFence'
