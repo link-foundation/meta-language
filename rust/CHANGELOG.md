@@ -72,6 +72,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+
+## [2.2.0] - 2026-12-03
+
+### Added
+
+- Check generated prose against configurable controlled language profiles in JavaScript and Rust, with English and Russian vocabularies and located diagnostics.
+
 ## [2.1.1] - 2026-11-30
 
 ### Fixed

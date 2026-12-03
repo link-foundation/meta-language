@@ -1,6 +1,6 @@
 {
   "name": "meta-language",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "description": "JavaScript implementation of the meta-language links-network core",
   "type": "module",
   "main": "./src/index.js",
