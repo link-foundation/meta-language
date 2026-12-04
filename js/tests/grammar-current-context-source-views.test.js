@@ -7,6 +7,7 @@ import test from 'node:test';
 import {GLOBAL_GRAMMAR_CONTEXT_SOURCE_PROFILE,readGlobalGrammarContextSourcePair,restoreGlobalGrammarContextSource,checkGlobalGrammarContextSourceReceipt} from '../../experiments/global-grammar-context-reuse/current-source.mjs';
 import {captureOutcomeSourceViews,finalizeOutcomeSourceViews,checkOutcomeSourceViews,applyFrozenOutcomeProducerCorrection} from '../../experiments/grammar-outcome-network/native-transport/diagnostic-order/current-source-view.mjs';
 import {OUTCOME_CRATE_ROOT_SOURCE_PROFILE,verifyOutcomeCrateRootSourcePacket,finalizeOutcomeCrateRootSourceView,outcomeCrateRootPath,readOutcomeCrateRootSourcePair,restoreOutcomeCrateRootSource,checkOutcomeCrateRootSourceReceipt} from '../../experiments/grammar-outcome-network/native-transport/diagnostic-order/crate-root-source-view.mjs';
+import {nativeCodecPath,readStructuredScalarPredecessor} from '../../experiments/grammar-outcome-network/native-transport/diagnostic-order/structured-scalar-source-view.mjs';
 import {diagnosticOrderDecorator} from '../../experiments/grammar-outcome-network/native-transport/diagnostic-order/decorator.mjs';
 import {javascriptPath,nativePath} from '../../experiments/grammar-outcome-network/native-transport/diagnostic-order/generate.mjs';
 import {readOutcomeInventory} from '../../experiments/grammar-outcome-network/native-transport/wire/generate.mjs';
@@ -18,6 +19,7 @@ import {outcomeWirePolicy} from '../../experiments/grammar-outcome-network/nativ
 import {encodeLinkNetworkBinary,decodeLinkNetworkBinary} from '../src/link-network-binary.js';
 const root=fileURLToPath(new URL('../../',import.meta.url));
 let candidate;
+let crateRootCandidate;
 
 function currentContextInventory() {
   if(candidate)return structuredClone(candidate);
@@ -27,6 +29,7 @@ function currentContextInventory() {
     for(const file of Object.keys(diagnosticOrderDecorator.baselinePins)){
       // This fixture retains the complete original two-successor source profile.
       const bytes=file===outcomeCrateRootPath?Buffer.from(readOutcomeCrateRootSourcePair().predecessor.source):
+        file===nativeCodecPath?Buffer.from(readStructuredScalarPredecessor(file)):
         [javascriptPath,nativePath].includes(file)?Buffer.from(readGlobalGrammarContextSourcePair(file).successor.source):readFileSync(join(root,file));
       size+=bytes.length;assert.ok(size<=2*1024*1024);
       mkdirSync(dirname(join(scratch,file)),{recursive:true});writeFileSync(join(scratch,file),bytes);
@@ -36,6 +39,42 @@ function currentContextInventory() {
     return structuredClone(candidate);
   }finally{rmSync(scratch,{recursive:true,force:true});}
 }
+
+function currentCrateRootInventory(){
+  if(!crateRootCandidate){
+    const inventory=readOutcomeInventory(root);
+    const view=checkOutcomeSourceViews(inventory,diagnosticOrderDecorator);
+    assert.equal(view.schemaVersion,4);
+    crateRootCandidate={...inventory,sourceViews:view.predecessorView};
+  }
+  return structuredClone(crateRootCandidate);
+}
+
+test('the structured scalar codec keeps all original pins and native numeric conversion owners',()=>{
+  const inventory=readOutcomeInventory(root),view=inventory.sourceViews;
+  assert.equal(view.schemaVersion,4);
+  assert.equal(view.predecessorView.schemaVersion,3);
+  assert.deepEqual(view.historicalPins,inventory.pins);
+  const {file,predecessorSource,currentSource,numericOwners}=view.structuredScalarSuccessor;
+  assert.equal(file,nativeCodecPath);
+  assert.equal(predecessorSource,readStructuredScalarPredecessor(file));
+  assert.equal(currentSource,readFileSync(join(root,file),'utf8'));
+  assert.deepEqual(numericOwners.current.map(row=>row.source),numericOwners.predecessor.map(row=>row.source));
+  assert.deepEqual(checkOutcomeSourceViews(inventory,diagnosticOrderDecorator),view);
+  const {network,root:encodedRoot}=encodeStructuredDataLinks(view);
+  const restored=decodeStructuredDataLinks(network,encodedRoot);
+  assert.deepEqual(checkOutcomeSourceViews({...inventory,sourceViews:restored},diagnosticOrderDecorator),view);
+  for(const mutate of [
+    candidate=>{candidate.structuredScalarSuccessor.currentSource+='\n';},
+    candidate=>{candidate.structuredScalarSuccessor.predecessorSource+='\n';},
+    candidate=>{candidate.structuredScalarSuccessor.numericOwners.current[0].span.start++;},
+    candidate=>{candidate.currentPins.find(row=>row.file===file).sha256=outcomeWirePolicy.pins[file];},
+  ]){
+    const changed=structuredClone(view);
+    mutate(changed);
+    assert.throws(()=>checkOutcomeSourceViews({...inventory,sourceViews:changed},diagnosticOrderDecorator));
+  }
+});
 
 test('all exact context successor sources retain independent original membership and unchanged complete predecessors',()=>{
   assert.equal(GLOBAL_GRAMMAR_CONTEXT_SOURCE_PROFILE.files.length,4);
@@ -105,7 +144,7 @@ test('current crate root retains complete certified predecessors actual export o
   const current=restoreOutcomeCrateRootSource(outcomeCrateRootPath,readFileSync(join(root,outcomeCrateRootPath),'utf8'));
   assert.equal(current.changed,true);assert.equal(current.predecessor,pair.predecessor.source);assert.equal(current.current,pair.successor.source);
   assert.deepEqual(checkOutcomeCrateRootSourceReceipt(outcomeCrateRootPath,current.current,current.receipt),current.receipt);
-  const inventory=readOutcomeInventory(root),view=inventory.sourceViews;
+  const inventory=currentCrateRootInventory(),view=inventory.sourceViews;
   assert.equal(view.schemaVersion,3);assert.equal(view.predecessorView.schemaVersion,2);
   assert.equal(view.predecessorView.successors.length,2);assert.equal(view.predecessorView.predecessorView.schemaVersion,1);
   assert.equal(view.historicalPins.length,13);assert.equal(view.currentPins.length,13);assert.deepEqual(view.historicalPins,inventory.pins);
@@ -152,7 +191,7 @@ test('crate-root source succession refuses arbitrary files edits forged whole pi
   assert.throws(()=>restoreOutcomeCrateRootSource(outcomeCrateRootPath,pair.successor.source+'\n'));
   assert.throws(()=>restoreOutcomeCrateRootSource(outcomeCrateRootPath,'x'.repeat(131073)));
   pair.predecessor.source+=' changed';assert.notDeepEqual(readOutcomeCrateRootSourcePair(),pair);
-  const inventory=readOutcomeInventory(root);
+  const inventory=currentCrateRootInventory();
   for(const mutate of [
     value=>{value.sourceViews.currentPins.find(row=>row.file===outcomeCrateRootPath).sha256='0'.repeat(64);},
     value=>{value.sourceViews.historicalPins[0].sha256='0'.repeat(64);},
@@ -174,7 +213,7 @@ test('crate-root source succession refuses arbitrary files edits forged whole pi
 
 
 test('complete crate-root proof reuse remains detached and authenticates every consumed policy owner',()=>{
-  const inventory=readOutcomeInventory(root),view=inventory.sourceViews;
+  const inventory=currentCrateRootInventory(),view=inventory.sourceViews;
   const derive=()=>finalizeOutcomeCrateRootSourceView(view.predecessorView,view.crateRootSuccessor);
   assert.deepEqual(derive(),view);
   const changed=derive();changed.crateRootSuccessor.currentSourceProof.current.reexports=[];

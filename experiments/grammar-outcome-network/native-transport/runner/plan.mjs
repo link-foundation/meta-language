@@ -172,7 +172,7 @@ export async function createOverlayPlan({repository=fileURLToPath(new URL('../..
   for(const input of receipt.predecessor.sourceViews.currentPins) assert.equal(sha256(bytesAt(repository,input.file)),input.sha256,'current authenticated source: '+input.file);
   const originalProducer=diagnosticOrderDecorator.inputs.find(input=>input.path==='rust/src/grammar/feature_runtime/grammar_selection.rs').source;
   const producerCorrection=applyFrozenOutcomeProducerCorrection(originalProducer,diagnosticOrderDecorator);
-  const original=bytesAt(repository,policy.parent),parent=candidateDirectory?bytesAt(candidateDirectory,'structured_data_links.proposed.rs'):Buffer.from(generated.parent.source);
+  const original=Buffer.from(generated.original),parent=candidateDirectory?bytesAt(candidateDirectory,'structured_data_links.proposed.rs'):Buffer.from(generated.parent.source);
   const child=candidateDirectory?bytesAt(candidateDirectory,'grammar_outcome.rs'):Buffer.from(generated.child);
   assert.deepEqual(parent,Buffer.from(generated.parent.source),'fresh mechanically generated parent');
   assert.deepEqual(child,Buffer.from(generated.child),'fresh mechanically generated child');
