@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use super::{LinkId, LinkMetadata, LinkNetwork, LinkType};
@@ -214,10 +214,13 @@ impl LinkNetwork {
         link_type: LinkType,
     ) -> Result<Option<LinkId>, String> {
         let metadata = LinkMetadata::new().with_link_type(link_type);
+        let declared: BTreeSet<_> = self.declared_names.values().copied().collect();
         let candidates: Vec<_> = self
             .links()
             .filter(|link| {
-                link.metadata() == &metadata && link.references().len() == references.len()
+                link.metadata() == &metadata
+                    && link.references().len() == references.len()
+                    && !declared.contains(&link.id())
             })
             .map(super::Link::id)
             .collect();

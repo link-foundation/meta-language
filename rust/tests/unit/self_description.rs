@@ -6,7 +6,7 @@ use meta_language::{
     decode_structured_data_links_ordered, read_structured_data_lino_ordered,
 };
 
-use super::issue_195_observations::{Observation, record};
+use super::issue_195_observations::{Observation, record_in_native_test_artifacts};
 
 const FIXTURE_FILE: &str = "parity/fixtures/link-structure.lino";
 const FIXTURE: &str = include_str!("../../../parity/fixtures/link-structure.lino");
@@ -17,7 +17,7 @@ fn observe(section: &str, test_name: &str) {
     } else {
         FIXTURE_FILE
     };
-    record(&Observation {
+    record_in_native_test_artifacts(&Observation {
         requirement_id: &format!("I195-LINK-STRUCTURE-{}", section.to_ascii_uppercase()),
         suffix: "behavior",
         fixture_id: &format!("link-structure:{}", section.to_ascii_lowercase()),
@@ -128,6 +128,22 @@ fn structural_insertion_reuses_anonymous_links_and_observes_graph_mutations() {
             .is_err()
     );
     assert_eq!(graph.to_lino(), before_failure);
+    let mut declared =
+        LinkNetwork::from_lino("(1: 1 (meta: (t: concept)))\n(named: 1 (meta: (t: relation)))\n")
+            .unwrap();
+    let leaf = LinkId::from_u64(1);
+    assert_eq!(
+        declared
+            .find_structural_link(&[leaf], LinkType::Relation)
+            .unwrap(),
+        None
+    );
+    assert_ne!(
+        declared
+            .insert_structural_link(&[leaf], LinkType::Relation)
+            .unwrap(),
+        declared.find_term("named").unwrap()
+    );
     observe(
         "Insertion",
         "structural_insertion_reuses_anonymous_links_and_observes_graph_mutations",
@@ -164,6 +180,18 @@ fn named_links_round_trip_cycles_and_numeric_references() {
     );
     assert!(LinkNetwork::from_lino("same: same\nsame: same same\n").is_err());
     assert!(LinkNetwork::from_lino("root: missing\n").is_err());
+    assert!(LinkNetwork::from_lino("root: 9007199254740991.1\n").is_err());
+    let escaped_number =
+        LinkNetwork::from_lino("~9007199254740991.1: ~9007199254740991.1\n").unwrap();
+    assert_eq!(
+        escaped_number.find_term("9007199254740991.1"),
+        Some(LinkId::from_u64(1))
+    );
+    assert!(
+        escaped_number
+            .to_lino_with_named_identifiers()
+            .starts_with("(~9007199254740991.1:")
+    );
     let labeled =
         LinkNetwork::from_lino("(Root: Root (meta: (t: relation) (n: 0) (term: display)))\n")
             .unwrap();

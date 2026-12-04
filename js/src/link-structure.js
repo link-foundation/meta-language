@@ -85,11 +85,11 @@ export function identifyLinkStructure(network, root) {
 }
 
 /** Finds a reusable anonymous link without modifying the network. */
-export function findEquivalentAnonymousLink(network, references, linkType) {
+export function findEquivalentAnonymousLink(network, references, linkType, declared) {
   const candidates = [];
   for (const link of network.links()) {
     const metadata = link.metadata();
-    if (metadata.linkType === linkType && link.references().length === references.length
+    if (metadata.linkType === linkType && link.references().length === references.length && !declared.has(link.id().asU64())
       && !metadata.named && metadata.term === undefined && metadata.definition === undefined
       && metadata.language === undefined && metadata.span === undefined && !metadata.flags.hasRecoveryIssue()
       && !metadata.flags.isExtra) candidates.push(link.id());

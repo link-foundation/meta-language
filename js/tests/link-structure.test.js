@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import test from 'node:test';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { LinkNetwork, LinkQuery, LinkType, SubstitutionRule, decodeStructuredDataLinks, encodeStructuredDataLinks, readStructuredDataLino } from 'meta-language';
@@ -9,6 +11,31 @@ import { recordIssue195Observations } from './support/issue-195-observations.js'
 
 const fixtureFile = 'parity/fixtures/link-structure.lino';
 const fixture = readFileSync(new URL(`../../${fixtureFile}`, import.meta.url), 'utf8');
+
+if (process.env.GITHUB_ACTIONS === 'true' && !process.env.ISSUE_195_OBSERVATION_FILE) {
+  const previousCommit = process.env.ISSUE_195_COMMIT;
+  const commit = execFileSync('git', ['rev-parse', 'HEAD'], {
+    cwd: new URL('../../', import.meta.url), encoding: 'utf8',
+  }).trim();
+  const directory = mkdtempSync(join(tmpdir(), 'meta-language-link-structure-'));
+  const observations = join(directory, 'observations.lino');
+  process.env.ISSUE_195_COMMIT = commit;
+  process.env.ISSUE_195_OBSERVATION_FILE = observations;
+  after(() => {
+    try {
+      if (existsSync(observations)) {
+        for (const record of readFileSync(observations, 'utf8').trimEnd().split('\n')) {
+          console.log(`Link structure observation: ${Buffer.from(`${record}\n`).toString('base64')}`);
+        }
+      }
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+      delete process.env.ISSUE_195_OBSERVATION_FILE;
+      if (previousCommit === undefined) delete process.env.ISSUE_195_COMMIT;
+      else process.env.ISSUE_195_COMMIT = previousCommit;
+    }
+  });
+}
 
 function observe(section, testName, file = fixtureFile) {
   recordIssue195Observations({
@@ -55,6 +82,9 @@ test('structural insertion reuses bisimilar anonymous links and respects mutatio
   const beforeFailure = graph.toLino();
   assert.throws(() => graph.insertStructuralLink([1000]), /unresolved link reference 1000/);
   assert.equal(graph.toLino(), beforeFailure);
+  const declared = LinkNetwork.fromLino('(1: 1 (meta: (t: concept)))\n(named: 1 (meta: (t: relation)))\n');
+  assert.equal(declared.findStructuralLink([1], LinkType.Relation), undefined);
+  assert.notEqual(declared.insertStructuralLink([1], LinkType.Relation).asU64(), declared.findTerm('named').asU64());
   observe('insertion', name);
 });
 
@@ -73,6 +103,10 @@ test('named Links notation preserves cycles, registration and numeric references
   assert.equal(LinkNetwork.fromLino(numeric).toLino(), numeric);
   assert.throws(() => LinkNetwork.fromLino('same: same\nsame: same same\n'), /duplicate link id/);
   assert.throws(() => LinkNetwork.fromLino('root: missing\n'), /unresolved link name/);
+  assert.throws(() => LinkNetwork.fromLino('root: 9007199254740991.1\n'), /invalid link id/);
+  const escapedNumber = LinkNetwork.fromLino('~9007199254740991.1: ~9007199254740991.1\n');
+  assert.equal(escapedNumber.findTerm('9007199254740991.1').asU64(), 1);
+  assert.match(escapedNumber.toLino({ namedIdentifiers: true }), /^\(~9007199254740991\.1:/u);
   const labeled = LinkNetwork.fromLino('(Root: Root (meta: (t: relation) (n: 0) (term: display)))\n');
   assert.equal(labeled.link(labeled.findTerm('Root')).metadata().term, 'display');
   assert.equal(LinkNetwork.fromLino(labeled.toLino({ namedIdentifiers: true })).findTerm('Root').asU64(), 1);

@@ -61,13 +61,18 @@ function numericIdentity(token) {
   return typeof token === 'string' && /^\d+$/u.test(token);
 }
 
+function startsWithNumber(token) {
+  return /^[+-]?(?:\d|\.\d)/u.test(token);
+}
+
 function identityName(token) {
+  if (startsWithNumber(token)) throw structureError(`invalid link id \`${token}\``);
   return token.startsWith('~') ? percentDecode(token.slice(1)) : token;
 }
 
 /** Whether the document uses symbolic identities anywhere in its flat links. */
 export function hasNamedIdentities(statements) {
-  const symbolic = (token) => typeof token === 'string' && !numericIdentity(token);
+  const symbolic = token => typeof token === 'string' && !startsWithNumber(token);
   return statements.some(statement => symbolic(statement.id)
     || statement.values.some(value => value.values.length === 0 && symbolic(value.id)));
 }

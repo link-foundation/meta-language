@@ -8,15 +8,21 @@ pub(super) fn is_numeric(token: &str) -> bool {
     !token.is_empty() && token.bytes().all(|byte| byte.is_ascii_digit())
 }
 
+fn starts_with_number(token: &str) -> bool {
+    let token = token.strip_prefix(['+', '-']).unwrap_or(token);
+    let token = token.strip_prefix('.').unwrap_or(token);
+    token.as_bytes().first().is_some_and(u8::is_ascii_digit)
+}
+
 pub(super) fn has_names(statements: &[LiNo<String>]) -> bool {
     statements.iter().any(|statement| match statement {
         LiNo::Link { id, values } => {
-            id.as_deref().is_some_and(|id| !is_numeric(id))
+            id.as_deref().is_some_and(|id| !starts_with_number(id))
                 || values
                     .iter()
-                    .any(|value| matches!(value, LiNo::Ref(id) if !is_numeric(id)))
+                    .any(|value| matches!(value, LiNo::Ref(id) if !starts_with_number(id)))
         }
-        LiNo::Ref(id) => !is_numeric(id),
+        LiNo::Ref(id) => !starts_with_number(id),
     })
 }
 
@@ -86,6 +92,11 @@ impl NamedIdentities {
 }
 
 pub(super) fn decode_name(name: &str) -> Result<String, LinoSerializationError> {
+    if starts_with_number(name) {
+        return Err(LinoSerializationError::Structure(format!(
+            "invalid link id `{name}`"
+        )));
+    }
     name.strip_prefix('~')
         .map_or_else(|| Ok(name.to_owned()), percent_decode)
 }

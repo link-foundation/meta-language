@@ -254,7 +254,8 @@ export class LinkNetwork {
   findStructuralLink(references = [], linkType = LinkType.Dynamic) {
     if (!Object.values(LinkType).includes(linkType)) throw new TypeError('invalid structural link type');
     const normalized = Array.from(references, reference => LinkId.from(reference));
-    return findEquivalentAnonymousLink(this, normalized, linkType);
+    const declared = new Set(Array.from(this.#declaredNames?.values() ?? [], id => id.asU64()));
+    return findEquivalentAnonymousLink(this, normalized, linkType, declared);
   }
 
   /** Interns a closed anonymous structure, retaining named and sourced occurrences. */
