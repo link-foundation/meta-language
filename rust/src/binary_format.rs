@@ -13,7 +13,7 @@ impl LinkNetwork {
     /// returned network without changing its lossless byte layer.
     #[must_use]
     pub fn parse_bytes(bytes: &[u8], format: &str) -> Self {
-        let mut network = Self::self_describing();
+        let mut network = Self::self_describing_archive();
         let format_link = network.insert_typed_point(format, LinkType::Language, None);
         let document_span = SourceSpan::new(
             ByteRange::new(0, bytes.len()),

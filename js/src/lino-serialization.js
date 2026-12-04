@@ -11,6 +11,8 @@
 
 import { Parser } from 'links-notation';
 
+import { metadataFields, parseStatusMasks } from './link-network-vocabulary.js';
+
 import {
   ByteRange,
   LinkFlags,
@@ -27,7 +29,7 @@ export { LinoSerializationError, linkTypeToken, linkTypeFromToken, percentEncode
 /** Whether parsed Links Notation statements use the canonical `meta` sublink form. */
 export function hasMetaSublinks(statements) {
   return statements.some((statement) => (
-    (statement.values ?? []).some((value) => value.id === 'meta' && (value.values ?? []).length > 0)
+    (statement.values ?? []).some((value) => value.id === metadataFields.envelope && (value.values ?? []).length > 0)
   ));
 }
 
@@ -55,36 +57,87 @@ function parseLinkId(value) {
   catch { throw structureError(`invalid link id \`${value}\``); }
 }
 
+function numericIdentity(token) {
+  return typeof token === 'string' && /^\d+$/u.test(token);
+}
+
+function identityName(token) {
+  return token.startsWith('~') ? percentDecode(token.slice(1)) : token;
+}
+
+/** Whether the document uses symbolic identities anywhere in its flat links. */
+export function hasNamedIdentities(statements) {
+  const symbolic = (token) => typeof token === 'string' && !numericIdentity(token);
+  return statements.some(statement => symbolic(statement.id)
+    || statement.values.some(value => value.values.length === 0 && symbolic(value.id)));
+}
+
+/** Resolve all declarations before connecting references, including cycles. */
+export function decodeNamedStatements(statements) {
+  const names = new Map();
+  const used = new Set();
+  const declared = new Set();
+  for (const statement of statements) {
+    if (typeof statement.id !== 'string' || statement.id.length === 0) {
+      throw structureError('top-level statement must be an identified link');
+    }
+    const identity = numericIdentity(statement.id) ? parseLinkId(statement.id) : identityName(statement.id);
+    if (declared.has(identity)) throw structureError(`duplicate link id \`${statement.id}\``);
+    declared.add(identity);
+    if (typeof identity === 'number') used.add(identity);
+    for (const value of statement.values) {
+      if (value.values.length === 0 && numericIdentity(value.id)) used.add(parseLinkId(value.id));
+    }
+  }
+  let next = 1;
+  for (const identity of declared) {
+    if (typeof identity === 'number') continue;
+    while (used.has(next)) next += 1;
+    names.set(identity, next++);
+  }
+  const resolve = (token) => {
+    if (numericIdentity(token)) return parseLinkId(token);
+    const id = names.get(identityName(token));
+    if (id === undefined) throw structureError(`unresolved link name \`${token}\``);
+    return id;
+  };
+  return statements.map(statement => decodeStatement(statement, resolve, true));
+}
+
 /**
  * Decodes canonical statements into `{ id, references, metadata, registered }`
  * records. Throws `LinoSerializationError` on the same inputs Rust's
  * `LinkNetwork::from_lino` rejects.
  */
 export function decodeCanonicalStatements(statements) {
-  const records = [];
-  for (const statement of statements) {
-    if (statement.id === null || statement.id === undefined || statement.values.length === 0) {
-      throw structureError('top-level statement must be an identified link');
-    }
-    const id = parseLinkId(statement.id);
-    const references = [];
-    let metaFields;
-    for (const value of statement.values) {
-      if (value.values.length === 0 && value.id !== null) {
-        references.push(parseLinkId(value.id));
-      } else if (value.id === 'meta') {
-        metaFields = value.values;
-      } else {
-        throw structureError('statement values must be references or a meta sublink');
-      }
-    }
-    if (!metaFields) {
-      throw structureError('statement is missing its meta sublink');
-    }
-    const { metadata, registered } = decodeMeta(metaFields);
-    records.push({ id, references, metadata, registered });
+  return statements.map(statement => decodeStatement(statement, parseLinkId, false));
+}
+
+function decodeStatement(statement, resolve, namedProfile) {
+  if (statement.id === null || statement.id === undefined || (!namedProfile && statement.values.length === 0)) {
+    throw structureError('top-level statement must be an identified link');
   }
-  return records;
+  const id = resolve(statement.id);
+  const references = [];
+  let metaFields;
+  for (const value of statement.values) {
+    if (value.values.length === 0 && value.id !== null) {
+      references.push(resolve(value.id));
+    } else if (value.id === metadataFields.envelope) {
+      if (namedProfile && metaFields) throw structureError('duplicate meta sublink');
+      metaFields = value.values;
+    } else {
+      throw structureError('statement values must be references or a meta sublink');
+    }
+  }
+  if (metaFields) return { id, references, ...decodeMeta(metaFields),
+    name: namedProfile && !numericIdentity(statement.id) ? identityName(statement.id) : undefined };
+  if (!namedProfile) throw structureError('statement is missing its meta sublink');
+  const name = numericIdentity(statement.id) ? undefined : identityName(statement.id);
+  const registered = name !== undefined;
+  let metadata = LinkMetadata.new().withLinkType(references.length ? LinkType.Relation : LinkType.Concept);
+  if (registered) metadata = metadata.withNamed(true).withTerm(name);
+  return { id, references, metadata, registered, name };
 }
 
 function decodeMeta(fields) {
@@ -96,25 +149,25 @@ function decodeMeta(fields) {
       throw structureError('meta field must be an identified link');
     }
     switch (field.id) {
-      case 't':
+      case metadataFields.role:
         metadata = metadata.withLinkType(linkTypeFromToken(singleReference(field)));
         break;
-      case 'n':
+      case metadataFields.named:
         metadata = metadata.withNamed(singleReference(field) === '1');
         break;
-      case 'term':
+      case metadataFields.term:
         metadata = metadata.withTerm(percentDecode(singleReference(field)));
         break;
-      case 'def':
+      case metadataFields.definition:
         metadata = metadata.withDefinition(percentDecode(singleReference(field)));
         break;
-      case 'lang':
+      case metadataFields.language:
         metadata = metadata.withLanguage(percentDecode(singleReference(field)));
         break;
-      case 'span':
+      case metadataFields.span:
         metadata = metadata.withSpan(parseSpan(field.values));
         break;
-      case 'flags': {
+      case metadataFields.flags: {
         const text = singleReference(field);
         bits = /^\d+$/.test(text) ? Number(text) : Number.NaN;
         if (!Number.isInteger(bits) || bits > 255) {
@@ -122,7 +175,7 @@ function decodeMeta(fields) {
         }
         break;
       }
-      case 'reg':
+      case metadataFields.registered:
         registered = true;
         break;
       default:
@@ -131,10 +184,10 @@ function decodeMeta(fields) {
   }
   if (bits !== 0) {
     metadata = metadata.withFlags(new LinkFlags({
-      isError: (bits & 0b0001) !== 0,
-      hasError: (bits & 0b0111) !== 0,
-      isMissing: (bits & 0b0100) !== 0,
-      isExtra: (bits & 0b1000) !== 0,
+      isError: (bits & parseStatusMasks.isError) !== 0,
+      hasError: (bits & (parseStatusMasks.isError | parseStatusMasks.hasError | parseStatusMasks.isMissing)) !== 0,
+      isMissing: (bits & parseStatusMasks.isMissing) !== 0,
+      isExtra: (bits & parseStatusMasks.isExtra) !== 0,
     }));
   }
   return { metadata, registered };

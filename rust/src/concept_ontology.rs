@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::concept_records::{ConceptRecord, concept_record, concept_records};
 use crate::grammar::GRAMMAR_CONCEPTS;
+use crate::link_network::vocabulary::FORMER_CONCEPT_IDENTIFIERS;
 use crate::link_network::{Link, LinkId, LinkMetadata, LinkNetwork, LinkType};
 use crate::lino_serialization::LinoSerializationError;
 
@@ -26,21 +27,7 @@ pub const FORMER_CONCEPT_ID_VOCABULARY: &str = "meta-language";
 /// every former identity as a [`FORMER_CONCEPT_ID_VOCABULARY`] alias of its
 /// concept, and [`current_concept_id`] resolves one, so links and grammars
 /// written with a former identity still resolve.
-pub const FORMER_CONCEPT_IDS: &[(&str, &str)] = &[
-    ("grammar.repetition", "grammar.counted-repetition"),
-    ("grammar.zero-or-more", "grammar.zero-or-more-repetition"),
-    ("grammar.one-or-more", "grammar.one-or-more-repetition"),
-    ("grammar.optional", "grammar.optional-expression"),
-    ("grammar.non-terminal", "grammar.nonterminal"),
-    ("grammar.char-class", "grammar.character-class"),
-    ("grammar.char-range", "grammar.character-range"),
-    ("grammar.any-char", "grammar.any-character"),
-    ("grammar.empty", "grammar.empty-expression"),
-    ("grammar.boolean", "grammar.boolean-value"),
-    ("sequence", "sequential-composition"),
-    ("strong", "strong-emphasis"),
-    ("blockquote", "block-quote"),
-];
+pub const FORMER_CONCEPT_IDS: &[(&str, &str)] = FORMER_CONCEPT_IDENTIFIERS;
 
 /// The current identity of a concept: `id` itself, or the identity that replaced it.
 #[must_use]

@@ -199,6 +199,7 @@ test('source discovery includes every original and follow-up discussion endpoint
     'issues/237', 'issues/237/comments?per_page=100',
     'issues/241', 'issues/241/comments?per_page=100',
     'issues/248', 'issues/248/comments?per_page=100',
+    'issues/256', 'issues/256/comments?per_page=100',
     'issues/257', 'issues/257/comments?per_page=100',
     'issues/196/comments?per_page=100', 'pulls/196/comments?per_page=100', 'pulls/196/reviews?per_page=100',
     'issues/201/comments?per_page=100', 'pulls/201/comments?per_page=100', 'pulls/201/reviews?per_page=100',
@@ -210,7 +211,7 @@ test('source discovery includes every original and follow-up discussion endpoint
     'issues/258/comments?per_page=100', 'pulls/258/comments?per_page=100', 'pulls/258/reviews?per_page=100',
   ].map((endpoint) => `repos/link-foundation/meta-language/${endpoint}`).sort());
   assert.equal(discussion.issue.number, 195);
-  assert.deepEqual(discussion.issues.map(({ number }) => number), [199, 224, 232, 233, 237, 241, 248, 257]);
+  assert.deepEqual(discussion.issues.map(({ number }) => number), [199, 224, 232, 233, 237, 241, 248, 256, 257]);
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/199/comments')));
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/201/comments')));
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/226/comments')));
@@ -223,6 +224,7 @@ test('source discovery includes every original and follow-up discussion endpoint
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/237/comments')));
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/253/comments')));
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/255/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/256/comments')));
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/257/comments')));
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/258/comments')));
   const reviews = discussion.comments.filter(({ body }) => body === 'A reviewed requirement');

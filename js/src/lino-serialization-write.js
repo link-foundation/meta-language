@@ -1,30 +1,13 @@
 // Canonical link writing and scalar escaping without a parser dependency.
-import { LinkFlags, LinkId, LinkType } from './primitives.js';
+import { LinkFlags, LinkId } from './primitives.js';
+import { linkTypeTokens, metadataFields, parseStatusMasks } from './link-network-vocabulary.js';
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
-const LINK_TYPE_TOKENS = Object.freeze({
-  [LinkType.Concept]: 'concept',
-  [LinkType.Document]: 'document',
-  [LinkType.Dynamic]: 'link',
-  [LinkType.Field]: 'field',
-  [LinkType.Grammar]: 'grammar',
-  [LinkType.Language]: 'language',
-  [LinkType.Object]: 'object',
-  [LinkType.Reference]: 'reference',
-  [LinkType.Region]: 'region',
-  [LinkType.Relation]: 'relation',
-  [LinkType.Semantic]: 'semantic',
-  [LinkType.SourceToken]: 'token',
-  [LinkType.Syntax]: 'syntax',
-  [LinkType.Trivia]: 'trivia',
-  [LinkType.Type]: 'type',
-});
-
-const LINK_TYPES_BY_TOKEN = Object.freeze(Object.fromEntries(
-  Object.entries(LINK_TYPE_TOKENS).map(([linkType, token]) => [token, linkType]),
-));
+const linkTypesByToken = new Map(
+  Object.entries(linkTypeTokens).map(([linkType, token]) => [token, linkType]),
+);
 
 export class LinoSerializationError extends Error {
   constructor(kind, message) {
@@ -42,12 +25,12 @@ export function structureError(message) {
 
 /** The canonical token of a link type, as Rust's `Display for LinkType` writes it. */
 export function linkTypeToken(linkType) {
-  return LINK_TYPE_TOKENS[linkType] ?? String(linkType).toLowerCase();
+  return Object.hasOwn(linkTypeTokens, linkType) ? linkTypeTokens[linkType] : String(linkType).toLowerCase();
 }
 
 /** The link type of a canonical token; throws on an unknown token. */
 export function linkTypeFromToken(token) {
-  const linkType = LINK_TYPES_BY_TOKEN[token];
+  const linkType = linkTypesByToken.get(token);
   if (linkType === undefined) {
     throw structureError(`unknown link type \`${token}\``);
   }
@@ -105,53 +88,73 @@ export function percentDecode(value) {
 }
 
 function flagBits(flags) {
-  return (flags.isError ? 0b0001 : 0)
-    | (flags.hasError ? 0b0010 : 0)
-    | (flags.isMissing ? 0b0100 : 0)
-    | (flags.isExtra ? 0b1000 : 0);
+  return (flags.isError ? parseStatusMasks.isError : 0)
+    | (flags.hasError ? parseStatusMasks.hasError : 0)
+    | (flags.isMissing ? parseStatusMasks.isMissing : 0)
+    | (flags.isExtra ? parseStatusMasks.isExtra : 0);
 }
 
 /** Writes one `(<id>: <refs> (meta: ...))` statement. */
 export function encodeLinkStatement(id, references, metadata, registered = false) {
-  let output = `(${LinkId.from(id).asU64()}:`;
+  return writeLinkStatement(id, references, metadata, registered, numericToken);
+}
+
+const numericToken = id => LinkId.from(id).asU64();
+
+function writeLinkStatement(id, references, metadata, registered, tokenOf) {
+  let output = `(${tokenOf(id)}:`;
   for (const reference of references) {
-    output += ` ${LinkId.from(reference).asU64()}`;
+    output += ` ${tokenOf(reference)}`;
   }
-  output += ' (meta:';
+  output += ` (${metadataFields.envelope}:`;
   if (metadata.linkType !== undefined) {
-    output += ` (t: ${linkTypeToken(metadata.linkType)})`;
+    output += ` (${metadataFields.role}: ${linkTypeToken(metadata.linkType)})`;
   }
-  output += ` (n: ${metadata.named ? 1 : 0})`;
+  output += ` (${metadataFields.named}: ${metadata.named ? 1 : 0})`;
   if (metadata.term !== undefined) {
-    output += ` (term: ${percentEncode(metadata.term)})`;
+    output += ` (${metadataFields.term}: ${percentEncode(metadata.term)})`;
   }
   if (metadata.definition !== undefined) {
-    output += ` (def: ${percentEncode(metadata.definition)})`;
+    output += ` (${metadataFields.definition}: ${percentEncode(metadata.definition)})`;
   }
   if (metadata.language !== undefined) {
-    output += ` (lang: ${percentEncode(metadata.language)})`;
+    output += ` (${metadataFields.language}: ${percentEncode(metadata.language)})`;
   }
   if (metadata.span) {
     const { byteRange, start, end } = metadata.span;
-    output += ` (span: ${byteRange.start} ${byteRange.end} ${start.row} ${start.column} ${end.row} ${end.column})`;
+    output += ` (${metadataFields.span}: ${byteRange.start} ${byteRange.end} ${start.row} ${start.column} ${end.row} ${end.column})`;
   }
   const bits = flagBits(metadata.flags ?? LinkFlags.clean());
   if (bits !== 0) {
-    output += ` (flags: ${bits})`;
+    output += ` (${metadataFields.flags}: ${bits})`;
   }
   if (registered) {
-    output += ' (reg: 1)';
+    output += ` (${metadataFields.registered}: 1)`;
   }
   return `${output}))`;
 }
 
 /** Serializes every link of a network, one statement per line, in id order. */
-export function encodeNetworkLino(links, registeredIds) {
+export function encodeNetworkLino(links, registeredIds, namedIdentifiers = false, declaredNames = new Map()) {
+  const names = new Map();
+  const encodeName = term => /^[A-Za-z_][A-Za-z0-9_.-]*$/u.test(term) ? term : `~${percentEncode(term)}`;
+  const usedNames = new Set(declaredNames.keys());
+  if (namedIdentifiers) {
+    for (const [name, id] of declaredNames) names.set(id.asU64(), encodeName(name));
+    for (const link of links) {
+      const id = link.id().asU64();
+      const term = link.metadata().term;
+      if (names.has(id) || !registeredIds.has(id) || term === undefined || usedNames.has(term)) continue;
+      usedNames.add(term);
+      names.set(id, encodeName(term));
+    }
+  }
+  const tokenOf = namedIdentifiers ? id => names.get(numericToken(id)) ?? numericToken(id) : numericToken;
   const chunks = [];
   let lines = [];
   for (const link of links) {
     const id = link.id().asU64();
-    lines.push(`${encodeLinkStatement(id, link.references(), link.metadata(), registeredIds.has(id))}\n`);
+    lines.push(`${writeLinkStatement(id, link.references(), link.metadata(), registeredIds.has(id), tokenOf)}\n`);
     if (lines.length === 512) {
       chunks.push(lines.join(''));
       lines = [];

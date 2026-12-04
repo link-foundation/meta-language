@@ -137,7 +137,7 @@ pub(super) fn fields(network: &LinkNetwork) -> BTreeMap<LinkId, Vec<Field>> {
             continue;
         }
         let references = link.references();
-        if references.is_empty() || references.len() == 1 && references[0] == link.id() {
+        if references.len() <= 2 && references.iter().all(|id| *id == link.id()) {
             continue;
         }
         let label_id = references.get(1).copied();
@@ -165,22 +165,33 @@ fn admitted_relation(network: &LinkNetwork, field: &Field, same_label_identity: 
     let edge = network
         .link(field.relation)
         .expect("indexed relation exists");
-    let label_admitted = accept_formal_relation_label_identity(
-        if value.is_some_and(|meta| meta.link_type() == Some(LinkType::Field)) {
-            "Field"
-        } else {
-            ""
-        },
-        value.and_then(|meta| meta.definition()).unwrap_or_default(),
-        (
-            value.is_some_and(|meta| meta.term().is_some()),
-            value.is_some_and(|meta| meta.language().is_some()),
-            value.is_some_and(LinkMetadata::is_named),
-            label.is_some_and(|link| {
-                link.references().len() == 1 && Some(link.references()[0]) == field.label_id
-            }),
-        ),
-    );
+    let self_references = label.filter(|link| {
+        link.references()
+            .iter()
+            .all(|id| Some(*id) == field.label_id)
+    });
+    let structural_label = self_references.is_some_and(|link| link.references().len() == 2)
+        && value.is_some_and(|meta| {
+            meta.link_type() == Some(LinkType::Field)
+                && meta.term().is_some()
+                && meta.language().is_none()
+                && meta.is_named()
+        });
+    let label_admitted = structural_label
+        || accept_formal_relation_label_identity(
+            if value.is_some_and(|meta| meta.link_type() == Some(LinkType::Field)) {
+                "Field"
+            } else {
+                ""
+            },
+            value.and_then(|meta| meta.definition()).unwrap_or_default(),
+            (
+                value.is_some_and(|meta| meta.term().is_some()),
+                value.is_some_and(|meta| meta.language().is_some()),
+                value.is_some_and(LinkMetadata::is_named),
+                self_references.is_some_and(|link| link.references().len() == 1),
+            ),
+        );
     let relation_admitted = accept_formal_relation_edge_identity(
         if edge.metadata().link_type() == Some(LinkType::Field) {
             "Field"

@@ -173,7 +173,7 @@ test('every name the sources define has a concept record and every record is use
   const unused = mutated({ records: [...repository.records, { ...record('loop'), id: 'program.iteration-count', phrase: 'iteration count', definition: 'How many times a loop body runs.' }] });
   assert.deepEqual(unused.map((problem) => problem.message), ['program.iteration-count: no inventory defines the recorded name']);
   const forgotten = repository.records.map((candidate) => (candidate.id === 'block-quote' ? { ...candidate, formerNames: [] } : candidate));
-  assert.deepEqual(mutated({ records: forgotten }).map((problem) => problem.message), ['rust/src/concept_ontology.rs (FORMER_CONCEPT_IDS) decodes blockquote as block-quote, but block-quote does not list it as a former name']);
+  assert.deepEqual(mutated({ records: forgotten }).map((problem) => problem.message), ['js/src/data/link-network-vocabulary.lino (FORMER_CONCEPT_IDS) decodes blockquote as block-quote, but block-quote does not list it as a former name']);
   const redefined = repository.records.map((candidate) => (candidate.id === 'loop' ? { ...candidate, definition: 'A cycle.' } : candidate));
   assert.match(mutated({ records: redefined }).map((problem) => problem.message).join('\n'), /loop: the definition differs from rust\/src\/concept_ontology\.rs/u);
   const stillUsed = mutated({ names: [...repository.names, { inventory: 'grammar constructs', file: 'rust/src/grammar/fidelity.rs', name: 'blockquote', record: 'grammar.blockquote' }] });

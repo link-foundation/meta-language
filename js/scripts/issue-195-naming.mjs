@@ -22,6 +22,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Parser } from 'links-notation';
 
 import { areSynonyms, baseForms, PARTS_OF_SPEECH, partsOfSpeech, synsetsOf } from './english-vocabulary.mjs';
 import { readProjectData, resolveProjectDataPath } from './project-data.mjs';
@@ -419,6 +420,21 @@ const nativeRuleConcepts = (text) => [...text.matchAll(/^\(rule ([a-z0-9_]+) [^\
  * names) and only its words are checked.
  */
 const BASE_NAME_INVENTORIES = Object.freeze([
+  {
+    inventory: 'ordered link structure operations',
+    files: ['js/src/network.js', 'rust/src/link_network.rs', 'rust/src/link_network/structure.rs', 'rust/src/lino_serialization.rs'],
+    extract: (text) => captures(text, /^  (?:static |  pub fn )?(structuralIdentity|structural_identity|insertStructuralLink|insert_structural_link|selfDescribing|self_describing|self_describing_archive|insertStructuralFieldRelation|insert_structural_field|to_lino_with_named_identifiers)\(/gmu)
+      .map((name) => name.replace(/([a-z])([A-Z])/gu, '$1-$2').replaceAll('_', '-').toLowerCase()),
+    recordOf: (name) => `links.${({
+      'structural-identity': 'identify-ordered-link-structure',
+      'insert-structural-link': 'insert-structural-link',
+      'self-describing': 'load-link-network-vocabulary',
+      'self-describing-archive': 'load-self-description-archive',
+      'insert-structural-field-relation': 'insert-structural-field-relation',
+      'insert-structural-field': 'insert-structural-field-relation',
+      'to-lino-with-named-identifiers': 'write-named-link-identifiers',
+    })[name]}`,
+  },
   {
     inventory: 'closed empty primitive Rust option decisions',
     files: ['js/src/translation/rust-empty-option-rules.js', 'rust/src/translation/rust/empty_option_rules.rs'],
@@ -1523,6 +1539,7 @@ const BASE_NAME_INVENTORIES = Object.freeze([
       'read-structured-data-lino-ordered': 'read-structured-data-links-notation-ordered',
       'read-structured-data-lino-ordered-with-limits': 'read-structured-data-links-notation-ordered-with-limits',
       'read-structured-data-lino-with-limits': 'read-structured-data-links-notation-with-limits',
+      'encode-structured-data-links-ordered-with-structural-scalars': 'encode-ordered-structural-scalar-links',
     })[name] ?? name}`,
   },
   {
@@ -1750,9 +1767,10 @@ export const FORMER_NAME_TABLES = Object.freeze([
   },
   {
     table: 'FORMER_CONCEPT_IDS',
-    file: 'rust/src/concept_ontology.rs',
-    extract: (text) =>
-      [...block(text, 'pub const FORMER_CONCEPT_IDS', '\n];').matchAll(/\(\s*"([^"]+)",\s*"([^"]+)",?\s*\)/gu)].map(([, former, current]) => [former, current]),
+    file: 'js/src/data/link-network-vocabulary.lino',
+    extract: (text) => new Parser({ comments: false }).parse(text)
+      .find(({ id }) => id === 'former-concept-identifiers').values
+      .map(({ id: former, values: [current] }) => [former, current.id]),
   },
   {
     table: 'FORMER_GRAMMAR_CONSTRUCTS',

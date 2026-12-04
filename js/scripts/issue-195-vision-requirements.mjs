@@ -2112,6 +2112,28 @@ export const VISION_REQUIREMENTS = Object.freeze([
     javascript: ['js/src/index.js', 'js/src/controlled-language.js', 'js/tests/language-style-checking.test.js'],
     rust: ['rust/src/lib.rs', 'rust/src/controlled_language.rs', 'rust/tests/unit/controlled_language.rs'],
   })),
+  ...[
+    ['Identity', 'ordered link bisimulation', 'Identify closed links by ordered role-preserving bisimulation, independently of names, cyclic unfoldings and storage order.'],
+    ['Insertion', 'structural link insertion', 'Reuse bisimilar anonymous links and check the current graph after mutation. Leave the graph intact if structural insertion encounters an unresolved reference.'],
+    ['Names', 'named link identifiers', 'Read and write named Links Notation with forward, self, mutual and numeric references. Preserve existing numeric archive round trips and reject duplicate and unresolved named declarations.'],
+    ['Bootstrap', 'self-description roots', 'Load the same root declarations in both packages and expose their structural definitions and readable text.'],
+    ['Vocabulary', 'link network vocabulary', 'Expose shared declarations for roles, projection names, translation terms, former concept names, metadata fields and parse status as inspectable links.'],
+    ['Fields', 'structural field labels', 'Store new structural field labels as a named link with two self references and retain the two endpoint references on the field relation.'],
+    ['Scalars', 'structural scalar values', 'Round trip boolean, binary64 and exact UTF-16 scalar values through Links references, and reject a malformed cyclic digit.'],
+    ['Cycles', 'cyclic query and substitution', 'Match and replace finite reference patterns in a cyclic graph without unfolding it.'],
+  ].map(([section, construct, expectedBehavior]) => ({
+    id: `I195-LINK-STRUCTURE-${section.toUpperCase()}`,
+    sourceKey: 'linkStructureIssue',
+    area: 'link-graph-identity',
+    specification: 'link-graph-identity',
+    fixtureId: `link-structure:${section.toLowerCase()}`,
+    fixture: section === 'Scalars' ? 'parity/fixtures/structural-scalars.lino' : 'parity/fixtures/link-structure.lino',
+    construct,
+    expectedBehavior,
+    assertions: [`linkStructure${section}`],
+    javascript: ['js/src/network.js', 'js/src/link-structure.js', 'js/src/structured-data-links.js', 'js/tests/link-structure.test.js'],
+    rust: ['rust/src/link_network.rs', 'rust/src/link_network/structure.rs', 'rust/src/structured_data_links.rs', 'rust/tests/unit/self_description.rs'],
+  })),
 ]);
 
 const RUNTIMES = ['javascript', 'rust', 'tooling'];

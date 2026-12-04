@@ -1,0 +1,9 @@
+Type: Type Type
+first: second second
+second: first first
+leaf:
+left: leaf left
+right: right leaf
+"тип": "тип" "тип"
+1: 1
+mixed: Type 1

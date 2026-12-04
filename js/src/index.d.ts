@@ -1118,6 +1118,8 @@ export type LinksNotationReading = string | [string | null, ...LinksNotationRead
 
 export class LinkNetwork {
   constructor();
+  static selfDescribing(options?: { legacyArchive?: boolean }): LinkNetwork;
+  selfDescriptionText(): string;
   static parse(text: string, language: string, configuration?: ParseConfiguration): LinkNetwork;
   static parseLinksNotation(
     text: string,
@@ -1149,6 +1151,10 @@ export class LinkNetwork {
   static fromLino(source: string): LinkNetwork;
   insertPoint(term: string): LinkId;
   insertLink(references?: Array<LinkId | number>, metadata?: LinkMetadata): LinkId;
+  structuralIdentity(id: LinkId | number): string;
+  insertStructuralLink(references?: Array<LinkId | number>, linkType?: LinkType): LinkId;
+  insertStructuralFieldRelation(parent: LinkId, label: string, child: LinkId): LinkId;
+  findTerm(term: string): LinkId | undefined;
   insertLinkWithOptionalId(
     id: number | undefined,
     references?: Array<LinkId | number>,
@@ -1186,7 +1192,7 @@ export class LinkNetwork {
   replace(matches: QueryMatch[], rule: ReplacementRule, options?: DecoratorOptions): ReplacementReport;
   applySubstitution(rule: SubstitutionRule): SubstitutionReport;
   applyLinkCliSubstitutionText(source: string): SubstitutionReport;
-  toLino(): string;
+  toLino(options?: { namedIdentifiers?: boolean }): string;
   snapshot(version: number, provenance: string): NetworkSnapshot;
   verifyFullMatch(): VerificationReport;
   reconstructText(): string;
@@ -2240,13 +2246,14 @@ export function grammarEmitter(format: string): ((grammar: Grammar) => GrammarEm
 export function renderNativeGrammar(grammar: Grammar): string;
 export type StructuredDataValue = null | boolean | number | string | StructuredDataValue[] | { [key: string]: StructuredDataValue };
 export interface StructuredDataLinksLimits { nodeLimit?: number; depthLimit?: number; byteLimit?: number; }
+export interface StructuredDataLinksEncoding extends StructuredDataLinksLimits { structuralScalars?: boolean; }
 export interface StructuredDataLinksArchive {
   network: { link(id: LinkId): Link | undefined; links(): Link[]; toLino(): string };
   root: LinkId;
 }
-export function encodeStructuredDataLinks(value: StructuredDataValue, limits?: StructuredDataLinksLimits): StructuredDataLinksArchive;
+export function encodeStructuredDataLinks(value: StructuredDataValue, options?: StructuredDataLinksEncoding): StructuredDataLinksArchive;
 export function decodeStructuredDataLinks(network: StructuredDataLinksArchive['network'], root: LinkId, limits?: StructuredDataLinksLimits): StructuredDataValue;
-export function structuredDataToLino(value: StructuredDataValue, limits?: StructuredDataLinksLimits): string;
+export function structuredDataToLino(value: StructuredDataValue, options?: StructuredDataLinksEncoding): string;
 export function readStructuredDataLino(source: string, limits?: StructuredDataLinksLimits): StructuredDataValue;
 export function structuredDataRecordToLino(value: StructuredDataValue, namespace?: string, limits?: StructuredDataLinksLimits): string;
 export function readStructuredDataRecords(source: string, limits?: StructuredDataLinksLimits): StructuredDataValue[];
