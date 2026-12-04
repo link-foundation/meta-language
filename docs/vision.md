@@ -96,8 +96,9 @@ A closed rooted link graph has a structural identity given by its greatest order
 bisimulation quotient. A link's role and ordered outgoing references participate
 in the partition. Names, descriptive text, and source metadata belong to its
 occurrences. This identifies equivalent cyclic unfoldings and distinguishes
-reference order and role. Structural insertion interns anonymous links by this
-identity against the current graph. Occurrence insertion retains separate links
+reference order and role. A structural lookup finds an equivalent anonymous link
+in the current graph. Structural insertion reuses that link or creates a new one.
+Occurrence insertion retains separate links
 for source order, provenance and archive reconstruction. Structural operations
 report unresolved references and cap refinement work.
 

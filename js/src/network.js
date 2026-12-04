@@ -249,12 +249,18 @@ export class LinkNetwork {
     return identifyLinkStructure(this, LinkId.from(id));
   }
 
-  /** Interns a closed anonymous structure, retaining named and sourced occurrences. */
-  insertStructuralLink(references = [], linkType = LinkType.Dynamic) {
+  /** Finds an anonymous link with the given ordered structure. */
+  findStructuralLink(references = [], linkType = LinkType.Dynamic) {
     if (!Object.values(LinkType).includes(linkType)) throw new TypeError('invalid structural link type');
     const normalized = Array.from(references, reference => LinkId.from(reference));
-    return findEquivalentAnonymousLink(this, normalized, linkType)
-      ?? this.insertLink(normalized, LinkMetadata.new().withLinkType(linkType));
+    return findEquivalentAnonymousLink(this, normalized, linkType);
+  }
+
+  /** Interns a closed anonymous structure, retaining named and sourced occurrences. */
+  insertStructuralLink(references = [], linkType = LinkType.Dynamic) {
+    const ordered = Array.from(references);
+    return this.findStructuralLink(ordered, linkType)
+      ?? this.insertLink(ordered, LinkMetadata.new().withLinkType(linkType));
   }
 
   insertLinkWithOptionalId(preferredId, references = [], metadata = LinkMetadata.new()) {

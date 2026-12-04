@@ -423,10 +423,11 @@ const BASE_NAME_INVENTORIES = Object.freeze([
   {
     inventory: 'ordered link structure operations',
     files: ['js/src/network.js', 'rust/src/link_network.rs', 'rust/src/link_network/structure.rs', 'rust/src/lino_serialization.rs'],
-    extract: (text) => captures(text, /^  (?:static |  pub fn )?(structuralIdentity|structural_identity|insertStructuralLink|insert_structural_link|selfDescribing|self_describing|self_describing_archive|insertStructuralFieldRelation|insert_structural_field|to_lino_with_named_identifiers)\(/gmu)
+    extract: (text) => captures(text, /^  (?:static |  pub fn )?(structuralIdentity|structural_identity|findStructuralLink|find_structural_link|insertStructuralLink|insert_structural_link|selfDescribing|self_describing|self_describing_archive|insertStructuralFieldRelation|insert_structural_field|to_lino_with_named_identifiers)\(/gmu)
       .map((name) => name.replace(/([a-z])([A-Z])/gu, '$1-$2').replaceAll('_', '-').toLowerCase()),
     recordOf: (name) => `links.${({
       'structural-identity': 'identify-ordered-link-structure',
+      'find-structural-link': 'find-structural-link',
       'insert-structural-link': 'insert-structural-link',
       'self-describing': 'load-link-network-vocabulary',
       'self-describing-archive': 'load-self-description-archive',

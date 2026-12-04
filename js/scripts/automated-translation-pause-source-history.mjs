@@ -84,6 +84,7 @@ const certifiedSourceVersions = new Map([
   ['js/scripts/own-codebase-baseline-naming-history.mjs', [
     'f089808f51973527899dcd87fb067ae5ab8e429872a7d1d98375703bcb6b5580',
     '24c8a023126e27a6bca8ec1faf31d7284431c87cc69664701e8567eda17f832e',
+    '5cf2e48c25d41940f3acaeef7d8f9f98436d0bc7f0306cd87949cc624a9c03bc',
   ]],
   ['js/scripts/generate-modern-javascript-array-parity-fixtures.mjs', [
     '5f2dd9df1ef1bafd20d643806c68b4e5c236ca7db4f898b7ef4f58cc4bd89ced',
@@ -91,16 +92,22 @@ const certifiedSourceVersions = new Map([
     'c6c11e41cfe6e220ad8955cab363229257463c952f348e88755dd45f4de82d65',
     '3d8cb6291ba180bfcb5f378c6ed3c35094495bfe99722cacbdf1d686478234d1',
   ]],
+  ['js/scripts/test-groups.mjs', [
+    '31eb5379bb88c05581d453b4ac9ef15177973cce8858f5c9458274a75516c5f7',
+    'd995510ca10ffabd8be756085e620113e0790b8ecf22277399ecdd6a6a9806a6',
+  ]],
   ['js/tests/issue-195-naming.test.js', [
     'd4ef8b3a3cd9179a9c27c21f4fd2b405a6ec8b6c53bcd587b3271cb5dcb27cda',
     '0c0503b13183e554bc0570e2f0d383213da07016ba603151d884b36b49c991cd',
     '0858dbefc23a475c65eb1c16a444a0ba4220cb1ae9097359e9119ee759b4d428',
+    '1886208f158511bbfd81db6137c1997bdc2154fa698a72113232f672246dc1a0',
   ]],
   ['js/tests/support/modern-javascript-array-parity.js', [
     '805a0a09c2deb3cf091692b4112cd8561e98a56ae31c850aedd5546a1a0156e8',
     'fd5cfc18a81daeaf858fca0a9f7545bf6da31a31f88c0f37e4c8ea6bc153bfe3',
     '9ddc330492e878555f25ed1ec3d6f2c6663db2cba83f4925edb468606a0308c9',
     '7a03f83a828edecb05f0bd77f25c6c9c9654864e2ddf50ecb1052eeeca7144cf',
+    'bddf6c7aa98738f5fd301e9c9f53a2c82be978c8f77d71cc291482106c431d9f',
   ]],
   ['parity/fixtures/grammar-selection-diagnostic-order.lino', [
     '88f63f235958da792e4be01fd583c73fdcb372e2f22cd183958f4d3a2d25d38a',
@@ -110,6 +117,7 @@ const certifiedSourceVersions = new Map([
     'b8d756eec494b598e94ed9aeedc6287386718b75933f429f8225570f021eeec0',
     '38d900a1da3c5dce13a7ac83758867d4163ed6e12711f1990bab92d5d316a651',
     '34a269a3c687ad2661fc0f37df762b383e824194ee50608c990af2d0d0eb9b0b',
+    'f2b1565c86adeb09982556cc35e6752ef47d807ff2e20bd35e84461d7737d64f',
   ]],
   ['rust/tests/unit/translation_arrays.rs', [
     'a26d9c1f298f37138b82a364b989bc2d502f0f968934f99001f640e95c5086f7',

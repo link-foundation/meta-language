@@ -76,9 +76,22 @@ fn structural_insertion_reuses_anonymous_links_and_observes_graph_mutations() {
         LinkMetadata::new().with_link_type(LinkType::Relation),
     );
     let before = graph.len();
+    assert_eq!(
+        graph
+            .find_structural_link(&[kind], LinkType::Relation)
+            .unwrap(),
+        None
+    );
+    assert_eq!(graph.len(), before);
     let edge = graph
         .insert_structural_link(&[kind], LinkType::Relation)
         .unwrap();
+    assert_eq!(
+        graph
+            .find_structural_link(&[first], LinkType::Relation)
+            .unwrap(),
+        Some(edge)
+    );
     assert_eq!(
         graph
             .insert_structural_link(&[first], LinkType::Relation)
@@ -95,6 +108,12 @@ fn structural_insertion_reuses_anonymous_links_and_observes_graph_mutations() {
     let identity = graph.structural_identity(edge).unwrap();
     graph.apply_substitution(&SubstitutionRule::new([kind], [leaf]));
     assert_ne!(graph.structural_identity(edge).unwrap(), identity);
+    assert_eq!(
+        graph
+            .find_structural_link(&[first], LinkType::Relation)
+            .unwrap(),
+        None
+    );
     assert_ne!(
         graph
             .insert_structural_link(&[first], LinkType::Relation)

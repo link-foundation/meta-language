@@ -203,16 +203,16 @@ impl LinkNetwork {
         Ok(output)
     }
 
-    /// Interns a closed anonymous structure, retaining named and sourced occurrences.
+    /// Finds an anonymous link with the given ordered structure.
     ///
     /// # Errors
     ///
-    /// Returns an error before insertion for an unresolved reference or exhausted work.
-    pub fn insert_structural_link(
-        &mut self,
+    /// Returns an error for an unresolved reference or exhausted work.
+    pub fn find_structural_link(
+        &self,
         references: &[LinkId],
         link_type: LinkType,
-    ) -> Result<LinkId, String> {
+    ) -> Result<Option<LinkId>, String> {
         let metadata = LinkMetadata::new().with_link_type(link_type);
         let candidates: Vec<_> = self
             .links()
@@ -227,16 +227,28 @@ impl LinkNetwork {
             ..
         } = partition(self, &candidates, Some((link_type, references)))?;
         let proposed = classes.last().expect("proposed structure has a class");
-        if let Some((id, _)) = candidates
+        Ok(candidates
             .into_iter()
             .zip(root_positions)
             .find(|(_, position)| classes[*position] == *proposed)
-        {
+            .map(|(id, _)| id))
+    }
+
+    /// Interns a closed anonymous structure, retaining named and sourced occurrences.
+    ///
+    /// # Errors
+    /// Returns an error before insertion for an unresolved reference or exhausted work.
+    pub fn insert_structural_link(
+        &mut self,
+        references: &[LinkId],
+        link_type: LinkType,
+    ) -> Result<LinkId, String> {
+        if let Some(id) = self.find_structural_link(references, link_type)? {
             return Ok(id);
         }
         if self.next_id == u64::MAX {
             return Err("link identifier space exhausted".to_owned());
         }
-        Ok(self.insert_dynamic_link(references, metadata))
+        Ok(self.insert_dynamic_link(references, LinkMetadata::new().with_link_type(link_type)))
     }
 }

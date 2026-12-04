@@ -39,13 +39,17 @@ test('structural insertion reuses bisimilar anonymous links and respects mutatio
   const leaf = graph.findTerm('leaf');
   graph.insertRelation([1000]);
   const before = graph.len();
+  assert.equal(graph.findStructuralLink([type], LinkType.Relation), undefined);
+  assert.equal(graph.len(), before);
   const edge = graph.insertStructuralLink([type], LinkType.Relation);
+  assert.ok(graph.findStructuralLink([first], LinkType.Relation).equals(edge));
   assert.equal(graph.insertStructuralLink([first], LinkType.Relation).asU64(), edge.asU64());
   assert.equal(graph.len(), before + 1);
   assert.notEqual(graph.insertStructuralLink([first], LinkType.Dynamic).asU64(), edge.asU64());
   const identity = graph.structuralIdentity(edge);
   graph.applySubstitution(new SubstitutionRule([type], [leaf]));
   assert.notEqual(graph.structuralIdentity(edge), identity);
+  assert.equal(graph.findStructuralLink([first], LinkType.Relation), undefined);
   assert.notEqual(graph.insertStructuralLink([first], LinkType.Relation).asU64(), edge.asU64());
   assert.throws(() => graph.structuralIdentity(1000), /unresolved link reference 1000/);
   const beforeFailure = graph.toLino();

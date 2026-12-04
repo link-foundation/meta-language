@@ -2114,7 +2114,7 @@ export const VISION_REQUIREMENTS = Object.freeze([
   })),
   ...[
     ['Identity', 'ordered link bisimulation', 'Identify closed links by ordered role-preserving bisimulation, independently of names, cyclic unfoldings and storage order.'],
-    ['Insertion', 'structural link insertion', 'Reuse bisimilar anonymous links and check the current graph after mutation. Leave the graph intact if structural insertion encounters an unresolved reference.'],
+    ['Insertion', 'structural link insertion', 'Look up bisimilar anonymous links without writing, reuse them on insertion and check the current graph after mutation. Leave the graph intact if structural insertion encounters an unresolved reference.'],
     ['Names', 'named link identifiers', 'Read and write named Links Notation with forward, self, mutual and numeric references. Preserve existing numeric archive round trips and reject duplicate and unresolved named declarations.'],
     ['Bootstrap', 'self-description roots', 'Load the same root declarations in both packages and expose their structural definitions and readable text.'],
     ['Vocabulary', 'link network vocabulary', 'Expose shared declarations for roles, projection names, translation terms, former concept names, metadata fields and parse status as inspectable links.'],

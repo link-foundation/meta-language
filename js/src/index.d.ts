@@ -1152,7 +1152,8 @@ export class LinkNetwork {
   insertPoint(term: string): LinkId;
   insertLink(references?: Array<LinkId | number>, metadata?: LinkMetadata): LinkId;
   structuralIdentity(id: LinkId | number): string;
-  insertStructuralLink(references?: Array<LinkId | number>, linkType?: LinkType): LinkId;
+  findStructuralLink(references?: Array<LinkId | number>, linkType?: LinkTypeValue): LinkId | undefined;
+  insertStructuralLink(references?: Array<LinkId | number>, linkType?: LinkTypeValue): LinkId;
   insertStructuralFieldRelation(parent: LinkId, label: string, child: LinkId): LinkId;
   findTerm(term: string): LinkId | undefined;
   insertLinkWithOptionalId(
