@@ -93,12 +93,13 @@ function externalVocabularyFromTerm(term) {
 }
 
 export class LinkNetwork {
+  #declaredNames;
+
   constructor() {
     this._links = new Map();
     this._nextId = 1;
     // Named points interned by exact term, as Rust's `terms` table.
     this._terms = new Map();
-    this._declaredNames = new Map();
     // Cached concept syntax keyed by `concept\u0000language`.
     this._conceptSyntax = new Map();
   }
@@ -230,7 +231,7 @@ export class LinkNetwork {
         if (registered && metadata.term !== undefined) {
           network._terms.set(metadata.term, linkId);
         }
-        if (name !== undefined) network._declaredNames.set(name, linkId);
+        if (name !== undefined) (network.#declaredNames ??= new Map()).set(name, linkId);
       }
       return network;
     }
@@ -620,8 +621,8 @@ export class LinkNetwork {
 
   deleteLink(id) {
     this._links.delete(idKey(id));
-    for (const index of [this._terms, this._declaredNames]) {
-      for (const [term, termId] of index) if (idKey(termId) === idKey(id)) index.delete(term);
+    for (const index of [this._terms, this.#declaredNames]) {
+      for (const [term, termId] of index ?? []) if (idKey(termId) === idKey(id)) index.delete(term);
     }
   }
 
@@ -647,7 +648,7 @@ export class LinkNetwork {
   }
 
   findTerm(term) {
-    const interned = this._declaredNames.get(term) ?? this._terms.get(term);
+    const interned = this.#declaredNames?.get(term) ?? this._terms.get(term);
     return interned !== undefined && this.link(interned) ? interned : undefined;
   }
 
@@ -750,7 +751,7 @@ export class LinkNetwork {
    */
   toLino({ namedIdentifiers = false } = {}) {
     const registered = new Set([...this._terms.values()].map((id) => LinkId.from(id).asU64()));
-    return encodeNetworkLino(this.links(), registered, namedIdentifiers, this._declaredNames);
+    return encodeNetworkLino(this.links(), registered, namedIdentifiers, this.#declaredNames);
   }
 
   snapshot(version, provenance) {
@@ -841,7 +842,7 @@ export class LinkNetwork {
     const clone = new LinkNetwork();
     clone._nextId = this._nextId;
     clone._terms = new Map(this._terms);
-    clone._declaredNames = new Map(this._declaredNames);
+    if (this.#declaredNames) clone.#declaredNames = new Map(this.#declaredNames);
     clone._conceptSyntax = new Map(this._conceptSyntax);
     for (const [key, link] of this._links) {
       clone._links.set(key, link.clone());
