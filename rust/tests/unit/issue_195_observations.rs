@@ -116,6 +116,7 @@ pub fn record(observation: &Observation<'_>) {
 
 /// Also retain selected observations in the regular native test job's artifacts.
 pub(super) fn record_in_native_test_artifacts(observation: &Observation<'_>) {
+    static EXECUTED_COMMIT: OnceLock<String> = OnceLock::new();
     if std::env::var_os("ISSUE_195_OBSERVATION_FILE").is_some() {
         record(observation);
         return;
@@ -125,7 +126,6 @@ pub(super) fn record_in_native_test_artifacts(observation: &Observation<'_>) {
     {
         return;
     }
-    static EXECUTED_COMMIT: OnceLock<String> = OnceLock::new();
     let workspace = PathBuf::from(std::env::var_os("GITHUB_WORKSPACE").expect("CI workspace"));
     let commit = EXECUTED_COMMIT.get_or_init(|| {
         let output = Command::new("git")
