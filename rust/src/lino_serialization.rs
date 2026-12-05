@@ -148,9 +148,10 @@ impl LinkNetwork {
         let named = has_names(&statements)
             .then(|| NamedIdentities::read(&statements))
             .transpose()?;
-        let resolve = |token: &str| match &named {
-            Some(named) => named.resolve(token),
-            None => parse_u64(token),
+        let resolve = |token: &str| {
+            named
+                .as_ref()
+                .map_or_else(|| parse_u64(token), |identities| identities.resolve(token))
         };
         let mut network = Self::new();
         let mut duplicate_link_id = None;
@@ -357,15 +358,15 @@ fn decode_meta(
         };
         match key.as_str() {
             METADATA_ROLE => {
-                metadata = metadata.with_link_type(parse_link_type(single_ref(values)?)?)
+                metadata = metadata.with_link_type(parse_link_type(single_ref(values)?)?);
             }
             METADATA_NAMED => metadata = metadata.with_named(single_ref(values)? == "1"),
             METADATA_TERM => metadata = metadata.with_term(percent_decode(single_ref(values)?)?),
             METADATA_DEFINITION => {
-                metadata = metadata.with_definition(percent_decode(single_ref(values)?)?)
+                metadata = metadata.with_definition(percent_decode(single_ref(values)?)?);
             }
             METADATA_LANGUAGE => {
-                metadata = metadata.with_language(percent_decode(single_ref(values)?)?)
+                metadata = metadata.with_language(percent_decode(single_ref(values)?)?);
             }
             METADATA_SPAN => metadata = metadata.with_span(parse_span(values)?),
             METADATA_FLAGS => flag_bits = parse_u8(single_ref(values)?)?,

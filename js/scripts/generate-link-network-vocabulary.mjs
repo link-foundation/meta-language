@@ -39,7 +39,7 @@ const javascript = [header,
 ].join('\n');
 
 const rustConstants = (rows, prefix = '', type = '&str') => rows
-  .map(([key, value]) => `pub(crate) const ${prefix}${upper(key)}: ${type} = ${quote(value)};\n`).join('');
+  .map(([key, value]) => `pub const ${prefix}${upper(key)}: ${type} = ${quote(value)};\n`).join('');
 const rustFunction = (signature, rows) => `${signature} {\n    match ${signature.includes('(kind:') ? 'kind' : 'token'} {\n${rows
   .map(([pattern, value]) => `        ${pattern} => ${value},\n`).join('')}    }\n}\n`;
 const rust = [header,
@@ -47,11 +47,11 @@ const rust = [header,
   rustConstants(metadata, 'METADATA_'), rustConstants(status, 'PARSE_STATUS_', 'u8'),
   rustConstants(projections.map(([key, value]) => [key.replace(/([a-z])([A-Z])/gu, '$1-$2'), value])),
   rustConstants(translation),
-  `pub(crate) const FORMER_CONCEPT_IDENTIFIERS: &[(&str, &str)] = &[\n${former
+  `pub const FORMER_CONCEPT_IDENTIFIERS: &[(&str, &str)] = &[\n${former
     .map(([old, current]) => `    (${quote(old)}, ${quote(current)}),\n`).join('')}];\n`,
   rustFunction('pub(super) const fn link_type_token(kind: LinkType) -> &\'static str', roles.map(([, token, kind]) => [`LinkType::${kind}`, quote(token)])),
-  rustFunction('pub(crate) const fn link_type_name(kind: LinkType) -> &\'static str', roles.map(([name, , kind]) => [`LinkType::${kind}`, quote(name)])),
-  rustFunction('pub(crate) fn link_type_for_token(token: &str) -> Option<LinkType>', [
+  rustFunction('pub const fn link_type_name(kind: LinkType) -> &\'static str', roles.map(([name, , kind]) => [`LinkType::${kind}`, quote(name)])),
+  rustFunction('pub fn link_type_for_token(token: &str) -> Option<LinkType>', [
     ...roles.map(([, token, kind]) => [quote(token), `Some(LinkType::${kind})`]), ['_', 'None'],
   ]),
 ].join('\n');

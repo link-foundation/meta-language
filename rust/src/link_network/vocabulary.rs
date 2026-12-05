@@ -2,35 +2,35 @@
 
 use super::LinkType;
 
-pub(crate) const METADATA_ENVELOPE: &str = "meta";
-pub(crate) const METADATA_ROLE: &str = "t";
-pub(crate) const METADATA_NAMED: &str = "n";
-pub(crate) const METADATA_TERM: &str = "term";
-pub(crate) const METADATA_DEFINITION: &str = "def";
-pub(crate) const METADATA_LANGUAGE: &str = "lang";
-pub(crate) const METADATA_SPAN: &str = "span";
-pub(crate) const METADATA_FLAGS: &str = "flags";
-pub(crate) const METADATA_REGISTERED: &str = "reg";
-pub(crate) const METADATA_DECLARED_NAME: &str = "declared-name";
+pub const METADATA_ENVELOPE: &str = "meta";
+pub const METADATA_ROLE: &str = "t";
+pub const METADATA_NAMED: &str = "n";
+pub const METADATA_TERM: &str = "term";
+pub const METADATA_DEFINITION: &str = "def";
+pub const METADATA_LANGUAGE: &str = "lang";
+pub const METADATA_SPAN: &str = "span";
+pub const METADATA_FLAGS: &str = "flags";
+pub const METADATA_REGISTERED: &str = "reg";
+pub const METADATA_DECLARED_NAME: &str = "declared-name";
 
-pub(crate) const PARSE_STATUS_IS_ERROR: u8 = 1;
-pub(crate) const PARSE_STATUS_HAS_ERROR: u8 = 2;
-pub(crate) const PARSE_STATUS_IS_MISSING: u8 = 4;
-pub(crate) const PARSE_STATUS_IS_EXTRA: u8 = 8;
+pub const PARSE_STATUS_IS_ERROR: u8 = 1;
+pub const PARSE_STATUS_HAS_ERROR: u8 = 2;
+pub const PARSE_STATUS_IS_MISSING: u8 = 4;
+pub const PARSE_STATUS_IS_EXTRA: u8 = 8;
 
-pub(crate) const LOSSLESS: &str = "lossless";
-pub(crate) const CONCRETE_SYNTAX: &str = "concrete syntax";
-pub(crate) const ABSTRACT_SYNTAX: &str = "abstract syntax";
-pub(crate) const SEMANTIC: &str = "semantic";
+pub const LOSSLESS: &str = "lossless";
+pub const CONCRETE_SYNTAX: &str = "concrete syntax";
+pub const ABSTRACT_SYNTAX: &str = "abstract syntax";
+pub const SEMANTIC: &str = "semantic";
 
-pub(crate) const RULE_SET_TERM: &str = "translation-rule-set";
-pub(crate) const RULE_TERM: &str = "translation-rule";
-pub(crate) const MATCH_TERM: &str = "translation-rule-match";
-pub(crate) const REFERENCE_CAPTURE_LANGUAGE: &str = "translation-rule-reference-capture";
-pub(crate) const LANGUAGE_FALLBACK_LANGUAGE: &str = "translation-rule-language-fallback";
-pub(crate) const TEMPLATE_DEFINITION: &str = "translation-rule-template";
+pub const RULE_SET_TERM: &str = "translation-rule-set";
+pub const RULE_TERM: &str = "translation-rule";
+pub const MATCH_TERM: &str = "translation-rule-match";
+pub const REFERENCE_CAPTURE_LANGUAGE: &str = "translation-rule-reference-capture";
+pub const LANGUAGE_FALLBACK_LANGUAGE: &str = "translation-rule-language-fallback";
+pub const TEMPLATE_DEFINITION: &str = "translation-rule-template";
 
-pub(crate) const FORMER_CONCEPT_IDENTIFIERS: &[(&str, &str)] = &[
+pub const FORMER_CONCEPT_IDENTIFIERS: &[(&str, &str)] = &[
     ("grammar.repetition", "grammar.counted-repetition"),
     ("grammar.zero-or-more", "grammar.zero-or-more-repetition"),
     ("grammar.one-or-more", "grammar.one-or-more-repetition"),
@@ -66,7 +66,7 @@ pub(super) const fn link_type_token(kind: LinkType) -> &'static str {
     }
 }
 
-pub(crate) const fn link_type_name(kind: LinkType) -> &'static str {
+pub const fn link_type_name(kind: LinkType) -> &'static str {
     match kind {
         LinkType::Concept => "Concept",
         LinkType::Document => "Document",
@@ -86,7 +86,7 @@ pub(crate) const fn link_type_name(kind: LinkType) -> &'static str {
     }
 }
 
-pub(crate) fn link_type_for_token(token: &str) -> Option<LinkType> {
+pub fn link_type_for_token(token: &str) -> Option<LinkType> {
     match token {
         "concept" => Some(LinkType::Concept),
         "document" => Some(LinkType::Document),

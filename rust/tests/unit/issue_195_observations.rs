@@ -115,7 +115,7 @@ pub fn record(observation: &Observation<'_>) {
 }
 
 /// Also retain selected observations in the regular native test job's artifacts.
-pub(super) fn record_in_native_test_artifacts(observation: &Observation<'_>) {
+pub fn record_in_native_test_artifacts(observation: &Observation<'_>) {
     static EXECUTED_COMMIT: OnceLock<String> = OnceLock::new();
     if std::env::var_os("ISSUE_195_OBSERVATION_FILE").is_some() {
         record(observation);

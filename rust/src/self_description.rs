@@ -144,7 +144,7 @@ fn definition_expression(term: &str, references: &[String]) -> String {
     format!("({term}: {})", references.join(" "))
 }
 
-pub(super) fn link_network_vocabulary() -> Vec<LiNo<String>> {
+pub fn link_network_vocabulary() -> Vec<LiNo<String>> {
     parse_lino_to_links_with_config(
         include_str!("data/link-network-vocabulary.lino"),
         &ParserConfig::without_comments(),
