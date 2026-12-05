@@ -145,7 +145,7 @@ fn partition(
         classes = nodes
             .iter()
             .zip(&classes)
-            .map(|(node, class)| {
+            .map(|(node, &class)| {
                 let successors: Vec<_> = node
                     .references
                     .iter()
