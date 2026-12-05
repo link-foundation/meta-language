@@ -254,4 +254,39 @@ impl LinkNetwork {
         }
         Ok(self.insert_dynamic_link(references, LinkMetadata::new().with_link_type(link_type)))
     }
+
+    /// Inserts a labeled relation whose label role is expressed by two self references.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the label name already identifies a different link.
+    pub fn insert_structural_field(
+        &mut self,
+        parent: LinkId,
+        label: &str,
+        child: LinkId,
+    ) -> Result<LinkId, String> {
+        let label_link = self
+            .find_term(label)
+            .unwrap_or_else(|| self.insert_typed_point(label, LinkType::Field, None));
+        let point = self
+            .link(label_link)
+            .ok_or_else(|| format!("missing field label: {label}"))?;
+        let references = point.references();
+        if point.metadata().link_type() != Some(LinkType::Field)
+            || point.metadata().term() != Some(label)
+            || references.is_empty()
+            || references.len() > 2
+            || !references.iter().all(|&reference| reference == label_link)
+        {
+            return Err(format!("name already identifies a different link: {label}"));
+        }
+        if references.len() == 1 {
+            self.set_references(label_link, &[label_link, label_link]);
+        }
+        Ok(self.insert_link(
+            [parent, label_link, child],
+            LinkMetadata::new().with_link_type(LinkType::Field),
+        ))
+    }
 }

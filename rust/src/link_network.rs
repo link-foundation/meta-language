@@ -14,9 +14,7 @@ use crate::mixed_regions::EmbeddedRegion;
 use crate::natural_language::annotate_natural_language;
 pub use crate::network_projection::NetworkProjection;
 use crate::query::{LinkQuery, QueryMatch, QueryPredicateHost, RejectPredicateHost};
-use crate::self_description::{
-    definition_expression, link_network_vocabulary, self_description_roots,
-};
+use crate::self_description::link_network_vocabulary;
 use crate::source::{ByteRange, Point, SourceSpan};
 use crate::substitution::{
     SubstitutionBindings, SubstitutionReport, SubstitutionRule, VariableSubstitutionRule,
@@ -298,73 +296,6 @@ impl LinkNetwork {
         let id = network.insert_point("link network vocabulary");
         network.set_references(id, &groups);
         network
-    }
-
-    fn seed_self_description(structural: bool) -> Self {
-        let mut network = Self::new();
-        let roots = self_description_roots();
-        for root in roots {
-            let definition =
-                (!structural).then(|| definition_expression(&root.term, &root.references));
-            network.insert_typed_point(&root.term, root.link_type, definition.as_deref());
-        }
-
-        for root in roots {
-            let mut references = Vec::with_capacity(root.references.len() + 1);
-            let id = network
-                .find_term(&root.term)
-                .expect("seeded self-description root exists");
-            if !structural {
-                references.push(id);
-            }
-            for reference in &root.references {
-                references.push(
-                    network
-                        .find_term(reference)
-                        .expect("seeded self-description reference exists"),
-                );
-            }
-
-            if structural {
-                network.set_references(id, &references);
-            } else {
-                network.insert_dynamic_link(
-                    &references,
-                    LinkMetadata::new().with_link_type(LinkType::Relation),
-                );
-            }
-        }
-
-        network
-    }
-
-    /// Serializes the seeded self-description roots as LiNo-style definition lines.
-    #[must_use]
-    pub fn self_description_text(&self) -> String {
-        let mut output = String::new();
-        for root in self_description_roots() {
-            let Some(id) = self.find_term(&root.term) else {
-                continue;
-            };
-            if let Some(definition) = self.definition_for(id) {
-                output.push_str(definition);
-            } else if let Some(link) = self.link(id) {
-                let references = link
-                    .references()
-                    .iter()
-                    .map(|reference| self.link(*reference)?.metadata().term().map(str::to_owned))
-                    .collect::<Option<Vec<_>>>();
-                let Some(references) = references.filter(|references| !references.is_empty())
-                else {
-                    continue;
-                };
-                output.push_str(&definition_expression(&root.term, &references));
-            } else {
-                continue;
-            }
-            output.push('\n');
-        }
-        output
     }
 
     /// Parses plain source text into a lossless token network.
@@ -679,41 +610,6 @@ impl LinkNetwork {
             [parent, label_link, child],
             LinkMetadata::new().with_link_type(LinkType::Field),
         )
-    }
-
-    /// Inserts a labeled relation whose label role is expressed by two self references.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when the label name already identifies a different link.
-    pub fn insert_structural_field(
-        &mut self,
-        parent: LinkId,
-        label: &str,
-        child: LinkId,
-    ) -> Result<LinkId, String> {
-        let label_link = self
-            .find_term(label)
-            .unwrap_or_else(|| self.insert_typed_point(label, LinkType::Field, None));
-        let point = self
-            .link(label_link)
-            .ok_or_else(|| format!("missing field label: {label}"))?;
-        let references = point.references();
-        if point.metadata().link_type() != Some(LinkType::Field)
-            || point.metadata().term() != Some(label)
-            || references.is_empty()
-            || references.len() > 2
-            || !references.iter().all(|&reference| reference == label_link)
-        {
-            return Err(format!("name already identifies a different link: {label}"));
-        }
-        if references.len() == 1 {
-            self.set_references(label_link, &[label_link, label_link]);
-        }
-        Ok(self.insert_link(
-            [parent, label_link, child],
-            LinkMetadata::new().with_link_type(LinkType::Field),
-        ))
     }
 
     /// Inserts a link from references and metadata.

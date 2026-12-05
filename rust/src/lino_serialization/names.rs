@@ -32,7 +32,7 @@ impl NamedIdentities {
     pub(super) fn read(statements: &[LiNo<String>]) -> Result<Self, LinoSerializationError> {
         let mut numeric_declarations = BTreeSet::new();
         let mut reserved = BTreeSet::new();
-        let mut named = BTreeMap::new();
+        let mut identifiers = BTreeMap::new();
         let mut ordered = Vec::new();
         let mut names = BTreeSet::new();
         for statement in statements {
@@ -75,10 +75,10 @@ impl NamedIdentities {
             while reserved.contains(&next) {
                 next += 1;
             }
-            named.insert(name, next);
+            identifiers.insert(name, next);
             next += 1;
         }
-        Ok(Self(named))
+        Ok(Self(identifiers))
     }
 
     pub(super) fn resolve(&self, token: &str) -> Result<u64, LinoSerializationError> {

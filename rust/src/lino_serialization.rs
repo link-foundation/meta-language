@@ -90,13 +90,13 @@ impl LinkNetwork {
         self.write_lino(true)
     }
 
-    fn write_lino(&self, named: bool) -> String {
+    fn write_lino(&self, symbolic: bool) -> String {
         let registered: BTreeSet<u64> = self.terms.values().map(|id| id.0).collect();
         let mut names = BTreeMap::new();
         let mut used_names = BTreeSet::new();
         for (name, id) in &self.declared_names {
             if self.links.contains_key(id) {
-                let name = if named {
+                let name = if symbolic {
                     used_names.insert(name.as_ref());
                     encode_name(name)
                 } else {
@@ -105,7 +105,7 @@ impl LinkNetwork {
                 names.insert(id.0, name);
             }
         }
-        if named {
+        if symbolic {
             for link in self.links.values() {
                 if registered.contains(&link.id.0)
                     && !names.contains_key(&link.id.0)
@@ -116,10 +116,10 @@ impl LinkNetwork {
                 }
             }
         }
-        let identifier_names = named.then_some(&names);
+        let identifier_names = symbolic.then_some(&names);
         let mut output = String::new();
         for link in self.links.values() {
-            let declared_name = if named {
+            let declared_name = if symbolic {
                 None
             } else {
                 names.get(&link.id.0).map(String::as_str)
