@@ -43,7 +43,7 @@ function fields(network) {
     if (link.metadata().linkType !== LinkType.Field) continue;
     const references = link.references();
     // Label points are vertices, not outgoing labeled relations.
-    if (references.length === 0 || references.length === 1 && key(references[0]) === key(link.id())) continue;
+    if (references.length <= 2 && references.every(reference => key(reference) === key(link.id()))) continue;
     const labelId = references[1];
     const labelLink = labelId === undefined ? null : network.link(labelId);
     const label = labelLink?.metadata().term ?? '';
@@ -60,9 +60,12 @@ function admittedRelation(network, relation, sameLabelIdentity) {
   const label = relation.labelId === undefined ? null : network.link(relation.labelId);
   const value = label?.metadata();
   const edge = relation.link.metadata();
-  const labelAdmitted = acceptFormalRelationLabelIdentity(value?.linkType ?? '', value?.definition ?? '', value?.term !== undefined,
-    value?.language !== undefined, value?.named ?? false,
-    label != null && label.references().length === 1 && key(label.references()[0]) === key(relation.labelId));
+  const references = label?.references() ?? [];
+  const selfReferences = references.every(reference => key(reference) === key(relation.labelId));
+  const labelAdmitted = (references.length === 2 && selfReferences && value.linkType === LinkType.Field
+    && value.term !== undefined && value.language === undefined && value.named)
+    || acceptFormalRelationLabelIdentity(value?.linkType ?? '', value?.definition ?? '', value?.term !== undefined,
+      value?.language !== undefined, value?.named ?? false, references.length === 1 && selfReferences);
   const relationAdmitted = acceptFormalRelationEdgeIdentity(edge.linkType ?? '', edge.language !== undefined, edge.term !== undefined,
     edge.definition !== undefined, edge.named ?? false, relation.link.references().length);
   return acceptFormalRelationIdentity(labelAdmitted, relationAdmitted, sameLabelIdentity);

@@ -2,11 +2,13 @@
 import test from 'node:test';
 import {restoreCurrentCiRepairSource} from '../../../../js/scripts/current-ci-repair-source-history.mjs';
 import {outcomeCrateRootPath,readOutcomeCrateRootSourcePair} from './crate-root-source-view.mjs';
+import {nativeCodecPath,readStructuredScalarPredecessor} from './structured-scalar-source-view.mjs';
 import {restoreGlobalGrammarContextSource} from '../../../global-grammar-context-reuse/current-source.mjs';
 import {readOutcomeInventory} from '../wire/generate.mjs';
-import {authorWireSourceViewEdits,authorBridgeSourceViewEdits,authorRunnerPlanSourceViewEdits,authorRunnerOverlaySourceViewEdits,appendWirePublicationEdits} from './publication-edits.mjs';
+import {authorWireSourceViewEdits,authorBridgeSourceViewEdits,authorRunnerPlanSourceViewEdits,authorRunnerOverlaySourceViewEdits,appendWirePublicationEdits,authorStructuredScalarBridgeEdits,authorStructuredScalarRunnerEdits} from './publication-edits.mjs';
 import {captureOutcomeSourceViews,finalizeOutcomeSourceViews,checkOutcomeSourceViews,applyFrozenOutcomeProducerCorrection} from './source-view.mjs';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {readFileSync,mkdirSync,mkdtempSync,writeFileSync,rmSync} from 'node:fs';
 import {dirname,join} from 'node:path';
 import {tmpdir} from 'node:os';
@@ -140,6 +142,7 @@ test('original and current owners are separately authenticated and all selected 
     for(const file of Object.keys(decorator.baselinePins)) {
       // This original permutation fixture retains its complete original crate root.
       const bytes=file===outcomeCrateRootPath?Buffer.from(readOutcomeCrateRootSourcePair().predecessor.source):
+        file===nativeCodecPath?Buffer.from(readStructuredScalarPredecessor(file)):
         [javascriptPath,nativePath].includes(file)?Buffer.from(decorator.inputs.find(input=>input.path===file).source):readFileSync(join(repository,file));
       total+=bytes.length;assert.ok(total<=2*1024*1024,'small selected source closure only');
       mkdirSync(dirname(join(scratch,file)),{recursive:true});writeFileSync(join(scratch,file),bytes);
@@ -183,6 +186,22 @@ test('original and current owners are separately authenticated and all selected 
 });
 
 test('all permanent source changes are authored as exact inverse publication additions',()=>{
+  const archivePath='experiments/grammar-outcome-network/native-transport/wire/original-authoring.lino';
+  const archiveBytes=readFileSync(join(repository,archivePath),'utf8');
+  const currentArchive=readStructuredDataLino(archiveBytes);
+  const record=currentArchive.records.find(row=>row.path==='bridge/generate.mjs');
+  const currentBridge=readFileSync(join(repository,'experiments/grammar-outcome-network/native-transport/bridge/generate.mjs'),'utf8');
+  const bridgeAddition=authorStructuredScalarBridgeEdits(currentBridge);
+  assert.equal(bridgeAddition.alreadyApplied,true);
+  assert.deepEqual(appendWirePublicationEdits(record,authorStructuredScalarBridgeEdits),{record,source:currentBridge});
+  const archivePredecessor=structuredClone(currentArchive);
+  const bridgePredecessor=archivePredecessor.records.find(row=>row.path===record.path);
+  bridgePredecessor.edits.splice(-bridgeAddition.edits.length);
+  bridgePredecessor.publishedBytes=Buffer.byteLength(bridgeAddition.original);
+  bridgePredecessor.publishedSha256=createHash('sha256').update(bridgeAddition.original).digest('hex');
+  assert.deepEqual(appendWirePublicationEdits(bridgePredecessor,authorStructuredScalarBridgeEdits),{record,source:currentBridge});
+  const archive=readStructuredDataLino(restoreCurrentCiRepairSource(
+    serializeProjectData(archivePredecessor,archivePath),archivePath));
   const files=[
     ['wire/generate.mjs',authorWireSourceViewEdits],
     ['bridge/generate.mjs',authorBridgeSourceViewEdits],
@@ -192,7 +211,16 @@ test('all permanent source changes are authored as exact inverse publication add
   ];
   for(const [path,author]of files) {
     const file='experiments/grammar-outcome-network/native-transport/'+path;
-    const original=restoreCurrentCiRepairSource(readFileSync(join(repository,file),'utf8'),file);
+    const installedSource=readFileSync(join(repository,file),'utf8');
+    let predecessorSource=installedSource;
+    if(path==='bridge/generate.mjs')predecessorSource=bridgeAddition.original;
+    if(path==='runner/plan.mjs'){
+      const addition=authorStructuredScalarRunnerEdits(installedSource);
+      assert.equal(addition.alreadyApplied,true);
+      assert.equal(authorStructuredScalarRunnerEdits(addition.original).source,installedSource);
+      predecessorSource=addition.original;
+    }
+    const original=restoreCurrentCiRepairSource(predecessorSource,file);
     const result=author(original);assert.notEqual(result.source,result.original);
     let inverse=result.source;
     for(const {from,to,count}of [...result.edits].reverse()) {
@@ -211,8 +239,6 @@ test('all permanent source changes are authored as exact inverse publication add
     assert.equal(replay.alreadyApplied,false);
     assert.equal(replay.source,installed.source);
     if(path.startsWith('wire/')||path.startsWith('bridge/')) {
-      const archiveFile='experiments/grammar-outcome-network/native-transport/wire/original-authoring.lino';
-      const archive=readStructuredDataLino(restoreCurrentCiRepairSource(readFileSync(join(repository,archiveFile),'utf8'),archiveFile));
       const record=archive.records.find(record=>record.path===path);assert.ok(record,'actual retained normal Links source archive');
       const appended=appendWirePublicationEdits(record,author);
       assert.equal(appended.source,result.source);

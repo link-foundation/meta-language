@@ -15,6 +15,7 @@ export const CURRENT_CONVERSATION_SOURCE={path:'js/scripts/issue-195-conversatio
   sha256:'fa1bda21f330724dce2bda4d068fbb7758e0dcb45d4494044171138721e088f2'};
 const policyPath='parity/self-translation/tooling-frozen-source-history.lino';
 const policySha256='8b602ac07193d0e927cb29ec0314f93af9bab6ec592ee5474f875814e3086790';
+const linkStructureClassifierSha256='d995510ca10ffabd8be756085e620113e0790b8ecf22277399ecdd6a6a9806a6';
 export const toolingFrozenSourcePin=value=>({bytes:Buffer.byteLength(value),sha256:createHash('sha256').update(value).digest('hex')});
 const exactKeys=(value,keys)=>{assert.ok(value&&typeof value==='object'&&!Array.isArray(value));assert.deepEqual(Object.keys(value).sort(),keys.slice().sort());};
 
@@ -84,7 +85,11 @@ export function readFrozenToolingTestGroups(classifier=readFileSync(new URL('js/
     if(tokens[at]?.value===',')at+=1;else assert.equal(tokens[at]?.value,'}');
   }
   assert.ok(groups.tooling instanceof RegExp);
-  return{source,groups,registrations:structuredClone(history.registrations)};
+  const registrations=structuredClone(history.registrations);
+  if(toolingFrozenSourcePin(classifier).sha256===linkStructureClassifierSha256){
+    registrations.push({file:'link-structure.test.js',group:'conformance'});
+  }
+  return{source,groups,registrations};
 }
 
 export function readCriticalDeliveryFrozenSource(){

@@ -82,6 +82,46 @@ Both runtime packages, the Rust crate `meta-language` and the npm package
 this, and the runtime-parity rows of the ledger check it again on shared
 fixtures.
 
+### Link graph identity
+
+Named identifiers and ordered references describe the link graph. An interchange
+document can declare `Type: Type Type`, including references to names declared
+later in the document. The reader resolves names in two passes. Decimal link
+identifiers remain available for numeric archives and unnamed occurrences. The
+named writer uses declared terms where available and escapes names that need
+quoting or start like a number. Numeric archives preserve their handles,
+registration and metadata. An explicit declared name is stored separately from
+the display term in a numeric archive, so name lookup survives either format.
+
+A closed rooted link graph has a structural identity given by its greatest ordered
+bisimulation quotient. A link's role and ordered outgoing references participate
+in the partition. Names, descriptive text, and source metadata belong to its
+occurrences. This identifies equivalent cyclic unfoldings and distinguishes
+reference order and role. A structural lookup finds an equivalent anonymous link
+in the current graph. Structural insertion reuses that link or creates a new one.
+Occurrence insertion retains separate links
+for source order, provenance and archive reconstruction. Structural operations
+report unresolved references and cap refinement work.
+
+Both packages load the self-description roots and network vocabulary from the
+same Links declarations. The self-description exposes roles, projection names,
+translation terms, old concept identifiers and the wire metadata and status
+layout as inspectable links. Its root definitions are outgoing references on
+the named root links. An explicit archive profile supports the earlier point
+and definition-relation layout. Packages render readable definitions from the
+structural roots. The host adapters derive wire tokens and bit positions from
+the shared declarations.
+
+Structural field labels use two self references. A structural structured-data
+archive represents a zero digit as an empty link and a one digit as a reference
+to zero. Booleans reference one digit, binary64 numbers reference 64 digits in
+most-significant-first order, and strings reference sequences of 16-digit UTF-16
+code-unit links. The schema root selects that form by its lack of a definition.
+Readers validate both this form and the existing definition-based archive.
+
+Query and substitution match finite declared reference patterns against cyclic
+networks. Source capture uses visited link identifiers to terminate on cycles.
+
 ### Global concept space
 
 All grammars of all languages inhabit **one global concept space**. It includes

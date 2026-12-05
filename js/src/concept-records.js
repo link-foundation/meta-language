@@ -1,3 +1,4 @@
+import { formerConceptIdentifiers } from './link-network-vocabulary.js';
 import { readRuntimeProjectData } from './project-data-loader.js';
 import { readProjectFileBytes } from './project-data-files.js';
 import { readStructuredDataLino } from './structured-data-links.js';
@@ -38,21 +39,7 @@ export const FORMER_CONCEPT_ID_VOCABULARY = 'meta-language';
  * Rust's `FORMER_CONCEPT_IDS`. Every pair is also a former name of its
  * concept record.
  */
-export const FORMER_CONCEPT_IDS = Object.freeze([
-  ['grammar.repetition', 'grammar.counted-repetition'],
-  ['grammar.zero-or-more', 'grammar.zero-or-more-repetition'],
-  ['grammar.one-or-more', 'grammar.one-or-more-repetition'],
-  ['grammar.optional', 'grammar.optional-expression'],
-  ['grammar.non-terminal', 'grammar.nonterminal'],
-  ['grammar.char-class', 'grammar.character-class'],
-  ['grammar.char-range', 'grammar.character-range'],
-  ['grammar.any-char', 'grammar.any-character'],
-  ['grammar.empty', 'grammar.empty-expression'],
-  ['grammar.boolean', 'grammar.boolean-value'],
-  ['sequence', 'sequential-composition'],
-  ['strong', 'strong-emphasis'],
-  ['blockquote', 'block-quote'],
-].map((pair) => Object.freeze(pair)));
+export const FORMER_CONCEPT_IDS = formerConceptIdentifiers;
 
 const FORMER_IDS = new Map(FORMER_CONCEPT_IDS);
 let BY_NAME;

@@ -67,12 +67,12 @@ they are.
 | Downloaded generated parser sources | 5 | 5 | 0 | 0 |
 | Vendored runtime | 1 | 0 | 1 | 0 |
 | Downloaded WebAssembly grammars | 60 | 60 | 0 | 0 |
-| Generators | 255 | 254 | 1 | 0 |
+| Generators | 256 | 255 | 1 | 0 |
 | Toolchains and tools | 17 | 15 | 1 | 1 |
 | GitHub Actions | 22 | 22 | 0 | 0 |
 | Build images | 1 | 0 | 1 | 0 |
 | Runners | 3 | 3 | 0 | 0 |
-| Published artifact contents | 96 | 0 | 0 | 96 |
+| Published artifact contents | 98 | 0 | 0 | 98 |
 
 ## JavaScript engines
 
@@ -802,6 +802,7 @@ they are.
 | `js/scripts/generate-javascript-mutable-array-frontend-source-history.mjs` | `js/scripts/generate-javascript-mutable-array-frontend-source-history.mjs` | `script` |  | derived | current |  |
 | `js/scripts/generate-reference-identity-rules.mjs` | `js/scripts/generate-reference-identity-rules.mjs` | `script` |  | derived | current |  |
 | `js/scripts/generate-automated-translation-pause-source-history.mjs` | `js/scripts/generate-automated-translation-pause-source-history.mjs` | `script` |  | derived | current |  |
+| `js/scripts/generate-link-network-vocabulary.mjs` | `js/scripts/generate-link-network-vocabulary.mjs` | `script` |  | derived | current |  |
 
 ## Toolchains and tools
 
@@ -966,6 +967,8 @@ they are.
 | `src/data/json-recovery-grammar.lino` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
 | `src/data/controlled-language-english.lino` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
 | `src/data/controlled-language-russian.lino` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
+| `src/data/link-network-vocabulary.lino` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
+| `src/data/self-description.lino` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
 
 ## Behind the current stable release
 

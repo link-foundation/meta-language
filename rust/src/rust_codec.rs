@@ -357,7 +357,7 @@ impl LinksEncoder {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            network: LinkNetwork::self_describing(),
+            network: LinkNetwork::self_describing_archive(),
             object_cache: BTreeMap::new(),
             registered_shapes: BTreeSet::new(),
         }

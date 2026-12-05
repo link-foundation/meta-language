@@ -1,16 +1,19 @@
 import { Parser } from 'links-notation';
 
 import { decoratorSet } from './decorators.js';
+import { translationRuleVocabulary } from './link-network-vocabulary.js';
 import { LinkMetadata, LinkType } from './primitives.js';
 import { LinkQuery } from './query.js';
 import { renderRuleSet } from './translation-renderer.js';
 
-const RULE_SET_TERM = 'translation-rule-set';
-const RULE_TERM = 'translation-rule';
-const MATCH_TERM = 'translation-rule-match';
-const REFERENCE_CAPTURE_LANGUAGE = 'translation-rule-reference-capture';
-const LANGUAGE_FALLBACK_LANGUAGE = 'translation-rule-language-fallback';
-const TEMPLATE_DEFINITION = 'translation-rule-template';
+const {
+  ruleSetTerm: RULE_SET_TERM,
+  ruleTerm: RULE_TERM,
+  matchTerm: MATCH_TERM,
+  referenceCaptureLanguage: REFERENCE_CAPTURE_LANGUAGE,
+  languageFallbackLanguage: LANGUAGE_FALLBACK_LANGUAGE,
+  templateDefinition: TEMPLATE_DEFINITION,
+} = translationRuleVocabulary;
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });

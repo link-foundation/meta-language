@@ -121,6 +121,11 @@ fn remap_reparsed_network(
         next_id,
         links,
         terms,
+        declared_names: reparsed
+            .declared_names
+            .iter()
+            .filter_map(|(name, id)| id_map.get(id).map(|mapped| (Arc::clone(name), *mapped)))
+            .collect(),
         concept_syntax: reparsed.concept_syntax.clone(),
         strings: reparsed.strings.clone(),
     }

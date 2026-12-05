@@ -4,7 +4,8 @@ import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import test from 'node:test';
 import {readProjectData} from '../scripts/project-data.mjs';
-import {generateOriginalNativeNumberObservations} from '../../experiments/grammar-outcome-network/native-transport/inverse/generate-original-number-observations.mjs';
+import {generateOriginalNativeNumberObservations,originalNativeNumberLockPin} from '../../experiments/grammar-outcome-network/native-transport/inverse/generate-original-number-observations.mjs';
+import {nativeCodecPath,restoreStructuredScalarSource} from '../../experiments/grammar-outcome-network/native-transport/diagnostic-order/structured-scalar-source-view.mjs';
 import {readSourceTextRustBlock} from '../scripts/source-text-byte-library-style.mjs';
 import {DecoratorSet} from '../src/decorators.js';
 import {LinkNetwork} from '../src/network.js';
@@ -19,7 +20,9 @@ const format=source=>execFileSync('rustfmt',['--edition','2024','--config','skip
 
 function checkOriginalNumberSourceConservation(value) {
   for(const input of Object.values(value.inputs)){
-    assert.equal(readFileSync(new URL(input.file,root),'utf8'),input.sourceText);
+    const current=readFileSync(new URL(input.file,root),'utf8');
+    const source=input.file===nativeCodecPath?restoreStructuredScalarSource(input.file,current):current;
+    assert.equal(source,input.sourceText);
     assert.deepEqual(pin(input.sourceText),{bytes:input.bytes,sha256:input.sha256});
     for(const row of input.pieces??input.helpers)assert.equal(input.sourceText.slice(row.start,row.end),row.sourceText);
   }
@@ -90,7 +93,14 @@ test('original number control fixtures retain independent variants exact payload
   assert.deepEqual(fixture.observations.map(row=>row.unsignedDecimal),['0',null,'1152921504606846976',null,null,null]);
   assert.deepEqual(fixture.observations.map(row=>[row.signed,row.unsigned,row.floating]),[
     [true,true,false],[true,false,false],[true,true,false],[false,false,true],[false,false,true],[false,false,true]]);
-  assert.deepEqual(pin(readFileSync(new URL('rust/Cargo.lock',root))),fixture.numberVersions.lockSource);
+  const lock=readFileSync(new URL('rust/Cargo.lock',root),'utf8');
+  assert.deepEqual(originalNativeNumberLockPin(lock),fixture.numberVersions.lockSource);
+  assert.throws(()=>originalNativeNumberLockPin(lock.replace('name = "serde_json"\nversion = "1.0.151"','name = "serde_json"\nversion = "1.0.152"')),
+    /uncovered native number expectation dependency version/u);
+  assert.throws(()=>originalNativeNumberLockPin(lock.replace(/name = "meta-language"\nversion = "[^"]+"/u,'name = "meta-language"\nversion = "2.3.0"')),
+    /uncovered original number lock workspace version/u);
+  assert.throws(()=>originalNativeNumberLockPin(lock.replace(/checksum = "[a-f0-9]+"/u,'checksum = "'+'0'.repeat(64)+'"')),
+    /complete dependency lock matches/u);
   assert.match(fixture.boundary,/not actual native execution/u);
 });
 

@@ -20,6 +20,8 @@ include = [
     "src/**/*.rs",
     "tests/unit/self_translation_recursive_declaration_groups/ownership_metadata.rs",
     "src/data/semantic-lexicon.lino",
+    "src/data/self-description.lino",
+    "src/data/link-network-vocabulary.lino",
     "src/data/grammar-lock.lino",
     "src/data/language-catalog.lino",
     "src/data/native-grammars/*.lino",
