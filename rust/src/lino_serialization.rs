@@ -17,8 +17,8 @@
 //! ```
 //!
 //! where references are decimal link ids and the trailing `meta` sublink
-//! carries metadata. String payloads (`term`, `def`, `lang`) are
-//! percent-encoded so they always form a single escape-free reference token,
+//! carries metadata, including a declared name when present. String payloads
+//! are percent-encoded so they always form a single escape-free reference token,
 //! sidestepping the crate's quote-escaping edge cases. The `meta` keys are
 //! non-numeric, so they never collide with numeric reference ids, and the
 //! references (`Ref` nodes) are structurally distinct from the `meta` sublink
@@ -39,9 +39,10 @@ use links_notation::{LiNo, ParserConfig, parse_lino_to_links_with_config};
 
 use crate::link_flags::LinkFlags;
 use crate::link_network::vocabulary::{
-    METADATA_DEFINITION, METADATA_ENVELOPE, METADATA_FLAGS, METADATA_LANGUAGE, METADATA_NAMED,
-    METADATA_REGISTERED, METADATA_ROLE, METADATA_SPAN, METADATA_TERM, PARSE_STATUS_HAS_ERROR,
-    PARSE_STATUS_IS_ERROR, PARSE_STATUS_IS_EXTRA, PARSE_STATUS_IS_MISSING, link_type_for_token,
+    METADATA_DECLARED_NAME, METADATA_DEFINITION, METADATA_ENVELOPE, METADATA_FLAGS,
+    METADATA_LANGUAGE, METADATA_NAMED, METADATA_REGISTERED, METADATA_ROLE, METADATA_SPAN,
+    METADATA_TERM, PARSE_STATUS_HAS_ERROR, PARSE_STATUS_IS_ERROR, PARSE_STATUS_IS_EXTRA,
+    PARSE_STATUS_IS_MISSING, link_type_for_token,
 };
 use crate::link_network::{Link, LinkId, LinkMetadata, LinkNetwork, LinkType};
 use crate::source::{ByteRange, Point, SourceSpan};
@@ -92,14 +93,19 @@ impl LinkNetwork {
     fn write_lino(&self, named: bool) -> String {
         let registered: BTreeSet<u64> = self.terms.values().map(|id| id.0).collect();
         let mut names = BTreeMap::new();
-        if named {
-            let mut used_names = BTreeSet::new();
-            for (name, id) in &self.declared_names {
-                if self.links.contains_key(id) {
+        let mut used_names = BTreeSet::new();
+        for (name, id) in &self.declared_names {
+            if self.links.contains_key(id) {
+                let name = if named {
                     used_names.insert(name.as_ref());
-                    names.insert(id.0, encode_name(name));
-                }
+                    encode_name(name)
+                } else {
+                    name.to_string()
+                };
+                names.insert(id.0, name);
             }
+        }
+        if named {
             for link in self.links.values() {
                 if registered.contains(&link.id.0)
                     && !names.contains_key(&link.id.0)
@@ -110,9 +116,21 @@ impl LinkNetwork {
                 }
             }
         }
+        let identifier_names = named.then_some(&names);
         let mut output = String::new();
         for link in self.links.values() {
-            encode_link(link, registered.contains(&link.id.0), &names, &mut output);
+            let declared_name = if named {
+                None
+            } else {
+                names.get(&link.id.0).map(String::as_str)
+            };
+            encode_link(
+                link,
+                registered.contains(&link.id.0),
+                identifier_names,
+                declared_name,
+                &mut output,
+            );
             output.push('\n');
         }
         output
@@ -135,6 +153,7 @@ impl LinkNetwork {
             None => parse_u64(token),
         };
         let mut network = Self::new();
+        let mut duplicate_link_id = None;
         for statement in &statements {
             let (id, values) = match statement {
                 LiNo::Link {
@@ -169,8 +188,8 @@ impl LinkNetwork {
                     }
                 }
             }
-            let (metadata, registered) = if let Some(fields) = meta_values {
-                decode_meta(fields)?
+            let (metadata, registered, archived_name) = if let Some(fields) = meta_values {
+                decode_meta(fields, named.is_some())?
             } else if named.is_some() {
                 let kind = if references.is_empty() {
                     LinkType::Concept
@@ -179,9 +198,13 @@ impl LinkNetwork {
                 };
                 let metadata = LinkMetadata::new().with_link_type(kind);
                 if let Some(name) = &name {
-                    (metadata.with_named(true).with_term(name.as_str()), true)
+                    (
+                        metadata.with_named(true).with_term(name.as_str()),
+                        true,
+                        None,
+                    )
                 } else {
-                    (metadata, false)
+                    (metadata, false, None)
                 }
             } else {
                 return Err(LinoSerializationError::Structure(
@@ -191,11 +214,18 @@ impl LinkNetwork {
             if registered && let Some(term) = metadata.term() {
                 network.terms.insert(Arc::from(term), link_id);
             }
-            if let Some(name) = name {
-                network.declared_names.insert(Arc::from(name), link_id);
+            if let Some(name) = name.or(archived_name)
+                && network
+                    .declared_names
+                    .insert(Arc::from(name.as_str()), link_id)
+                    .is_some()
+            {
+                return Err(LinoSerializationError::Structure(format!(
+                    "duplicate declared name `{name}`"
+                )));
             }
             network.next_id = network.next_id.max(link_id.0.saturating_add(1));
-            network.links.insert(
+            let previous = network.links.insert(
                 link_id,
                 Arc::new(Link {
                     id: link_id,
@@ -203,13 +233,29 @@ impl LinkNetwork {
                     metadata,
                 }),
             );
+            if previous.is_some() {
+                duplicate_link_id = Some(link_id);
+            }
+        }
+        if let Some(id) = duplicate_link_id
+            && !network.declared_names.is_empty()
+        {
+            return Err(LinoSerializationError::Structure(format!(
+                "duplicate link id `{id}`"
+            )));
         }
         Ok(network)
     }
 }
 
 /// Writes one `(<id>: <refs> (meta: ...))` statement into `output`.
-fn encode_link(link: &Link, registered: bool, names: &BTreeMap<u64, String>, output: &mut String) {
+fn encode_link(
+    link: &Link,
+    registered: bool,
+    names: Option<&BTreeMap<u64, String>>,
+    declared_name: Option<&str>,
+    output: &mut String,
+) {
     output.push('(');
     write_identifier(link.id.0, names, output);
     output.push(':');
@@ -271,21 +317,33 @@ fn encode_link(link: &Link, registered: bool, names: &BTreeMap<u64, String>, out
     if registered {
         write!(output, " ({METADATA_REGISTERED}: 1)").expect("writing to a String never fails");
     }
+    if let Some(name) = declared_name {
+        write!(
+            output,
+            " ({METADATA_DECLARED_NAME}: {})",
+            percent_encode(name)
+        )
+        .expect("writing to a String never fails");
+    }
     output.push_str("))");
 }
 
-fn write_identifier(id: u64, names: &BTreeMap<u64, String>, output: &mut String) {
-    if let Some(name) = names.get(&id) {
+fn write_identifier(id: u64, names: Option<&BTreeMap<u64, String>>, output: &mut String) {
+    if let Some(name) = names.and_then(|names| names.get(&id)) {
         output.push_str(name);
     } else {
         write!(output, "{id}").expect("writing to a String never fails");
     }
 }
 
-/// Decodes a `meta` sublink's fields into metadata and a registration flag.
-fn decode_meta(fields: &[LiNo<String>]) -> Result<(LinkMetadata, bool), LinoSerializationError> {
+/// Decodes metadata, term registration, and the declared name in a numeric archive.
+fn decode_meta(
+    fields: &[LiNo<String>],
+    named_profile: bool,
+) -> Result<(LinkMetadata, bool, Option<String>), LinoSerializationError> {
     let mut metadata = LinkMetadata::new();
     let mut registered = false;
+    let mut declared_name = None;
     let mut flag_bits = 0u8;
     for field in fields {
         let LiNo::Link {
@@ -312,6 +370,14 @@ fn decode_meta(fields: &[LiNo<String>]) -> Result<(LinkMetadata, bool), LinoSeri
             METADATA_SPAN => metadata = metadata.with_span(parse_span(values)?),
             METADATA_FLAGS => flag_bits = parse_u8(single_ref(values)?)?,
             METADATA_REGISTERED => registered = true,
+            METADATA_DECLARED_NAME => {
+                if named_profile || declared_name.is_some() {
+                    return Err(LinoSerializationError::Structure(
+                        "unexpected declared name field".to_owned(),
+                    ));
+                }
+                declared_name = Some(percent_decode(single_ref(values)?)?);
+            }
             other => {
                 return Err(LinoSerializationError::Structure(format!(
                     "unknown meta field `{other}`"
@@ -335,7 +401,7 @@ fn decode_meta(fields: &[LiNo<String>]) -> Result<(LinkMetadata, bool), LinoSeri
         }
         metadata = metadata.with_flags(flags);
     }
-    Ok((metadata, registered))
+    Ok((metadata, registered, declared_name))
 }
 
 /// Packs the four parse-status bits into a single byte.

@@ -23,7 +23,8 @@
   (language: lang)
   (span: span)
   (flags: flags)
-  (registered: reg))
+  (registered: reg)
+  (declared-name: declared-name))
 (parse-status:
   (is-error: 1)
   (has-error: 2)

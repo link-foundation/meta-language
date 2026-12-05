@@ -11,6 +11,7 @@ pub(crate) const METADATA_LANGUAGE: &str = "lang";
 pub(crate) const METADATA_SPAN: &str = "span";
 pub(crate) const METADATA_FLAGS: &str = "flags";
 pub(crate) const METADATA_REGISTERED: &str = "reg";
+pub(crate) const METADATA_DECLARED_NAME: &str = "declared-name";
 
 pub(crate) const PARSE_STATUS_IS_ERROR: u8 = 1;
 pub(crate) const PARSE_STATUS_HAS_ERROR: u8 = 2;

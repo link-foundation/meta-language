@@ -101,7 +101,7 @@ export function encodeLinkStatement(id, references, metadata, registered = false
 
 const numericToken = id => LinkId.from(id).asU64();
 
-function writeLinkStatement(id, references, metadata, registered, tokenOf) {
+function writeLinkStatement(id, references, metadata, registered, tokenOf, declaredName) {
   let output = `(${tokenOf(id)}:`;
   for (const reference of references) {
     output += ` ${tokenOf(reference)}`;
@@ -131,6 +131,9 @@ function writeLinkStatement(id, references, metadata, registered, tokenOf) {
   if (registered) {
     output += ` (${metadataFields.registered}: 1)`;
   }
+  if (declaredName !== undefined) {
+    output += ` (${metadataFields.declaredName}: ${percentEncode(declaredName)})`;
+  }
   return `${output}))`;
 }
 
@@ -138,9 +141,11 @@ function writeLinkStatement(id, references, metadata, registered, tokenOf) {
 export function encodeNetworkLino(links, registeredIds, namedIdentifiers = false, declaredNames = new Map()) {
   const names = new Map();
   const encodeName = term => /^[A-Za-z_][A-Za-z0-9_.-]*$/u.test(term) ? term : `~${percentEncode(term)}`;
-  const usedNames = new Set(declaredNames.keys());
+  for (const [name, id] of declaredNames) {
+    names.set(id.asU64(), namedIdentifiers ? encodeName(name) : name);
+  }
   if (namedIdentifiers) {
-    for (const [name, id] of declaredNames) names.set(id.asU64(), encodeName(name));
+    const usedNames = new Set(declaredNames.keys());
     for (const link of links) {
       const id = link.id().asU64();
       const term = link.metadata().term;
@@ -154,7 +159,8 @@ export function encodeNetworkLino(links, registeredIds, namedIdentifiers = false
   let lines = [];
   for (const link of links) {
     const id = link.id().asU64();
-    lines.push(`${writeLinkStatement(id, link.references(), link.metadata(), registeredIds.has(id), tokenOf)}\n`);
+    const declaredName = namedIdentifiers ? undefined : names.get(id);
+    lines.push(`${writeLinkStatement(id, link.references(), link.metadata(), registeredIds.has(id), tokenOf, declaredName)}\n`);
     if (lines.length === 512) {
       chunks.push(lines.join(''));
       lines = [];

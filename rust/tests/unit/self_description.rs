@@ -216,6 +216,48 @@ fn named_links_round_trip_cycles_and_numeric_references() {
     assert_eq!(colliding.find_term("Root"), Some(LinkId::from_u64(1)));
     let restored = LinkNetwork::from_lino(&colliding.to_lino_with_named_identifiers()).unwrap();
     assert_eq!(restored.find_term("Root"), Some(LinkId::from_u64(1)));
+    let distinct = LinkNetwork::from_lino(concat!(
+        "(Root: Root (meta: (t: relation) (n: 1) (term: new%20display)))\n",
+        "(8: (meta: (t: concept) (n: 1) (term: Root) (reg: 1)))\n",
+    ))
+    .unwrap();
+    let numeric_archive = distinct.to_lino();
+    assert!(numeric_archive.starts_with(
+        "(1: 1 (meta: (t: relation) (n: 1) (term: new%20display) (declared-name: Root)))\n"
+    ));
+    let archived = LinkNetwork::from_lino(&numeric_archive).unwrap();
+    let root = archived.find_term("Root").unwrap();
+    assert_eq!(root, LinkId::from_u64(1));
+    assert_eq!(
+        archived.link(root).unwrap().metadata().term(),
+        Some("new display")
+    );
+    assert_eq!(
+        archived
+            .link(LinkId::from_u64(8))
+            .unwrap()
+            .metadata()
+            .term(),
+        Some("Root")
+    );
+    assert_eq!(archived.to_lino(), numeric_archive);
+    for (archive, error) in [
+        (
+            "(1: (meta: (declared-name: Root)))\n(8: (meta: (declared-name: Root)))\n",
+            "duplicate declared name",
+        ),
+        (
+            "(1: (meta: (declared-name: Root)))\n(1: (meta: (n: 0)))\n",
+            "duplicate link id",
+        ),
+    ] {
+        assert!(
+            LinkNetwork::from_lino(archive)
+                .unwrap_err()
+                .to_string()
+                .contains(error)
+        );
+    }
     observe(
         "Names",
         "named_links_round_trip_cycles_and_numeric_references",

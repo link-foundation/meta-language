@@ -89,8 +89,9 @@ document can declare `Type: Type Type`, including references to names declared
 later in the document. The reader resolves names in two passes. Decimal link
 identifiers remain available for numeric archives and unnamed occurrences. The
 named writer uses declared terms where available and escapes names that need
-quoting or start like a number. Numeric archives preserve their handles, registration
-and metadata.
+quoting or start like a number. Numeric archives preserve their handles,
+registration and metadata. An explicit declared name is stored separately from
+the display term in a numeric archive, so name lookup survives either format.
 
 A closed rooted link graph has a structural identity given by its greatest ordered
 bisimulation quotient. A link's role and ordered outgoing references participate

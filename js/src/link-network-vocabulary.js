@@ -28,6 +28,7 @@ export const metadataFields = Object.freeze({
   span: "span",
   flags: "flags",
   registered: "reg",
+  declaredName: "declared-name",
 });
 
 export const parseStatusMasks = Object.freeze({

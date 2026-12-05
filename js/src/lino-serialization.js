@@ -4,8 +4,8 @@
 //
 //   (<id>: <ref> ... (meta: (t: <type>) (n: <0|1>) (term: <pct>) ...))
 //
-// keyed by its numeric id. String payloads (`term`, `def`, `lang`) are
-// percent-encoded so they always form a single escape-free reference token.
+// keyed by its numeric id. String payloads are percent-encoded as single
+// reference tokens. A declared name is stored separately from the display term.
 // Both runtimes write byte-identical text for the same network and read each
 // other's output back into the same links, terms and metadata.
 
@@ -110,12 +110,24 @@ export function decodeNamedStatements(statements) {
 }
 
 /**
- * Decodes canonical statements into `{ id, references, metadata, registered }`
+ * Decodes canonical statements into `{ id, references, metadata, registered, name }`
  * records. Throws `LinoSerializationError` on the same inputs Rust's
  * `LinkNetwork::from_lino` rejects.
  */
 export function decodeCanonicalStatements(statements) {
-  return statements.map(statement => decodeStatement(statement, parseLinkId, false));
+  const records = statements.map(statement => decodeStatement(statement, parseLinkId, false));
+  if (records.some(({ name }) => name !== undefined)) {
+    const identifiers = new Set();
+    const names = new Set();
+    for (const { id, name } of records) {
+      if (identifiers.has(id)) throw structureError(`duplicate link id \`${id}\``);
+      identifiers.add(id);
+      if (name === undefined) continue;
+      if (names.has(name)) throw structureError(`duplicate declared name \`${name}\``);
+      names.add(name);
+    }
+  }
+  return records;
 }
 
 function decodeStatement(statement, resolve, namedProfile) {
@@ -135,19 +147,22 @@ function decodeStatement(statement, resolve, namedProfile) {
       throw structureError('statement values must be references or a meta sublink');
     }
   }
-  if (metaFields) return { id, references, ...decodeMeta(metaFields),
-    name: namedProfile && !numericIdentity(statement.id) ? identityName(statement.id) : undefined };
-  if (!namedProfile) throw structureError('statement is missing its meta sublink');
   const name = numericIdentity(statement.id) ? undefined : identityName(statement.id);
+  if (metaFields) {
+    const { metadata, registered, declaredName } = decodeMeta(metaFields, namedProfile);
+    return { id, references, metadata, registered, name: name ?? declaredName };
+  }
+  if (!namedProfile) throw structureError('statement is missing its meta sublink');
   const registered = name !== undefined;
   let metadata = LinkMetadata.new().withLinkType(references.length ? LinkType.Relation : LinkType.Concept);
   if (registered) metadata = metadata.withNamed(true).withTerm(name);
   return { id, references, metadata, registered, name };
 }
 
-function decodeMeta(fields) {
+function decodeMeta(fields, namedProfile) {
   let metadata = LinkMetadata.new();
   let registered = false;
+  let declaredName;
   let bits = 0;
   for (const field of fields) {
     if (field.id === null || field.id === undefined || field.values.length === 0) {
@@ -183,6 +198,10 @@ function decodeMeta(fields) {
       case metadataFields.registered:
         registered = true;
         break;
+      case metadataFields.declaredName:
+        if (namedProfile || declaredName !== undefined) throw structureError('unexpected declared name field');
+        declaredName = percentDecode(singleReference(field));
+        break;
       default:
         throw structureError(`unknown meta field \`${field.id}\``);
     }
@@ -195,7 +214,7 @@ function decodeMeta(fields) {
       isExtra: (bits & parseStatusMasks.isExtra) !== 0,
     }));
   }
-  return { metadata, registered };
+  return { metadata, registered, declaredName };
 }
 
 function singleReference(field) {

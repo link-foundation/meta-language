@@ -116,6 +116,19 @@ test('named Links notation preserves cycles, registration and numeric references
   const renamed = LinkNetwork.fromLino(colliding.toLino({ namedIdentifiers: true }));
   assert.equal(renamed.findTerm('Root').asU64(), 1);
   assert.equal(renamed.link(renamed.findTerm('Root')).metadata().term, 'new display');
+  const numericArchive = colliding.toLino();
+  assert.ok(numericArchive.startsWith('(1: 1 (meta: (t: relation) (n: 1) (term: new%20display) (declared-name: Root)))\n'));
+  const archived = LinkNetwork.fromLino(numericArchive);
+  assert.equal(archived.findTerm('Root').asU64(), 1);
+  assert.equal(archived.link(archived.findTerm('Root')).metadata().term, 'new display');
+  assert.equal(archived.link(8).metadata().term, 'Root');
+  assert.equal(archived.toLino(), numericArchive);
+  assert.throws(() => LinkNetwork.fromLino(
+    '(1: (meta: (declared-name: Root)))\n(8: (meta: (declared-name: Root)))\n',
+  ), /duplicate declared name/);
+  assert.throws(() => LinkNetwork.fromLino(
+    '(1: (meta: (declared-name: Root)))\n(1: (meta: (n: 0)))\n',
+  ), /duplicate link id/);
   observe('names', name);
 });
 
