@@ -73,6 +73,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+
+## [2.3.0] - 2026-12-05
+
+### Added
+
+- Add structural link identity and insertion by ordered bisimulation, named Links Notation interchange, and a shared self-description vocabulary for JavaScript and Rust.
+- Add graph representations for field labels and exact structured-data scalars.
+
 ## [2.2.0] - 2026-12-03
 
 ### Added
