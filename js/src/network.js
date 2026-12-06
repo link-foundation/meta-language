@@ -167,7 +167,7 @@ export class LinkNetwork {
     const format = canonicalLanguageName(language);
     if (format === 'HTML') {
       const network = LinkNetwork.parse(decodeDocumentMarkup(bytes), language, configuration);
-      network.insertLink([], new LinkMetadata({ linkType: LinkType.Document, term: 'document UTF-8 byte source', language }));
+      network.insertLink([], new LinkMetadata({ linkType: LinkType.Document, term: 'document text byte source', language }));
       return network;
     }
     const source = documentByteString(bytes);
@@ -196,7 +196,7 @@ export class LinkNetwork {
     const { root: document } = network._insertProgrammingLanguage(parsed, language, configuration);
     if (!byteString) network._attachEmbeddedRegions(document, text, language, configuration, parsed);
     if (parsed.canonical === 'PDF' && !parsed.tree.flags.hasError) {
-      attachPdfDocumentText(network, document, text, configuration.decodeDocumentStreams !== false, byteString);
+      attachPdfDocumentText(network, document, text, configuration.decodeDocumentStreams !== false, parsed.pdfSource);
     }
     annotateNaturalLanguage(network, document, text, language);
     const links = parsed.canonical === 'LiNo' ? insertLinoSemantics(network, text, language) : [];
@@ -837,9 +837,9 @@ export class LinkNetwork {
   reconstructBytes() {
     const source = this.links().find((link) => {
       const { linkType, term } = link.metadata();
-      return linkType === LinkType.Document && ['document byte source', 'document package', 'document UTF-8 byte source'].includes(term);
+      return linkType === LinkType.Document && ['document byte source', 'document package', 'document text byte source'].includes(term);
     })?.metadata().term;
-    if (source === 'document UTF-8 byte source') return encoder.encode(this.reconstructText());
+    if (source === 'document text byte source') return encoder.encode(this.reconstructText());
     if (source) {
       return Uint8Array.from(this.reconstructText(), (character) => character.charCodeAt(0));
     }

@@ -3,10 +3,10 @@ use std::sync::OnceLock;
 use serde_json::Value;
 
 use crate::builtin_grammar::{GrammarNode, propagate_errors};
-use crate::line_index::LineIndex;
+use crate::document_projection::{ByteCoordinates, attach_pdf_document_text};
 use crate::lino_grammar::parse_lino_cst;
 use crate::natural_language::{annotate_natural_language, canonical_natural_language};
-use crate::pdf_grammar::parse_pdf_cst;
+use crate::pdf_grammar::{parse_pdf_cst, parse_pdf_cst_with_bytes};
 use crate::tree_sitter_adapter::SpanOffset;
 use crate::{
     ByteRange, FeatureGrammarParser, FeatureParseOptions, LinkFlags, LinkId, LinkMetadata,
@@ -44,7 +44,39 @@ pub fn parse_lino(text: &str, language: &str, configuration: ParseConfiguration)
 }
 
 pub fn parse_pdf(text: &str, language: &str, configuration: ParseConfiguration) -> LinkNetwork {
-    parse_document(text, language, configuration, TextGrammar::Pdf)
+    parse_pdf_source(text, language, configuration, false)
+}
+
+pub(crate) fn parse_pdf_source(
+    text: &str,
+    language: &str,
+    configuration: ParseConfiguration,
+    binary: bool,
+) -> LinkNetwork {
+    let (mut network, document) = LinkNetwork::new_parse_document(text, language);
+    let tree = parse_pdf_cst_with_bytes(text, binary);
+    let source = Source {
+        text,
+        language,
+        coordinates: ByteCoordinates::new(text, binary),
+        offset: SpanOffset::zero(),
+        configuration,
+    };
+    network.set_span(document, source.span(0, text.len()));
+    insert_grammar_node(&mut network, document, &source, &tree);
+    if !binary {
+        network.attach_embedded_regions(document, text, language, configuration);
+    }
+    if !tree.has_error {
+        attach_pdf_document_text(
+            &mut network,
+            document,
+            &tree,
+            &source.coordinates,
+            configuration.document_stream_decoding(),
+        );
+    }
+    network
 }
 
 pub fn parse_natural(text: &str, language: &str, configuration: ParseConfiguration) -> LinkNetwork {
@@ -119,7 +151,7 @@ fn insert_grammar(
     let source = Source {
         text,
         language,
-        lines: LineIndex::new(text),
+        coordinates: ByteCoordinates::new(text, false),
         offset,
         configuration,
     };
@@ -136,17 +168,22 @@ fn insert_grammar(
 struct Source<'a> {
     text: &'a str,
     language: &'a str,
-    lines: LineIndex,
+    coordinates: ByteCoordinates<'a>,
     offset: SpanOffset,
     configuration: ParseConfiguration,
 }
 
 impl Source<'_> {
     fn span(&self, start: usize, end: usize) -> SourceSpan {
+        let span = self.coordinates.span(ByteRange::new(start, end));
+        let bytes = span.byte_range();
         SourceSpan::new(
-            ByteRange::new(self.offset.byte(start), self.offset.byte(end)),
-            self.offset.point(self.lines.byte_point(start)),
-            self.offset.point(self.lines.byte_point(end)),
+            ByteRange::new(
+                self.offset.byte(bytes.start()),
+                self.offset.byte(bytes.end()),
+            ),
+            self.offset.point(span.start_point()),
+            self.offset.point(span.end_point()),
         )
     }
 }

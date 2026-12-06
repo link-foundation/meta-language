@@ -1,0 +1,401 @@
+use meta_language::{DocumentText, DocumentTextOptions, LinkNetwork, LinkType, ParseConfiguration};
+use serde_json::Value;
+
+use super::super::{issue_195_observations as observations, project_data};
+
+const FIXTURE_PATH: &str = "parity/fixtures/document-text.lino";
+const FIXTURE: &str = include_str!("../../../parity/fixtures/document-text.lino");
+
+fn fixture() -> Value {
+    project_data::read_project_data(FIXTURE).expect("document text fixture is valid Links data")
+}
+
+fn string<'a>(fixture: &'a Value, key: &str) -> &'a str {
+    fixture[key].as_str().expect("string fixture value")
+}
+
+fn bytes(hex: &str) -> Vec<u8> {
+    (0..hex.len())
+        .step_by(2)
+        .map(|start| u8::from_str_radix(&hex[start..start + 2], 16).expect("fixture hex byte"))
+        .collect()
+}
+
+fn coverage(projection: &DocumentText, source_length: usize, monotone: bool) {
+    let mut output_end = 0;
+    let (mut source_start, mut source_end) = (0, 0);
+    for span in &projection.map {
+        assert_eq!(span.text_start, output_end);
+        assert!(span.text_end > span.text_start);
+        assert!(span.source_start <= span.source_end && span.source_end <= source_length);
+        if monotone {
+            assert!(span.source_start >= source_start);
+            assert!(span.source_end >= source_end);
+        }
+        output_end = span.text_end;
+        source_start = span.source_start;
+        source_end = span.source_end;
+    }
+    assert_eq!(output_end, projection.text.len());
+}
+
+fn record(requirement_id: &str, fixture_id: &str, assertion: &str, test_name: &str) {
+    observations::record(&observations::Observation {
+        requirement_id,
+        suffix: "behavior",
+        fixture_id,
+        fixture_file: FIXTURE_PATH,
+        assertions: &[assertion],
+        test_name,
+    });
+}
+
+#[test]
+fn html_visible_text_decodes_entities_and_maps_original_bytes() {
+    let fixture = fixture();
+    let html = &fixture["html"];
+    let source = string(html, "source");
+    let network =
+        LinkNetwork::parse_document_bytes(source.as_bytes(), "HTML", ParseConfiguration::default())
+            .unwrap();
+    assert_eq!(network.reconstruct_text(), source);
+    assert_eq!(network.reconstruct_bytes(), source.as_bytes());
+    let alternate = DocumentTextOptions {
+        replace_nonbreaking_spaces: true,
+        block_separator: "|",
+        list_bullet: "• ",
+        ..DocumentTextOptions::default()
+    };
+    for (options, expected) in [
+        (DocumentTextOptions::default(), string(html, "text")),
+        (alternate, string(html, "alternate")),
+    ] {
+        let projection = network.visible_text(options);
+        assert_eq!(projection.text, expected);
+        coverage(&projection, source.len(), true);
+        for (output, spelling) in [
+            ("🚀", "&#x1F680;"),
+            ("≂̸", "&NotEqualTilde;"),
+            ("Привет", "Привет"),
+        ] {
+            let start = expected.find(output).unwrap();
+            let span = projection
+                .map
+                .iter()
+                .find(|span| span.text_start == start)
+                .unwrap();
+            assert_eq!(&source[span.source_start..span.source_end], spelling);
+        }
+    }
+    let network = LinkNetwork::parse(
+        "<p> a   b &amp; </p>",
+        "HTML",
+        ParseConfiguration::default(),
+    );
+    let literal = DocumentTextOptions {
+        collapse_whitespace: false,
+        decode_entities: false,
+        ..DocumentTextOptions::default()
+    };
+    assert_eq!(network.visible_text(literal).text, " a   b &amp; ");
+    let name =
+        "pdf_grammar::document_text::html_visible_text_decodes_entities_and_maps_original_bytes";
+    record(
+        "I195-DOCUMENT-HTML-TEXT",
+        "document-text:html",
+        "htmlVisibleTextAndOptions",
+        name,
+    );
+    record(
+        "I195-DOCUMENT-TEXT-OFFSETS-HTML",
+        "document-text:html",
+        "documentTextByteOffsets",
+        name,
+    );
+}
+
+#[test]
+fn pdf_visible_text_decodes_fonts_and_preserves_binary_source() {
+    let fixture = fixture();
+    let pdf = &fixture["pdf"];
+    let source = bytes(string(pdf, "bytes"));
+    assert!(source.contains(&0));
+    let network =
+        LinkNetwork::parse_document_bytes(&source, "PDF", ParseConfiguration::default()).unwrap();
+    assert!(network.verify_full_match(None).is_clean());
+    assert_eq!(network.reconstruct_bytes(), source);
+    let root = network
+        .links()
+        .find(|link| {
+            link.metadata().link_type() == Some(LinkType::Syntax)
+                && link.metadata().term() == Some("pdf_file")
+        })
+        .unwrap();
+    assert_eq!(
+        root.metadata().span().unwrap().byte_range().end(),
+        source.len()
+    );
+    let projection = network.visible_text(DocumentTextOptions::default());
+    assert_eq!(projection.text, string(pdf, "text"));
+    coverage(&projection, source.len(), false);
+    let restored = LinkNetwork::from_lino(&network.to_lino()).unwrap();
+    assert_eq!(restored.reconstruct_bytes(), source);
+    assert_eq!(
+        restored.visible_text(DocumentTextOptions::default()),
+        projection
+    );
+    let first = &projection.map[0];
+    let origin = first.origin.as_ref().unwrap();
+    assert_eq!(
+        (origin.name.as_str(), origin.start, origin.end),
+        ("PDF stream", 13, 35)
+    );
+    assert_eq!(source[first.source_start], 0x78);
+    let derived = |network: &LinkNetwork| {
+        network
+            .links()
+            .filter(|link| {
+                link.metadata().link_type() == Some(LinkType::Semantic)
+                    && link.metadata().term() == Some("content_stream")
+            })
+            .map(meta_language::Link::id)
+            .collect::<Vec<_>>()
+    };
+    assert!(derived(&network).into_iter().any(|id| {
+        network
+            .link(id)
+            .unwrap()
+            .references()
+            .iter()
+            .filter_map(|id| network.link(*id))
+            .any(|link| link.metadata().term() == Some("stream_data"))
+    }));
+    let configuration = ParseConfiguration::default().with_document_stream_decoding(false);
+    let opt_out = LinkNetwork::parse_document_bytes(&source, "pdf", configuration).unwrap();
+    assert_eq!(
+        opt_out.visible_text(DocumentTextOptions::default()).text,
+        string(pdf, "disabled")
+    );
+    assert!(derived(&opt_out).is_empty());
+    assert_eq!(opt_out.reconstruct_bytes(), source);
+    let damaged = LinkNetwork::parse(
+        string(pdf, "malformed"),
+        "PDF",
+        ParseConfiguration::default(),
+    );
+    assert!(!damaged.verify_full_match(None).is_clean());
+    assert!(damaged.links().any(
+        |link| link.metadata().term() == Some("endobj") && link.metadata().flags().is_missing()
+    ));
+    let filtered = LinkNetwork::parse_document_bytes(
+        &bytes(string(pdf, "optionalFilters")),
+        "PDF",
+        ParseConfiguration::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        filtered.visible_text(DocumentTextOptions::default()).text,
+        string(pdf, "optionalText")
+    );
+    assert_eq!(derived(&filtered).len(), 3);
+    let object_bytes = bytes(string(pdf, "objectStream"));
+    let object_stream =
+        LinkNetwork::parse_document_bytes(&object_bytes, "PDF", ParseConfiguration::default())
+            .unwrap();
+    assert!(object_stream.verify_full_match(None).is_clean());
+    assert_eq!(object_stream.reconstruct_bytes(), object_bytes);
+    assert_eq!(
+        object_stream
+            .visible_text(DocumentTextOptions::default())
+            .text,
+        string(pdf, "objectStreamText")
+    );
+    let name =
+        "pdf_grammar::document_text::pdf_visible_text_decodes_fonts_and_preserves_binary_source";
+    record(
+        "I195-DOCUMENT-PDF-BINARY",
+        "document-text:pdf",
+        "pdfBinaryAndRecoveryLinks",
+        name,
+    );
+    record(
+        "I195-DOCUMENT-PDF-FILTER",
+        "document-text:pdf",
+        "pdfFlateProjectionAndOptOut",
+        name,
+    );
+    record(
+        "I195-DOCUMENT-PDF-FONTS",
+        "document-text:pdf",
+        "pdfUnicodeInReadingOrder",
+        name,
+    );
+    record(
+        "I195-DOCUMENT-PDF-ADDITIONAL-FILTERS",
+        "document-text:pdf",
+        "pdfAsciiAndLzwProjection",
+        name,
+    );
+    record(
+        "I195-DOCUMENT-TEXT-OFFSETS-PDF",
+        "document-text:pdf",
+        "documentTextByteOffsets",
+        name,
+    );
+}
+
+#[test]
+fn docx_visible_text_links_stored_and_deflated_parts() {
+    let fixture = fixture();
+    let docx = &fixture["docx"];
+    let markup = string(docx, "markup");
+    let part_names: Vec<_> = docx["parts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|name| name.as_str().unwrap())
+        .collect();
+    for variant in ["stored", "deflated"] {
+        let source = bytes(string(docx, variant));
+        let network =
+            LinkNetwork::parse_document_bytes(&source, "DOCX", ParseConfiguration::default())
+                .unwrap();
+        assert_eq!(network.reconstruct_bytes(), source);
+        assert!(network.verify_full_match(None).is_clean());
+        let parts: Vec<_> = network
+            .links()
+            .filter(|link| {
+                link.metadata().link_type() == Some(LinkType::Semantic)
+                    && link.metadata().term() == Some("document part")
+            })
+            .filter_map(|link| link.metadata().definition())
+            .collect();
+        assert_eq!(parts, part_names);
+        let projection = network.visible_text(DocumentTextOptions::default());
+        assert_eq!(projection.text, string(docx, "text"));
+        coverage(&projection, source.len(), false);
+        let restored = LinkNetwork::from_lino(&network.to_lino()).unwrap();
+        assert_eq!(restored.reconstruct_bytes(), source);
+        assert_eq!(
+            restored.visible_text(DocumentTextOptions::default()),
+            projection
+        );
+        let first = &projection.map[0];
+        let origin = first.origin.as_ref().unwrap();
+        assert_eq!(origin.name, "word/document.xml");
+        assert_eq!(&markup[origin.start..origin.end], "Café ");
+        let part_bytes = &source[first.source_start..first.source_end];
+        if variant == "stored" {
+            assert_eq!(part_bytes, "Café ".as_bytes());
+            let central_directory = source
+                .windows(4)
+                .position(|signature| signature == b"PK\x01\x02")
+                .unwrap();
+            let formatted = meta_language::parse_docx_package(&source);
+            assert!(!formatted.blocks.is_empty());
+            assert_eq!(
+                meta_language::parse_docx_package(&source[..central_directory]),
+                formatted
+            );
+        } else {
+            assert!(part_bytes.len() > origin.end - origin.start);
+        }
+        let mut linked_trees: Vec<_> = network
+            .links()
+            .filter(|link| {
+                link.metadata().link_type() == Some(LinkType::Semantic)
+                    && link.metadata().term() == Some("document")
+            })
+            .flat_map(|link| link.references().iter())
+            .filter_map(|id| network.link(*id))
+            .filter(|part| part.metadata().term() == Some("document part"))
+            .filter_map(|part| part.metadata().definition())
+            .collect();
+        linked_trees.sort_unstable();
+        assert_eq!(
+            linked_trees,
+            part_names
+                .iter()
+                .copied()
+                .filter(|name| name.starts_with("word/"))
+                .collect::<Vec<_>>()
+        );
+        let latin1: String = source.iter().copied().map(char::from).collect();
+        assert_eq!(
+            LinkNetwork::parse(&latin1, "DOCX", ParseConfiguration::default())
+                .visible_text(DocumentTextOptions::default())
+                .text,
+            string(docx, "text")
+        );
+        let invalid = LinkNetwork::parse_document_bytes(
+            &source[..source.len() - 1],
+            "DOCX",
+            ParseConfiguration::default(),
+        )
+        .unwrap();
+        assert!(
+            invalid
+                .links()
+                .any(|link| link.metadata().term() == Some("ERROR")
+                    && link.metadata().flags().is_error())
+        );
+    }
+    assert_eq!(
+        LinkNetwork::parse(markup, "DOCX", ParseConfiguration::default())
+            .visible_text(DocumentTextOptions::default())
+            .text,
+        string(docx, "markupText")
+    );
+    let relocated = LinkNetwork::parse_document_bytes(
+        &bytes(string(docx, "relocated")),
+        "DOCX",
+        ParseConfiguration::default(),
+    )
+    .unwrap();
+    let projection = relocated.visible_text(DocumentTextOptions::default());
+    assert_eq!(projection.text, string(docx, "text"));
+    assert_eq!(
+        projection.map[0].origin.as_ref().unwrap().name,
+        "office/main.xml"
+    );
+    let relation_targets: Vec<_> = relocated
+        .links()
+        .filter(|link| link.metadata().term() == Some("document part relationship"))
+        .filter_map(|link| relocated.link(link.references()[1]))
+        .filter_map(|link| link.metadata().definition())
+        .collect();
+    assert_eq!(
+        relation_targets,
+        [
+            "office/main.xml",
+            "text/top.xml",
+            "text/bottom.xml",
+            "text/notes.xml"
+        ]
+    );
+    let name = "pdf_grammar::document_text::docx_visible_text_links_stored_and_deflated_parts";
+    record(
+        "I195-DOCUMENT-OPC-PARTS",
+        "document-text:docx",
+        "docxStoredAndDeflatedParts",
+        name,
+    );
+    record(
+        "I195-DOCUMENT-DOCX-TEXT",
+        "document-text:docx",
+        "docxWordprocessingText",
+        name,
+    );
+    record(
+        "I195-DOCUMENT-OPC-RELATIONSHIPS",
+        "document-text:docx",
+        "docxProjectPartsThroughRelationships",
+        name,
+    );
+    record(
+        "I195-DOCUMENT-TEXT-OFFSETS-DOCX",
+        "document-text:docx",
+        "documentTextByteOffsets",
+        name,
+    );
+}

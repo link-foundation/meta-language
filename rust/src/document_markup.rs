@@ -1,0 +1,529 @@
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::OnceLock,
+};
+
+use crate::ByteRange;
+use crate::document_character_rules::{character_map, read_rules, word};
+use crate::document_projection::{DocumentTextOptions, TextSegment};
+use crate::native_grammar_parser::{NativeNode, parse_native};
+
+struct MarkupRules {
+    hidden: BTreeSet<String>,
+    blocks: BTreeSet<String>,
+    entities: BTreeMap<String, String>,
+    replacements: BTreeMap<u32, char>,
+}
+
+fn markup_rules() -> &'static MarkupRules {
+    static RULES: OnceLock<MarkupRules> = OnceLock::new();
+    RULES.get_or_init(|| {
+        let data = read_rules(include_str!("data/document-markup-rules.lino"));
+        let names = |key| data[key].iter().map(|row| word(row).to_owned()).collect();
+        MarkupRules {
+            hidden: names("hidden"),
+            blocks: names("blocks"),
+            entities: character_map(&data["entities"]),
+            replacements: character_map(&data["numericReplacements"])
+                .into_iter()
+                .map(|(key, text)| {
+                    (
+                        key.parse().expect("numeric HTML reference"),
+                        text.chars().next().expect("Unicode replacement"),
+                    )
+                })
+                .collect(),
+        }
+    })
+}
+
+pub(crate) fn project_html(
+    root: &NativeNode,
+    source: &str,
+    options: DocumentTextOptions<'_>,
+) -> Vec<TextSegment> {
+    let mut projection = HtmlProjection {
+        source,
+        options,
+        rules: markup_rules(),
+        result: Vec::new(),
+        pending: None,
+    };
+    projection.visit(root);
+    projection.result
+}
+
+struct HtmlProjection<'a, 'options> {
+    source: &'a str,
+    options: DocumentTextOptions<'options>,
+    rules: &'static MarkupRules,
+    result: Vec<TextSegment>,
+    pending: Option<TextSegment>,
+}
+
+impl HtmlProjection<'_, '_> {
+    fn boundary(&mut self, range: ByteRange) {
+        if !self.result.is_empty() {
+            self.pending = Some(TextSegment::new(self.options.block_separator, range));
+        }
+    }
+
+    fn emit(&mut self, text: &str, range: ByteRange, collapse: bool) {
+        if text.is_empty() {
+            return;
+        }
+        let replaced;
+        let text = if self.options.replace_nonbreaking_spaces && text.contains('\u{a0}') {
+            replaced = text.replace('\u{a0}', " ");
+            &replaced
+        } else {
+            text
+        };
+        if !collapse {
+            self.result.extend(self.pending.take());
+            self.result.push(TextSegment::new(text, range));
+            return;
+        }
+        let literal = text.len() == range.end() - range.start();
+        let mut start = 0;
+        while start < text.len() {
+            let white = html_space(text.as_bytes()[start]);
+            let end = start
+                + text.as_bytes()[start..]
+                    .iter()
+                    .position(|&byte| html_space(byte) != white)
+                    .unwrap_or(text.len() - start);
+            let piece = if literal {
+                ByteRange::new(range.start() + start, range.start() + end)
+            } else {
+                range
+            };
+            if white {
+                if self.pending.is_none() && !self.result.is_empty() {
+                    self.pending = Some(TextSegment::new(" ", piece));
+                }
+            } else {
+                self.result.extend(self.pending.take());
+                self.result.push(TextSegment::new(&text[start..end], piece));
+            }
+            start = end;
+        }
+    }
+
+    fn visit(&mut self, node: &NativeNode) {
+        match node.term.as_str() {
+            "document" => self.children(node),
+            "element" => {
+                let Some(start) = child(node, &["start_tag", "self_closing_tag"]) else {
+                    return;
+                };
+                let tag = child(start, &["tag_name"])
+                    .map_or("", |name| read(name, self.source))
+                    .to_ascii_lowercase();
+                if self.rules.hidden.contains(&tag) {
+                    return;
+                }
+                let block = self.rules.blocks.contains(&tag);
+                if tag == "br" || block {
+                    self.boundary(range(start));
+                }
+                if tag == "li" && !self.options.list_bullet.is_empty() {
+                    self.emit(self.options.list_bullet, range(start), false);
+                }
+                self.children(node);
+                if block {
+                    self.boundary(
+                        child(node, &["end_tag"])
+                            .map_or_else(|| ByteRange::new(node.end, node.end), range),
+                    );
+                }
+            }
+            "text" | "whitespace" | "entity" => self.text(node),
+            _ => {}
+        }
+    }
+
+    fn children(&mut self, node: &NativeNode) {
+        for (child, _) in &node.children {
+            self.visit(child);
+        }
+    }
+
+    fn text(&mut self, node: &NativeNode) {
+        let raw = read(node, self.source);
+        let collapse = self.options.collapse_whitespace;
+        if !self.options.decode_entities {
+            self.emit(raw, range(node), collapse);
+            return;
+        }
+        let mut offset = 0;
+        let mut search = 0;
+        while let Some(relative) = raw[search..].find('&') {
+            let start = search + relative;
+            let Some((length, text)) = html_reference(&raw[start..], self.rules) else {
+                search = start + 1;
+                continue;
+            };
+            self.emit(
+                &raw[offset..start],
+                ByteRange::new(node.start + offset, node.start + start),
+                collapse,
+            );
+            offset = start + length;
+            search = offset;
+            self.emit(
+                &text,
+                ByteRange::new(node.start + start, node.start + offset),
+                collapse,
+            );
+        }
+        self.emit(
+            &raw[offset..],
+            ByteRange::new(node.start + offset, node.end),
+            collapse,
+        );
+    }
+}
+
+fn html_reference(raw: &str, rules: &MarkupRules) -> Option<(usize, String)> {
+    if let Some(number) = raw.strip_prefix("&#") {
+        let (digits, radix, prefix) = number
+            .strip_prefix(['x', 'X'])
+            .map_or((number, 10, 2), |number| (number, 16, 3));
+        let end = digits
+            .bytes()
+            .take_while(|byte| {
+                if radix == 16 {
+                    byte.is_ascii_hexdigit()
+                } else {
+                    byte.is_ascii_digit()
+                }
+            })
+            .count();
+        if end == 0 {
+            return None;
+        }
+        let value = u32::from_str_radix(&digits[..end], radix).unwrap_or(u32::MAX);
+        let scalar = rules
+            .replacements
+            .get(&value)
+            .copied()
+            .unwrap_or_else(|| numeric_scalar(value));
+        return Some((
+            prefix + end + usize::from(digits.as_bytes().get(end) == Some(&b';')),
+            scalar.to_string(),
+        ));
+    }
+    let bytes = raw.as_bytes();
+    let end = 1 + bytes[1..]
+        .iter()
+        .take(32)
+        .take_while(|byte| byte.is_ascii_alphanumeric())
+        .count();
+    let end = (end + usize::from(bytes.get(end) == Some(&b';'))).min(33);
+    (2..=end).rev().find_map(|length| {
+        rules
+            .entities
+            .get(&raw[..length])
+            .map(|text| (length, text.clone()))
+    })
+}
+
+const fn html_space(byte: u8) -> bool {
+    matches!(byte, b'\t' | b'\n' | b'\x0c' | b'\r' | b' ')
+}
+
+fn numeric_scalar(value: u32) -> char {
+    char::from_u32(value)
+        .filter(|&value| value != '\0')
+        .unwrap_or('\u{fffd}')
+}
+
+pub(crate) struct DocumentRelationship<'a> {
+    pub kind: &'a str,
+    pub target: String,
+}
+
+pub(crate) fn read_document_relationships<'a>(
+    source: &'a str,
+    owner: &str,
+) -> Vec<DocumentRelationship<'a>> {
+    let root = parse_native("native-xml", source);
+    if root.has_error {
+        return Vec::new();
+    }
+    let Some(element) = child(&root, &["element"]) else {
+        return Vec::new();
+    };
+    if xml_tag(element).and_then(|tag| xml_local_name(tag, source)) != Some("Relationships") {
+        return Vec::new();
+    }
+    let Some(content) = child(element, &["content"]) else {
+        return Vec::new();
+    };
+    content
+        .children
+        .iter()
+        .filter_map(|(node, _)| relationship(xml_tag(node)?, source, owner))
+        .collect()
+}
+
+fn relationship<'a>(
+    tag: &NativeNode,
+    source: &'a str,
+    owner: &str,
+) -> Option<DocumentRelationship<'a>> {
+    if xml_local_name(tag, source)? != "Relationship" {
+        return None;
+    }
+    let attribute = |name| {
+        tag.children
+            .iter()
+            .filter(|(node, _)| node.term == "Attribute")
+            .find_map(|(attribute, _)| {
+                if read(child(attribute, &["Name"])?, source) == name {
+                    let quoted = read(child(attribute, &["AttValue"])?, source);
+                    quoted.get(1..quoted.len().checked_sub(1)?)
+                } else {
+                    None
+                }
+            })
+    };
+    let relationship_type = attribute("Type")?;
+    let kind = relationship_type
+        .strip_prefix("http://schemas.openxmlformats.org/officeDocument/2006/relationships/")
+        .or_else(|| {
+            relationship_type
+                .strip_prefix("http://purl.oclc.org/ooxml/officeDocument/relationships/")
+        })?;
+    if kind.contains('/') || kind.is_empty() || attribute("TargetMode") == Some("External") {
+        return None;
+    }
+    let target = attribute("Target")?;
+    let target = target
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&apos;", "'")
+        .replace("&quot;", "\"")
+        .replace("&amp;", "&");
+    if target.is_empty() || target.contains([':', '?', '#', '\\']) {
+        return None;
+    }
+    let (mut pieces, target) = if let Some(absolute) = target.strip_prefix('/') {
+        (Vec::new(), absolute)
+    } else {
+        let parent = owner.rsplit_once('/').map_or("", |(parent, _)| parent);
+        (
+            parent.split('/').filter(|part| !part.is_empty()).collect(),
+            target.as_str(),
+        )
+    };
+    for piece in target.split('/') {
+        match piece {
+            ".." => {
+                pieces.pop()?;
+            }
+            "" | "." => {}
+            name => pieces.push(name),
+        }
+    }
+    (!pieces.is_empty()).then(|| DocumentRelationship {
+        kind,
+        target: pieces.join("/"),
+    })
+}
+
+fn xml_tag(node: &NativeNode) -> Option<&NativeNode> {
+    child(node, &["STag", "EmptyElemTag"])
+}
+
+fn xml_local_name<'a>(tag: &NativeNode, source: &'a str) -> Option<&'a str> {
+    read(child(tag, &["Name"])?, source).rsplit(':').next()
+}
+
+pub(crate) fn project_wordprocessing_markup(root: &NativeNode, source: &str) -> Vec<TextSegment> {
+    let mut projection = WordprocessingProjection {
+        source,
+        result: Vec::new(),
+        paragraph: None,
+    };
+    projection.visit(root, &BTreeMap::new(), &WordContext::default());
+    projection.result
+}
+
+struct WordprocessingProjection<'a> {
+    source: &'a str,
+    result: Vec<TextSegment>,
+    paragraph: Option<ByteRange>,
+}
+
+#[derive(Default)]
+struct WordContext {
+    paragraph: bool,
+    run: bool,
+    text: bool,
+}
+
+impl<'source> WordprocessingProjection<'source> {
+    fn emit(&mut self, text: &str, range: ByteRange) {
+        if !text.is_empty() {
+            if let Some(paragraph) = self.paragraph.take().filter(|_| !self.result.is_empty()) {
+                self.result.push(TextSegment::new("\n", paragraph));
+            }
+            self.result.push(TextSegment::new(text, range));
+        }
+    }
+
+    fn visit(
+        &mut self,
+        node: &NativeNode,
+        namespaces: &BTreeMap<&'source str, &'source str>,
+        context: &WordContext,
+    ) {
+        match node.term.as_str() {
+            "element" => self.element(node, namespaces, context),
+            "document" | "content" => {
+                for (child, _) in &node.children {
+                    self.visit(child, namespaces, context);
+                }
+            }
+            _ if context.text => {
+                let raw = read(node, self.source);
+                match node.term.as_str() {
+                    "CharData" => self.emit(raw, range(node)),
+                    "CDSect" => {
+                        if let Some(text) = raw
+                            .strip_prefix("<![CDATA[")
+                            .and_then(|raw| raw.strip_suffix("]]>"))
+                        {
+                            self.emit(text, ByteRange::new(node.start + 9, node.end - 3));
+                        }
+                    }
+                    "EntityRef" | "CharRef" => self.emit(&xml_reference(raw), range(node)),
+                    _ => {}
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn element(
+        &mut self,
+        node: &NativeNode,
+        namespaces: &BTreeMap<&'source str, &'source str>,
+        context: &WordContext,
+    ) {
+        let Some(tag) = child(node, &["STag", "EmptyElemTag"]) else {
+            return;
+        };
+        let Some(name) = child(tag, &["Name"]) else {
+            return;
+        };
+        let mut updated = None;
+        for (attribute, _) in tag
+            .children
+            .iter()
+            .filter(|(child, _)| child.term == "Attribute")
+        {
+            if let (Some(key), Some(value)) =
+                (child(attribute, &["Name"]), child(attribute, &["AttValue"]))
+            {
+                let key = read(key, self.source);
+                let prefix = if key == "xmlns" {
+                    Some("")
+                } else {
+                    key.strip_prefix("xmlns:")
+                };
+                let raw = read(value, self.source);
+                if let Some(prefix) = prefix
+                    && let Some(value) = raw.get(1..raw.len().saturating_sub(1))
+                {
+                    updated
+                        .get_or_insert_with(|| namespaces.clone())
+                        .insert(prefix, value);
+                }
+            }
+        }
+        let namespaces = updated.as_ref().unwrap_or(namespaces);
+        let spelling = read(name, self.source);
+        let (prefix, local) = spelling.split_once(':').unwrap_or(("", spelling));
+        let namespace = namespaces.get(prefix).copied();
+        let local = if matches!(
+            namespace,
+            Some(
+                "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                    | "http://purl.oclc.org/ooxml/wordprocessingml/main"
+            )
+        ) {
+            local
+        } else {
+            ""
+        };
+        if matches!(local, "del" | "moveFrom") {
+            return;
+        }
+        if local == "p" && !self.result.is_empty() {
+            self.paragraph = Some(range(tag));
+        }
+        let paragraph = context.paragraph || local == "p";
+        let run = if local == "r" { paragraph } else { context.run };
+        if run {
+            match local {
+                "tab" => self.emit("\t", range(tag)),
+                "br" | "cr" => self.emit("\n", range(tag)),
+                _ => {}
+            }
+        }
+        if let Some(content) = child(node, &["content"]) {
+            self.visit(
+                content,
+                namespaces,
+                &WordContext {
+                    paragraph,
+                    run,
+                    text: run && local == "t",
+                },
+            );
+        }
+    }
+}
+
+fn xml_reference(raw: &str) -> std::borrow::Cow<'_, str> {
+    let text = match raw {
+        "&amp;" => "&",
+        "&lt;" => "<",
+        "&gt;" => ">",
+        "&apos;" => "'",
+        "&quot;" => "\"",
+        _ => {
+            if let Some(value) = raw
+                .strip_prefix("&#")
+                .and_then(|value| value.strip_suffix(';'))
+            {
+                let (digits, radix) = value
+                    .strip_prefix('x')
+                    .map_or((value, 10), |digits| (digits, 16));
+                if let Ok(value) = u32::from_str_radix(digits, radix) {
+                    return numeric_scalar(value).to_string().into();
+                }
+            }
+            raw
+        }
+    };
+    text.into()
+}
+
+fn child<'a>(node: &'a NativeNode, terms: &[&str]) -> Option<&'a NativeNode> {
+    node.children
+        .iter()
+        .map(|(child, _)| child)
+        .find(|child| terms.contains(&child.term.as_str()))
+}
+
+fn range(node: &NativeNode) -> ByteRange {
+    ByteRange::new(node.start, node.end)
+}
+
+fn read<'a>(node: &NativeNode, source: &'a str) -> &'a str {
+    source.get(node.start..node.end).unwrap_or("")
+}

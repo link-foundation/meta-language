@@ -128,6 +128,7 @@ const certifiedSourceVersions = new Map([
     '34a269a3c687ad2661fc0f37df762b383e824194ee50608c990af2d0d0eb9b0b',
     'f2b1565c86adeb09982556cc35e6752ef47d807ff2e20bd35e84461d7737d64f',
     '7befea7316dedaca95a2948a96c13823e1e79accb81557122b8e4849e849f067',
+    'dd47c6dc13f216fef23a8b9030019875d81c28a0d337034621ee9a9fe00dff60',
   ]],
   ['rust/tests/unit/translation_arrays.rs', [
     'a26d9c1f298f37138b82a364b989bc2d502f0f968934f99001f640e95c5086f7',
@@ -150,6 +151,10 @@ const certifiedSourceVersions = new Map([
 let history;
 
 export function restoreAutomatedTranslationPauseSource(source, file, revision) {
+  if (revision === undefined) {
+    const predecessor = restoreDocumentTextBatchSource(source, file);
+    if (predecessor !== source) return predecessor;
+  }
   const workflow = file.startsWith('.github/workflows/');
   if (!workflow && !nativeRepairNamingSources.includes(file) && !nativeLintCaptureSources.includes(file) &&
     !['js/scripts/current-ci-repair-source-history.mjs', 'js/scripts/rust-test-shards.mjs',
@@ -194,4 +199,39 @@ export function restoreAutomatedTranslationPauseSource(source, file, revision) {
     trees: entry.certificate.trees.map((id) => history.trees[id]),
   }, original, { revision: entry.predecessor, path: entry.file });
   return entry.original;
+}
+
+// Exact inverses preserve the complete inputs of the historical name checks.
+function restoreDocumentTextBatchSource(source, file) {
+  let predecessor;
+  let expected;
+  switch (file) {
+    case 'js/src/index.d.ts':
+      if (digest(source) !== 'dbd9033f3c9ce239763b27891faa4e28948c231cc61c15ec360e7b79d3fa7239') return source;
+      predecessor = source
+        .replace(/export interface DocumentTextOptions \{[\s\S]*?\nexport class LinkNetwork \{/u, 'export class LinkNetwork {')
+        .replace(/^ {2,4}(?:static parseDocumentBytes\(|visibleText\(|(?:readonly )?decodeDocumentStreams(?:\?:|:)|withDocumentStreamDecoding\().*\n/gmu, '');
+      expected = '91fe1770abcd9aab51926a7b1bf9be81aca7b04c88e27b0f31a5bfc34d84f7a0';
+      break;
+    case 'experiments/grammar-outcome-network/native-transport/runner/plan.mjs':
+      if (digest(source) !== '6b90fa9ad679375f913bb70311422961a34b89874bb64f40a8f9e53eae333345') return source;
+      predecessor = source
+        .replace('The releases below changed only npm root versions. The 2.3.1 commit is a742c9ad3.',
+          'Releases 9fa94f324, 8e7d40e39, 9d340618d, 4080b367e and 9d6f3bbfc changed only npm root versions.')
+        .replace(/^    \['2\.3\.1',.*\n/mu, '')
+        .replace('2.2.0, 2.3.0 and 2.3.1 dependency', '2.2.0 and 2.3.0 dependency');
+      expected = 'a27cef358bbb8c207f271da608f618e3294708953f643bb799bc69b213e3d8c1';
+      break;
+    case 'experiments/grammar-outcome-network/native-transport/runner/runner.test.mjs':
+      if (digest(source) !== 'bae3e723aa512952b671d1adfe4ba1b1540accdc687d864efbed400e1ab6af03') return source;
+      predecessor = source
+        .replace(/^  (?:const secondPatchRelease|verify\(secondPatchRelease\)).*\n/gmu, '')
+        .replace('thirdMinorRelease, secondPatchRelease', 'thirdMinorRelease');
+      expected = 'f3494b161b8dc46020476746a4a02ff2e88baed2c82b505538465412375ecd7f';
+      break;
+    default:
+      return source;
+  }
+  assert.equal(digest(predecessor), expected);
+  return predecessor;
 }

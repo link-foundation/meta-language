@@ -305,6 +305,15 @@ impl LinkNetwork {
     /// stripped away for CST, AST, or semantic-only work.
     #[must_use]
     pub fn parse(text: &str, language: &str, configuration: ParseConfiguration) -> Self {
+        if language_entry(language).is_some_and(|entry| entry.name == "DOCX")
+            && (text.starts_with("PK\x03\x04") || text.starts_with("PK\x05\x06"))
+            && let Ok(bytes) = text
+                .chars()
+                .map(|character| u8::try_from(u32::from(character)))
+                .collect::<Result<Vec<_>, _>>()
+        {
+            return crate::document_projection::parse_document_package(&bytes, language);
+        }
         let mut network = BuiltInLanguageParser.parse_source(text, language, configuration);
         // PDF defines NUL as whitespace and permits it in binary stream data.
         if text.contains('\0') && language_entry(language).is_none_or(|entry| entry.name != "PDF") {

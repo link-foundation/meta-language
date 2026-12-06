@@ -197,8 +197,10 @@ function parseGrammarCst(text, canonical, byteString) {
     ?? (languageEntry(canonical).family === 'natural' ? parseNaturalLanguageCst : undefined);
   if (builtin) {
     const tokens = [];
-    const tree = builtinGrammarNode(builtin(text, canonical), text, boundaries, tokens);
-    return { canonical, rootTerm: tree.term, tokens, tree };
+    const sourceTree = builtin(text, canonical);
+    const tree = builtinGrammarNode(sourceTree, text, boundaries, tokens);
+    return { canonical, rootTerm: tree.term, tokens, tree,
+      ...(canonical === 'PDF' ? { pdfSource: { tree: sourceTree, boundaries } } : {}) };
   }
   const id = languageEntry(canonical).grammars[0]?.id;
   if (id !== undefined && isNativeGrammar(id)) {

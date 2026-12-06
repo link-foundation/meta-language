@@ -3,7 +3,15 @@ import { test } from 'node:test';
 import { readProjectData } from '../scripts/project-data.mjs';
 import { LinkNetwork, LinkType, ParseConfiguration } from '../src/index.js';
 
-const fixture = readProjectData(new URL('../../parity/fixtures/document-text.lino', import.meta.url));
+import { recordIssue195Observations } from './support/issue-195-observations.js';
+
+const fixtureFile = 'parity/fixtures/document-text.lino';
+const fixture = readProjectData(new URL(`../../${fixtureFile}`, import.meta.url));
+
+function record(requirementId, fixture, assertion, testName) {
+  recordIssue195Observations({ requirementId, suffix: 'behavior', fixtureId: `document-text:${fixture}`,
+    fixtureFile, assertions: [assertion], testName });
+}
 const encoder = new TextEncoder();
 const utf8 = (text) => encoder.encode(text);
 const fromHex = (hex) => Uint8Array.from(Buffer.from(hex, 'hex'));
@@ -29,7 +37,7 @@ function assertCoverage(projection, length, monotone = false) {
   assert.equal(outputEnd, utf8(projection.text).length);
 }
 
-test('HTML visible text decodes references, excludes hidden markup, and anchors UTF-8 output', () => {
+test('HTML visible text decodes references, excludes hidden markup, and anchors UTF-8 output', (context) => {
   const { source, text, alternate } = fixture.html;
   const bytes = utf8(source);
   const network = LinkNetwork.parseDocumentBytes(bytes, 'HTML');
@@ -48,10 +56,12 @@ test('HTML visible text decodes references, excludes hidden markup, and anchors 
   assert.equal(LinkNetwork.parse('<p> a   b &amp; </p>', 'HTML').visibleText({
     collapseWhitespace: false, decodeEntities: false,
   }).text, ' a   b &amp; ');
+  record('I195-DOCUMENT-HTML-TEXT', 'html', 'htmlVisibleTextAndOptions', context.name);
+  record('I195-DOCUMENT-TEXT-OFFSETS-HTML', 'html', 'documentTextByteOffsets', context.name);
 });
 
-test('PDF extracts mapped show-text operators from ordered page streams and retains their encoded source', () => {
-  const { bytes: hex, text, disabled } = fixture.pdf;
+test('PDF extracts mapped show-text operators from ordered page streams and retains their encoded source', (context) => {
+  const { bytes: hex, text, disabled, malformed } = fixture.pdf;
   const bytes = fromHex(hex);
   assert.ok(bytes.includes(0));
   const network = LinkNetwork.parseDocumentBytes(bytes, 'PDF');
@@ -62,6 +72,9 @@ test('PDF extracts mapped show-text operators from ordered page streams and reta
   const projection = network.visibleText();
   assert.equal(projection.text, text);
   assertCoverage(projection, bytes.length);
+  const reopened = LinkNetwork.fromLino(network.toLino());
+  assert.deepEqual(reopened.reconstructBytes(), bytes);
+  assert.deepEqual(reopened.visibleText(), projection);
   const origin = projection.map[0];
   assert.deepEqual(origin.origin, { name: 'PDF stream', start: 13, end: 35 });
   assert.equal(bytes[origin.sourceStart], 0x78);
@@ -71,9 +84,25 @@ test('PDF extracts mapped show-text operators from ordered page streams and reta
   assert.equal(optOut.visibleText().text, disabled);
   assert.equal(kinds(optOut, LinkType.Semantic, 'content_stream').length, 0);
   assert.deepEqual(optOut.reconstructBytes(), bytes);
+  const damaged = LinkNetwork.parse(malformed, 'PDF');
+  assert.equal(damaged.verifyFullMatch().isClean(), false);
+  assert.ok(kinds(damaged, LinkType.Syntax, 'endobj').some((link) => link.metadata().flags.isMissing));
+  const filtered = LinkNetwork.parseDocumentBytes(fromHex(fixture.pdf.optionalFilters), 'PDF');
+  assert.equal(filtered.visibleText().text, fixture.pdf.optionalText);
+  assert.equal(kinds(filtered, LinkType.Semantic, 'content_stream').length, 3);
+  const objectBytes = fromHex(fixture.pdf.objectStream);
+  const objectStream = LinkNetwork.parseDocumentBytes(objectBytes, 'PDF');
+  assert.ok(objectStream.verifyFullMatch().isClean());
+  assert.deepEqual(objectStream.reconstructBytes(), objectBytes);
+  assert.equal(objectStream.visibleText().text, fixture.pdf.objectStreamText);
+  record('I195-DOCUMENT-PDF-BINARY', 'pdf', 'pdfBinaryAndRecoveryLinks', context.name);
+  record('I195-DOCUMENT-PDF-FILTER', 'pdf', 'pdfFlateProjectionAndOptOut', context.name);
+  record('I195-DOCUMENT-PDF-ADDITIONAL-FILTERS', 'pdf', 'pdfAsciiAndLzwProjection', context.name);
+  record('I195-DOCUMENT-PDF-FONTS', 'pdf', 'pdfUnicodeInReadingOrder', context.name);
+  record('I195-DOCUMENT-TEXT-OFFSETS-PDF', 'pdf', 'documentTextByteOffsets', context.name);
 });
 
-test('stored and deflated DOCX packages expose related parts and preserve binary source', () => {
+test('stored and deflated DOCX packages expose related parts and preserve binary source', (context) => {
   const { stored, deflated, text, parts, markup, markupText } = fixture.docx;
   for (const [hex, compressed] of [[stored, false], [deflated, true]]) {
     const bytes = fromHex(hex);
@@ -84,17 +113,32 @@ test('stored and deflated DOCX packages expose related parts and preserve binary
     const projection = network.visibleText();
     assert.equal(projection.text, text);
     assertCoverage(projection, bytes.length);
+    const reopened = LinkNetwork.fromLino(network.toLino());
+    assert.deepEqual(reopened.reconstructBytes(), bytes);
+    assert.deepEqual(reopened.visibleText(), projection);
     const first = projection.map[0];
     assert.equal(first.origin.name, 'word/document.xml');
     assert.equal(Buffer.from(utf8(markup).slice(first.origin.start, first.origin.end)).toString(), 'Café ');
     const source = bytes.slice(first.sourceStart, first.sourceEnd);
     if (compressed) assert.ok(source.length > first.origin.end - first.origin.start);
     else assert.equal(Buffer.from(source).toString(), 'Café ');
-    assert.ok(kinds(network, LinkType.Semantic, 'document').some((link) => link.references()
-      .map((id) => network.link(id)).some((child) => child.metadata().definition === 'word/document.xml')));
+    const linkedTrees = kinds(network, LinkType.Semantic, 'document')
+      .flatMap((link) => link.references().map((id) => network.link(id).metadata()))
+      .filter(({ term }) => term === 'document part').map(({ definition }) => definition).sort();
+    assert.deepEqual(linkedTrees, parts.filter((name) => name.startsWith('word/')).sort());
     assert.equal(LinkNetwork.parse(Buffer.from(bytes).toString('latin1'), 'DOCX').visibleText().text, text);
     const invalid = LinkNetwork.parseDocumentBytes(bytes.slice(0, -1), 'DOCX');
     assert.ok(kinds(invalid, LinkType.Semantic, 'ERROR')[0].metadata().flags.isError);
   }
   assert.equal(LinkNetwork.parse(markup, 'DOCX').visibleText().text, markupText);
+  const relocated = LinkNetwork.parseDocumentBytes(fromHex(fixture.docx.relocated), 'DOCX');
+  assert.equal(relocated.visibleText().text, text);
+  assert.equal(relocated.visibleText().map[0].origin.name, 'office/main.xml');
+  assert.deepEqual(kinds(relocated, LinkType.Semantic, 'document part relationship')
+    .map((link) => relocated.link(link.references()[1]).metadata().definition),
+  ['office/main.xml', 'text/top.xml', 'text/bottom.xml', 'text/notes.xml']);
+  record('I195-DOCUMENT-OPC-PARTS', 'docx', 'docxStoredAndDeflatedParts', context.name);
+  record('I195-DOCUMENT-OPC-RELATIONSHIPS', 'docx', 'docxProjectPartsThroughRelationships', context.name);
+  record('I195-DOCUMENT-DOCX-TEXT', 'docx', 'docxWordprocessingText', context.name);
+  record('I195-DOCUMENT-TEXT-OFFSETS-DOCX', 'docx', 'documentTextByteOffsets', context.name);
 });

@@ -9,8 +9,7 @@ const pdfSpace = /[\0\t\n\f\r ]+/u;
 
 // Content and font data derive from the same COS tree that supplies the
 // lossless network. Retain the encoded extent whenever decoding changes it.
-export function readPdfDocumentText(source, decodeStreams, byteString) {
-  const file = parsePdfCst(source, byteString);
+export function readPdfDocumentText(source, file, decodeStreams) {
   const objects = new Map();
   const streams = new Map();
   const derived = [];
@@ -66,16 +65,20 @@ export function readPdfDocumentText(source, decodeStreams, byteString) {
     const data = field(value.node, 'data');
     if (!data) return null;
     const filter = get(value, 'Filter');
-    const predictors = get(value, 'DecodeParms');
-    const predictorValues = predictors?.node.term === 'array' ? items(predictors) : [predictors];
+    const parameters = get(value, 'DecodeParms');
+    const parameterValues = parameters?.node.term === 'array' ? items(parameters) : [parameters];
     let content = null;
     if (!filter) {
       content = read(data, value.plane);
-    } else if (decodeStreams && !predictorValues.some((p) => asNumber(get(p, 'Predictor')) > 1)) {
+    } else if (decodeStreams && !parameterValues.some((p) => asNumber(get(p, 'Predictor')) > 1)) {
       const filters = filter.node.term === 'array' ? items(filter).map(asName) : [asName(filter)];
       const maximum = Math.min(maximumStreamBytes, maximumDocumentBytes - decodedBytes);
       if (maximum > 0) {
-        content = decodePdfStream(read(data, value.plane), filters, maximum);
+        const earlyChanges = parameterValues.map((p) => {
+          const value = get(p, 'EarlyChange');
+          return value ? asNumber(value) : 1;
+        });
+        content = decodePdfStream(read(data, value.plane), filters, maximum, earlyChanges);
         if (content !== null) decodedBytes += content.length;
       }
     }
@@ -222,7 +225,15 @@ export function readPdfDocumentText(source, decodeStreams, byteString) {
     if (asName(get(value, 'Type')) === 'Page') pages.push({ value, resources });
     else for (const child of items(get(value, 'Kids'))) visitPage(child, resources, depth + 1);
   }
-  const catalog = [...objects.values()].find((value) => asName(get(value, 'Type')) === 'Catalog');
+  let catalog;
+  for (const child of file.children.toReversed()) {
+    const node = child.term === 'trailer' ? field(child, 'dictionary') : field(child, 'value');
+    const trailer = node && { node, plane: source };
+    if (child.term !== 'trailer' && asName(get(trailer, 'Type')) !== 'XRef') continue;
+    catalog = get(trailer, 'Root');
+    if (catalog) break;
+  }
+  catalog ??= [...objects.values()].find((value) => asName(get(value, 'Type')) === 'Catalog');
   visitPage(get(catalog, 'Pages'), undefined, 0);
   if (pages.length) {
     for (const { value, resources } of pages) {

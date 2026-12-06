@@ -1,4 +1,4 @@
-import { markupReader, projectHtml, projectWordprocessingMarkup } from './document-markup.js';
+import { markupReader, projectHtml, projectWordprocessingMarkup, readDocumentRelationships } from './document-markup.js';
 import { readDocumentPackage } from './open-packaging-conventions.js';
 import { readPdfDocumentText } from './pdf-document-text.js';
 import { canonicalProgrammingLanguage, parseProgrammingLanguage } from './programming-language-parser.js';
@@ -51,11 +51,10 @@ function insertText(network, document, language, segments, span, sourceFor) {
   }
 }
 
-export function attachPdfDocumentText(network, root, source, decode, byteString) {
-  const { derived, segments } = readPdfDocumentText(source, decode, byteString);
+export function attachPdfDocumentText(network, root, source, decode, { tree, boundaries }) {
+  const { derived, segments } = readPdfDocumentText(source, tree, decode);
   if (!derived.length && !segments.length) return;
-  const bounds = sourceBoundaries(source, byteString);
-  const span = (range) => spanOf(bounds, range);
+  const span = (range) => spanOf(boundaries, range);
   const originals = new Map();
   for (const link of network.links()) {
     const { linkType, term, span } = link.metadata();
@@ -65,7 +64,7 @@ export function attachPdfDocumentText(network, root, source, decode, byteString)
   }
   const originFor = (data) => originals.get(span(data).byteRange.start) ?? root;
   for (const item of derived) {
-    const nodeBounds = sourceBoundaries(item.text);
+    const nodeBounds = sourceBoundaries(item.text, true);
     insertDerivedTree(network, item.tree, ({ start, end }) => item.text.slice(start, end),
       (range) => spanOf(nodeBounds, range), originFor(item.source));
   }
@@ -80,18 +79,45 @@ export function parseDocumentPackage(network, source, bytes, language) {
   }));
   const raw = network.insertSourceToken(language, source, byteSpan(0, bytes.length));
   const parts = readDocumentPackage(bytes);
-  if (!parts) {
+  const byName = new Map(parts?.map((part) => [part.name, part]));
+  const rootRelationships = byName.get('_rels/.rels');
+  const relationshipEntries = (part, owner) => part ? readDocumentRelationships(part.text, owner) : [];
+  const packageEntries = relationshipEntries(rootRelationships, '');
+  const mainName = packageEntries.find(({ kind }) => kind === 'officeDocument')?.target ?? 'word/document.xml';
+  const main = byName.get(mainName);
+  if (!main) {
     semantic(network, ['ERROR', 'Invalid or unsupported OPC ZIP package', language], [archive, raw],
       byteSpan(0, bytes.length), LinkFlags.error());
     return network;
   }
-  const textParts = parts.filter(({ name }) => /^word\/(?:document|header[^/]*|footer[^/]*|footnotes|endnotes)\.xml$/iu.test(name));
-  const rank = ({ name }) => name === 'word/document.xml' ? 0
-    : /\/header/iu.test(name) ? 1 : /\/footer/iu.test(name) ? 2 : 3;
-  textParts.sort((a, b) => rank(a) - rank(b) || (a.name < b.name ? -1 : a.name === b.name ? 0 : 1));
+  const slash = mainName.lastIndexOf('/') + 1;
+  const relatedPart = byName.get(`${mainName.slice(0, slash)}_rels/${mainName.slice(slash)}.rels`);
+  const documentEntries = relationshipEntries(relatedPart, mainName);
+  const rank = new Map([['header', 1], ['footer', 2], ['footnotes', 3], ['endnotes', 3]]);
+  const ranks = new Map([[mainName, 0]]);
+  for (const { kind, target } of documentEntries) {
+    if (rank.has(kind) && !ranks.has(target)) ranks.set(target, rank.get(kind));
+  }
+  // Some simple packages omit relationship parts. Retain the conventional
+  // Word paths for those packages.
+  if (!relatedPart && mainName === 'word/document.xml') {
+    for (const { name } of parts) {
+      const standard = /^word\/(header|footer|footnotes|endnotes)[^/]*\.xml$/iu.exec(name);
+      if (standard) ranks.set(name, rank.get(standard[1].toLowerCase()));
+    }
+  }
+  const textParts = parts.filter(({ name }) => ranks.has(name));
+  textParts.sort((a, b) => ranks.get(a.name) - ranks.get(b.name) || (a.name < b.name ? -1 : a.name === b.name ? 0 : 1));
   const sourceLinks = new Map();
   for (const part of parts) {
     sourceLinks.set(part, semantic(network, ['document part', part.name, language], [archive, raw], byteSpan(part.start, part.end)));
+  }
+  for (const [owner, relationPart, entries] of [[archive, rootRelationships, packageEntries], [sourceLinks.get(main), relatedPart, documentEntries]]) {
+    for (const { kind, target } of entries) {
+      const targetLink = sourceLinks.get(byName.get(target));
+      if (targetLink) semantic(network, ['document part relationship', kind, language],
+        [owner, targetLink, sourceLinks.get(relationPart)], byteSpan(relationPart.start, relationPart.end));
+    }
   }
   let previousPart;
   for (const part of textParts) {

@@ -63,7 +63,7 @@ export function readDocumentPackage(bytes) {
     decodedBytes += size;
     parts.push({ name, text, start: payload, end: payloadEnd, direct: method === 0 && !text.startsWith('\ufeff') && content.length === new TextEncoder().encode(text).length });
   }
-  return cursor === end && names.has('[Content_Types].xml') && names.has('word/document.xml') ? parts : null;
+  return cursor === end && names.has('[Content_Types].xml') ? parts : null;
 }
 
 function decodePart(encoded, method, size) {

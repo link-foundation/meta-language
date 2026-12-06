@@ -1,4 +1,5 @@
 import { documentCharacterMap, readDocumentCharacterRules } from './document-character-rules.js';
+import { parseProgrammingLanguage } from './programming-language-parser.js';
 
 let rules;
 function documentMarkupRules() {
@@ -76,13 +77,14 @@ export function projectHtml(parsed, source, options = {}) {
     // reference decoder in text leaves also handles semicolonless spellings.
     for (const candidate of raw.matchAll(/&(?:#[xX][0-9a-fA-F]+;?|#[0-9]+;?|[A-Za-z][A-Za-z0-9]*;?)/gu)) {
       const reference = candidate[0];
+      const found = decodeHtmlReference(reference, entities, numericReplacements);
+      if (!found) continue;
       const before = raw.slice(offset, candidate.index);
       const start = byte + utf8.encode(before).length;
       emit(before, { start: byte, end: start });
-      const found = decodeHtmlReference(reference, entities, numericReplacements);
-      const consumed = found?.[0] ?? reference.length;
+      const [consumed, decoded] = found;
       byte = start + consumed; // references contain only ASCII
-      emit(found?.[1] ?? reference, { start, end: byte });
+      emit(decoded, { start, end: byte });
       offset = candidate.index + consumed;
     }
     emit(raw.slice(offset), { start: byte, end: node.span.byteRange.end });
@@ -140,6 +142,44 @@ function decodeHtmlReference(reference, entities, numericReplacements) {
 function numericEntity(value, replacements = {}) {
   if (value === 0 || value > 0x10ffff || (value >= 0xd800 && value <= 0xdfff)) return '\ufffd';
   return String.fromCodePoint(replacements[value] ?? value);
+}
+
+export function readDocumentRelationships(source, owner) {
+  const parsed = parseProgrammingLanguage(source, 'DOCX');
+  if (parsed.tree.flags.hasError) return [];
+  const { read } = markupReader(parsed, source);
+  const tag = (node) => node?.children.find((child) => child.term === 'STag' || child.term === 'EmptyElemTag');
+  const name = (node) => {
+    const nodeName = node?.children.find((child) => child.term === 'Name');
+    return nodeName && read(nodeName).split(':').at(-1);
+  };
+  const root = parsed.tree.children.find((child) => child.term === 'element');
+  if (name(tag(root)) !== 'Relationships') return [];
+  const entries = [];
+  const children = root.children.find((child) => child.term === 'content')?.children ?? [];
+  for (const child of children) {
+    const relationship = tag(child);
+    if (name(relationship) !== 'Relationship') continue;
+    const attributes = new Map();
+    for (const attribute of relationship.children.filter((node) => node.term === 'Attribute')) {
+      const key = read(attribute.children.find((node) => node.term === 'Name'));
+      const value = read(attribute.children.find((node) => node.term === 'AttValue')).slice(1, -1);
+      attributes.set(key, value.replace(/&(amp|lt|gt|apos|quot);/gu, (_, entity) => xmlEntities[entity]));
+    }
+    const kind = /^(?:http:\/\/schemas\.openxmlformats\.org\/officeDocument\/2006|http:\/\/purl\.oclc\.org\/ooxml\/officeDocument)\/relationships\/([^/]+)$/u
+      .exec(attributes.get('Type'))?.[1];
+    const target = attributes.get('Target');
+    if (!kind || !target || attributes.get('TargetMode') === 'External' || /[:?#\\]/u.test(target)) continue;
+    const pieces = target.startsWith('/') ? [] : owner.split('/').slice(0, -1);
+    let valid = true;
+    for (const piece of target.replace(/^\//u, '').split('/')) {
+      if (piece === '..' && !pieces.length) valid = false;
+      else if (piece === '..') pieces.pop();
+      else if (piece && piece !== '.') pieces.push(piece);
+    }
+    if (valid && pieces.length) entries.push({ kind, target: pieces.join('/') });
+  }
+  return entries;
 }
 
 export function projectWordprocessingMarkup(parsed, source) {

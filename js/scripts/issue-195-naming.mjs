@@ -421,6 +421,21 @@ const nativeRuleConcepts = (text) => [...text.matchAll(/^\(rule ([a-z0-9_]+) [^\
  */
 const BASE_NAME_INVENTORIES = Object.freeze([
   {
+    inventory: 'document text result',
+    files: ['js/src/index.d.ts', 'rust/src/document_projection.rs'],
+    extract: (text) => captures(text,
+      /^(?:export interface|pub struct) (DocumentText(?:Projection)?) \{/gmu).map(() => 'document-text'),
+    recordOf: (name) => `document-projection.${name}`,
+  },
+  {
+    inventory: 'document projection link terms',
+    files: ['js/src/document-projection.js', 'js/src/network.js', 'rust/src/document_projection.rs'],
+    extract: (text) => captures(text,
+      /['"](document (?:text segment|text origin|package|part relationship|part|byte source|text byte source))['"]/gu)
+      .map((name) => name.replaceAll(' ', '-')),
+    recordOf: (name) => `document-projection.${name}`,
+  },
+  {
     inventory: 'ordered link structure operations',
     files: ['js/src/network.js', 'rust/src/link_network.rs', 'rust/src/link_network/structure.rs', 'rust/src/lino_serialization.rs'],
     extract: (text) => captures(text, /^  (?:static |  pub fn )?(structuralIdentity|structural_identity|findStructuralLink|find_structural_link|insertStructuralLink|insert_structural_link|selfDescribing|self_describing|self_describing_archive|insertStructuralFieldRelation|insert_structural_field|to_lino_with_named_identifiers)\(/gmu)

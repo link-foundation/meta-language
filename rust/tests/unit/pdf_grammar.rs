@@ -421,3 +421,6 @@ fn pdf_grammar_cst_records_fields_and_keeps_malformed_input_in_error_and_missing
     );
     assert!(tree.flags.has_error() && !tree.flags.is_error());
 }
+
+#[path = "document_text.rs"]
+mod document_text;

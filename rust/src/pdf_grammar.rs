@@ -27,14 +27,34 @@ use crate::builtin_grammar::{GrammarNode, fill_extras, propagate_errors};
 
 /// Parses `text` as a PDF file into a lossless CST.
 pub fn parse_pdf_cst(text: &str) -> GrammarNode {
+    parse_pdf_cst_with_bytes(text, false)
+}
+
+pub(crate) fn parse_pdf_cst_with_bytes(text: &str, byte_string: bool) -> GrammarNode {
     PdfGrammarParser {
         text,
         bytes: text.as_bytes(),
         position: 0,
         limit: text.len(),
         content: false,
+        byte_string,
     }
     .file()
+}
+
+pub(crate) fn parse_pdf_content_cst(text: &str) -> Option<GrammarNode> {
+    let mut parser = PdfGrammarParser {
+        text,
+        bytes: text.as_bytes(),
+        position: 0,
+        limit: text.len(),
+        content: true,
+        byte_string: false,
+    };
+    let tree = parser.content_stream(0, text.len())?;
+    Some(fill_extras(tree, &mut |start, end| {
+        parser.lex_gap(start, end)
+    }))
 }
 
 // Keywords of the COS file structure, kept as anonymous tokens.
@@ -105,6 +125,7 @@ struct PdfGrammarParser<'a> {
     position: usize,
     limit: usize,
     content: bool,
+    byte_string: bool,
 }
 
 impl<'a> PdfGrammarParser<'a> {
@@ -240,16 +261,30 @@ impl<'a> PdfGrammarParser<'a> {
 
     // The end of the stream data and the start of `endstream`, if present.
     fn stream_extent(&self, dictionary: &GrammarNode, data_start: usize) -> (usize, Option<usize>) {
-        if let Some(end) = direct_length(dictionary, self.text)
-            .and_then(|length| data_start.checked_add(length))
-            .filter(|end| self.text.is_char_boundary(*end))
-        {
-            let mut keyword = end;
-            while is_white(self.byte(keyword)) {
-                keyword += 1;
-            }
-            if self.at_keyword_at(keyword, "endstream") {
-                return (end, Some(keyword));
+        if let Some(length) = direct_length(dictionary, self.text) {
+            let ordinary = (!self.byte_string)
+                .then(|| data_start.checked_add(length))
+                .flatten()
+                .filter(|end| self.text.is_char_boundary(*end));
+            let data = &self.text[data_start..];
+            let byte_position = || {
+                data.char_indices()
+                    .map(|(index, _)| index)
+                    .chain(std::iter::once(data.len()))
+                    .nth(length)
+                    .map(|offset| data_start + offset)
+            };
+            for end in ordinary
+                .into_iter()
+                .chain(std::iter::once_with(byte_position).flatten())
+            {
+                let mut keyword = end;
+                while is_white(self.byte(keyword)) {
+                    keyword += 1;
+                }
+                if self.at_keyword_at(keyword, "endstream") {
+                    return (end, Some(keyword));
+                }
             }
         }
         let mut keyword = find(self.bytes, b"endstream", data_start);
