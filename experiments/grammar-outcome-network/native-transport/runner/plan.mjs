@@ -33,16 +33,17 @@ export function verifySharedJavaScriptDependencies(repository, {readWorking = by
   const currentLockfile = readWorking(repository, lockfile);
   const {version} = JSON.parse(currentManifest);
   const stableVersionOne = typeof version === 'string' && /^1\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u.exec(version)?.[0] === version;
-  // Releases 9fa94f324, 8e7d40e39, 9d340618d and 4080b367e changed only npm root versions.
+  // Releases 9fa94f324, 8e7d40e39, 9d340618d, 4080b367e and 9d6f3bbfc changed only npm root versions.
   const qualifiedVersionTwo = [
     ['2.0.0', '3df852aeafd7bb6155a3be69bd7ae4ef5e098b30732a94f6c9d24f14d96a7ab4', '6979f8485afb013d39cffb7ce4eadd68e56953d33ee06bb94162dd13db71c4bf'],
     ['2.1.0', '150e33b96438a872a4f298bf220cbd8377aa51aeb347f14cb9777c288f299316', '45cf13fa82724f366e0384a8d5b5b491b855b42cf7abfdfb0058fe6cf2c899d6'],
     ['2.1.1', '5382e9ddfa2eebbfac9151444e399b49e618004beb5dea5c5c3be7b8bb3aecd4', 'e93abe46bc70137607d167c3913bf568d6e5e97639ee550950078075d5550388'],
     ['2.2.0', '1ad7fe5d4233d9b85d0a5a7760eae8e7a293fa1fae5e86cc31a43267c985e7e0', '6a398ae9ba41449ef49f8345cc722ad462edc8515015ef59237f769539de0b2a'],
+    ['2.3.0', '874f65b854490da1fa8dfe6ee35fec86d9708b2bbeac1f1e4b56fbbdb06a035e', 'bb1c5b9e288185008be908b5b98d08f906a99a3c2b2c6c3488053d5d3b451906'],
   ].some(([release, manifestHash, lockHash]) =>
     version === release && sha256(currentManifest) === manifestHash && sha256(currentLockfile) === lockHash);
   assert.ok(stableVersionOne || qualifiedVersionTwo,
-    `uncovered JavaScript package version ${JSON.stringify(version)} (stable >=1.0.0 <2.0.0 or exact 2.0.0, 2.1.0, 2.1.1 and 2.2.0 dependency inputs)`);
+    `uncovered JavaScript package version ${JSON.stringify(version)} (stable >=1.0.0 <2.0.0 or exact 2.0.0, 2.1.0, 2.1.1, 2.2.0 and 2.3.0 dependency inputs)`);
 
   for (const [file, current] of [[manifest, currentManifest], [lockfile, currentLockfile]]) {
     const frozen = git(repository, ['show', `${policy.baseCommit}:${file}`]);
