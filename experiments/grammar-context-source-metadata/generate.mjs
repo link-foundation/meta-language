@@ -70,6 +70,27 @@ export function checkGrammarContextMetadataPredecessor(file,current,previous) {
   }else{
     for(const [index,row]of inverse.inputs.entries()){
       assert.equal(row.file,previous.inputs[index].file);
+      if(row.file==='rust/src/grammar/feature_runtime/program.rs'){
+        const source=readFileSync(new URL(row.file,root));
+        assert.deepEqual(pin(source),{bytes:row.bytes,sha256:row.sha256});
+        const variant=Buffer.from('    InputStart,\n');
+        const start=source.indexOf(variant);
+        assert.ok(start>=0&&source.lastIndexOf(variant)===start,'the Pest input-start variant occurs exactly once');
+        const end=start+variant.length;
+        const original=Buffer.concat([source.subarray(0,start),source.subarray(end)]);
+        assert.deepEqual(pin(original),{bytes:previous.inputs[index].bytes,sha256:previous.inputs[index].sha256});
+        // Copied declarations must lie entirely outside the added variant.
+        for(const section of inverse.sections.filter(section=>section.file===row.file)){
+          assert.ok(section.end<=start||section.start>=end);
+          assert.equal(pin(source.subarray(section.start,section.end)).sha256,section.sha256);
+          if(section.start>=end){
+            section.start-=variant.length;
+            section.end-=variant.length;
+          }
+        }
+        Object.assign(row,previous.inputs[index]);
+        continue;
+      }
       if(row.file!=='rust/src/grammar/feature_runtime/grammar_selection.rs')continue;
       const source=readFileSync(new URL(row.file,root),'utf8');assert.deepEqual(pin(source),{bytes:row.bytes,sha256:row.sha256});
       const restored=restoreGlobalGrammarContextSource(row.file,source);assert.equal(restored.changed,true);
