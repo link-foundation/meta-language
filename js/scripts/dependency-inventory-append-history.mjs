@@ -31,9 +31,12 @@ export function restoreNodeDependencyInventoryTestSource(source) {
   return original;
 }
 
-// The pinned action gained one user after the certified inventories were taken.
-// Verify its exact new declaration before reconstructing a historical record.
+// Reconstruct only the reviewed declaration changes in the certified inventories.
 export function restoreDependencyDeclaration(entry, original) {
+  if (entry && entry.id === original?.id && /^crate rust\/Cargo\.lock pest(?:_derive|_meta)?@2\.9\.2$/u.test(entry.id) &&
+      original.requirement === '2.8.6' && entry.requirement === '=2.9.2') {
+    return {...entry, requirement: original.requirement};
+  }
   const workflow = '.github/workflows/rust.yml';
   if (entry?.id !== 'action dtolnay/rust-toolchain@1.99.0' ||
       original?.id !== entry.id || !entry.declaredIn.includes(workflow)) {

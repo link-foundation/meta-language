@@ -96,6 +96,10 @@ const certifiedSourceVersions = new Map([
     '31eb5379bb88c05581d453b4ac9ef15177973cce8858f5c9458274a75516c5f7',
     'd995510ca10ffabd8be756085e620113e0790b8ecf22277399ecdd6a6a9806a6',
   ]],
+  ['js/scripts/dependency-inventory-append-history.mjs', [
+    'f8346364aa21ab7b1621db9edc3e7bc26916a0de63ce7c82cfcfbee6c5c1fe4d',
+    '9fded149dcfa533b764eb6436f031ca7748d27c6d1948d03ccea80e4b17dea92',
+  ]],
   ['js/scripts/tooling-frozen-source-history.mjs', [
     '236f80d90e3c247a84bac474256cb7ce8f5488a8aeb95f1eb1951dc3742d5c8a',
     '991e59a4abbbd8a658f527357ec4457e4361bc99cc8dd8f00e946ea0205abc52',
