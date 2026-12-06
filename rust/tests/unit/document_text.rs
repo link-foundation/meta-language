@@ -346,6 +346,12 @@ fn docx_visible_text_links_stored_and_deflated_parts() {
             .text,
         string(docx, "markupText")
     );
+    let non_binary_markup = "PK\x03\x04🧉";
+    assert_eq!(
+        LinkNetwork::parse(non_binary_markup, "DOCX", ParseConfiguration::default())
+            .reconstruct_text(),
+        non_binary_markup
+    );
     let relocated = LinkNetwork::parse_document_bytes(
         &bytes(string(docx, "relocated")),
         "DOCX",

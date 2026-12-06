@@ -131,6 +131,8 @@ test('stored and deflated DOCX packages expose related parts and preserve binary
     assert.ok(kinds(invalid, LinkType.Semantic, 'ERROR')[0].metadata().flags.isError);
   }
   assert.equal(LinkNetwork.parse(markup, 'DOCX').visibleText().text, markupText);
+  const nonBinaryMarkup = 'PK\x03\x04🧉';
+  assert.equal(LinkNetwork.parse(nonBinaryMarkup, 'DOCX').reconstructText(), nonBinaryMarkup);
   const relocated = LinkNetwork.parseDocumentBytes(fromHex(fixture.docx.relocated), 'DOCX');
   assert.equal(relocated.visibleText().text, text);
   assert.equal(relocated.visibleText().map[0].origin.name, 'office/main.xml');

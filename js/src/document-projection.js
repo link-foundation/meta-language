@@ -145,7 +145,8 @@ export function parseDocumentPackage(network, source, bytes, language) {
 }
 
 export function isDocumentPackage(source) {
-  return source.startsWith('PK\x03\x04') || source.startsWith('PK\x05\x06');
+  return (source.startsWith('PK\x03\x04') || source.startsWith('PK\x05\x06'))
+    && !/[^\u0000-\u00ff]/u.test(source);
 }
 
 export function documentByteString(bytes) {
