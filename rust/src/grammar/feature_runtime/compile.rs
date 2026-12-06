@@ -380,6 +380,10 @@ impl<'a> Compiler<'a> {
                 name: Arc::from(form.text("name").unwrap_or_default()),
                 item: self.item(form, "item", owner)?,
             },
+            crate::grammar::pest_built_ins::INPUT_START_FORM => Expr::Predicate {
+                item: Box::new(Expr::Empty),
+                condition: Box::new(Condition::AtStart),
+            },
             "predicate" => {
                 let item = self.item(form, "item", owner)?;
                 let Some(condition) = form.operation("condition") else {

@@ -3107,6 +3107,7 @@ export class Executor {
     this.step();
     switch (expression.kind) {
       case 'empty': return [makeResult(position, state)];
+      case 'pestInputStart': return position === this.begin ? [makeResult(position, state)] : [];
       case 'lexicalScope': {
         const previous = this.lexerFamily;
         this.lexerFamily = expression.name;

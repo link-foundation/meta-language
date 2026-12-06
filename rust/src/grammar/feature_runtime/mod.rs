@@ -52,6 +52,7 @@ use std::rc::Rc;
 
 pub use grammar_selection::{GrammarSelection, GrammarSelectionAlternative};
 pub use load::GrammarRuntimeError;
+pub(super) use load::{PestRuleExpressions, pest_rule_expressions};
 pub use mapped_tree_validation::check_grammar_selection_mapped_tree;
 pub use operations::OperationValue;
 pub use tree::{Ambiguity, LeafText, SyntaxAttributes, SyntaxTree};

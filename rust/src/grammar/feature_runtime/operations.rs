@@ -143,6 +143,7 @@ pub(super) enum Condition {
     Expected(usize),
     Next(Expr),
     AtEnd,
+    AtStart,
     Equal(ValueOp, ValueOp),
     Less(ValueOp, ValueOp),
     Greater(ValueOp, ValueOp),
@@ -186,6 +187,9 @@ pub(super) trait Machine {
     }
     fn column(&mut self) -> usize;
     fn at_end(&mut self) -> bool;
+    fn at_start(&self) -> bool {
+        false
+    }
     fn matched(&mut self) -> OpResult<String> {
         Err(OpError::Failed)
     }
@@ -337,6 +341,7 @@ pub(super) fn evaluate_condition(
         Condition::Expected(id) => machine.expected(*id),
         Condition::Next(item) => machine.lookahead(item)?,
         Condition::AtEnd => machine.at_end(),
+        Condition::AtStart => machine.at_start(),
         Condition::Equal(left, right) => {
             let left = evaluate_value(left, machine)?;
             let right = evaluate_value(right, machine)?;
@@ -551,6 +556,10 @@ impl Machine for ValueMachine<'_, '_> {
 
     fn column(&mut self) -> usize {
         column_of(self.executor.bytes, self.start, self.executor.begin)
+    }
+
+    fn at_start(&self) -> bool {
+        self.start == self.executor.begin
     }
 
     fn at_end(&mut self) -> bool {

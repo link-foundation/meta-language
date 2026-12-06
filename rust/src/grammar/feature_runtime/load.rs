@@ -10,6 +10,8 @@ use std::sync::Arc;
 
 #[path = "load_lexers.rs"]
 mod lexical;
+#[path = "load_pest_rules.rs"]
+mod pest_rules;
 #[path = "load_selection.rs"]
 mod selection;
 #[path = "load_trivia.rs"]
@@ -99,6 +101,27 @@ impl<T> Ordered<T> {
     const fn len(&self) -> usize {
         self.items.len()
     }
+}
+
+pub(in crate::grammar) type PestRuleExpressions = HashMap<String, (String, GrammarExpr)>;
+
+pub(in crate::grammar) fn pest_rule_expressions(grammar: &Grammar) -> PestRuleExpressions {
+    let mut rules = Ordered::new();
+    for rule in grammar.rules() {
+        rules.set(
+            rule.name.clone(),
+            (rule.kind, rule.expr.clone(), rule.attributes.clone()),
+        );
+    }
+    let (lowered, node_kinds) = pest_rules::lower(&rules, &HashMap::new());
+    lowered
+        .items
+        .into_iter()
+        .map(|(name, (_, body, _))| {
+            let original = node_kinds.get(&name).unwrap_or(&name).clone();
+            (name, (original, body))
+        })
+        .collect()
 }
 
 /// The form `head` when `expr` is one.
@@ -630,8 +653,16 @@ fn load_in_context(grammar: &Grammar, context: &mut Context<'_>) -> LoadResult<u
     let mut modes: HashSet<String> = HashSet::from(["default".to_owned()]);
     modes.extend(resolved.modes.iter().cloned());
 
+    let (lowered, node_kinds);
+    let rules = if resolved.peg_source {
+        (lowered, node_kinds) = pest_rules::lower(&resolved.rules, &external);
+        &lowered
+    } else {
+        node_kinds = HashMap::new();
+        &resolved.rules
+    };
     let mut sources = Ordered::new();
-    for (name, (kind, expression, attributes)) in &resolved.rules.items {
+    for (name, (kind, expression, attributes)) in &rules.items {
         let action = match &attributes.action {
             Some(action) => Some(try_map_operations(action, expand)?),
             None => None,
@@ -667,7 +698,7 @@ fn load_in_context(grammar: &Grammar, context: &mut Context<'_>) -> LoadResult<u
         instantiator.rules.set(
             name.clone(),
             Instance {
-                node_kind: name.clone(),
+                node_kind: node_kinds.get(name).unwrap_or(name).clone(),
                 source: name.clone(),
                 expression,
                 action,
