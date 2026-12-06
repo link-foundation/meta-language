@@ -134,6 +134,7 @@ export const ISSUE_195_SOURCES = Object.freeze({
   controlledLanguageIssue: 'https://github.com/link-foundation/meta-language/issues/257',
   linkStructureIssue: 'https://github.com/link-foundation/meta-language/issues/256',
   placeholderVerification: 'https://github.com/link-foundation/meta-language/pull/255#issuecomment-7278398503',
+  pestBuiltInRules: 'https://github.com/link-foundation/meta-language/issues/234',
 });
 
 // The rows the audit of c39470d0 lists as open work.
@@ -1053,6 +1054,44 @@ function buildLarkRegexRequirements(fixtureCatalog) {
   });
 }
 
+function buildPestBuiltInRequirements(fixtureCatalog) {
+  const cases = {
+    ascii: 'Match all predefined ASCII ranges and allow an authored definition to shadow an ASCII rule.',
+    unicode: 'Match Pest general categories, binary properties and scripts over Unicode scalars, including supplementary-plane characters. Allow an authored definition to shadow a Unicode rule.',
+    boundaries: 'Match Pest NEWLINE in its documented order, consume one scalar with ANY, enforce SOI and EOI, and preserve case-insensitive literals.',
+    trivia: 'Apply WHITESPACE and COMMENT at sequence and repetition gaps in Pest order, with inherited atomicity and explicit non-atomic overrides.',
+    errors: 'Report one consistent import error for undefined references and identify unsupported Pest stack constructs during import.',
+  };
+  const fixturePath = 'parity/fixtures/pest-built-in-rules.lino';
+  const runtimes = ['javascript', 'rust'];
+  return Object.entries(cases).map(([group, expectedBehavior]) => {
+    const id = `I195-PEST-BUILT-IN-RULES-${group.toUpperCase()}`;
+    const fixtureId = `pest-built-in-rules:${group}`;
+    fixtureCatalog[fixtureId] = pinnedFixture(fixturePath, group);
+    return requirement({
+      id,
+      source: ISSUE_195_SOURCES.pestBuiltInRules,
+      area: 'grammar-importer',
+      scope: { language: 'Pest', version: '2.9.2', edition: 'Pest Book built-in rules and Unicode 18.0.0',
+        construct: group, aliases: ['peg', 'pest'], extensions: ['.pest'] },
+      expectedBehavior: group === 'errors' ? expectedBehavior : `${expectedBehavior} Preserve matching through Links and Pest round trips.`,
+      requiredRuntimes: runtimes,
+      implementationEntryPoints: {
+        javascript: ['js/src/grammar-importers/pest.js', 'js/src/pest-built-ins.js', 'js/src/grammar-runtime/pest-rules.js'],
+        rust: ['rust/src/grammar/import/pest.rs', 'rust/src/grammar/pest_built_ins.rs', 'rust/src/grammar/feature_runtime/load_pest_rules.rs'],
+      },
+      verifications: runtimes.map(runtime => verification({
+        requirementId: id,
+        runtime,
+        suffix: 'behavior',
+        fixtureIds: [fixtureId],
+        assertions: group === 'errors' ? ['pestImportReportsConsistentDiagnostics']
+          : ['pestMatchesExpectedInputs', 'pestBehaviorSurvivesRoundTrip'],
+      })),
+    });
+  });
+}
+
 function buildPlaceholderVerificationRequirement(fixtureCatalog) {
   const id = 'I195-CI-PLACEHOLDER-VERIFICATION';
   const fixtureId = 'ci-placeholder-verification:workflow';
@@ -1183,6 +1222,7 @@ export async function buildIssue195Manifest(root) {
       },
     }),
     buildPlaceholderVerificationRequirement(fixtureCatalog),
+    ...buildPestBuiltInRequirements(fixtureCatalog),
   ];
   const consumersByRow = downstreamByRow(parseConsumerMatrix(consumerMatrixText));
   for (const entry of requirements) {

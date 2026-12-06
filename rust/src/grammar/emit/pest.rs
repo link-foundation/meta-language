@@ -1,5 +1,6 @@
 use std::fmt::Write as _;
 
+use crate::grammar::pest_built_ins::non_atomic_body;
 use crate::grammar::{CharClassItem, Grammar, GrammarExpr, GrammarFormat, RuleKind};
 
 use super::{
@@ -29,17 +30,25 @@ pub fn emit_pest(grammar: &Grammar) -> Result<(String, EmitReport), GrammarEmitE
         if let Some(doc) = rule.doc() {
             push_doc_lines(&mut lines, doc);
         }
-        if contains_unordered_choice(rule.expr()) {
+        let expression = rule.expr();
+        let non_atomic = non_atomic_body(expression);
+        let expression = non_atomic.unwrap_or(expression);
+        if contains_unordered_choice(expression) {
             lines.push(
                 "// NOTE: unordered choice in source is emitted as ordered pest choice."
                     .to_string(),
             );
         }
-        let body = emitter.emit_expr(rule.expr(), Precedence::Choice)?;
+        let body = emitter.emit_expr(expression, Precedence::Choice)?;
+        let modifier = if non_atomic.is_some() {
+            "!"
+        } else {
+            rule_modifier(rule.kind())
+        };
         lines.push(render_rule_line_with_modifier(
             PEST_RULE_TEMPLATE,
             rule.name(),
-            rule_modifier(rule.kind()),
+            modifier,
             &body,
         ));
     }

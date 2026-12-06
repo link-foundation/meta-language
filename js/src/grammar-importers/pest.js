@@ -7,16 +7,9 @@ import {
   unsupportedError,
 } from './common.js';
 import { decorateGrammar } from '../grammar-decorators.js';
+import { pestStackConstruct } from '../pest-built-ins.js';
 
 const FORMAT = 'peg';
-const PEST_BUILTINS = [
-  'ANY', 'SOI', 'EOI', 'ASCII_DIGIT', 'ASCII_NONZERO_DIGIT', 'ASCII_BIN_DIGIT',
-  'ASCII_OCT_DIGIT', 'ASCII_HEX_DIGIT', 'ASCII_ALPHA_LOWER', 'ASCII_ALPHA_UPPER',
-  'ASCII_ALPHA', 'ASCII_ALPHANUMERIC', 'ASCII', 'NEWLINE',
-  'UNICODE', 'LETTER', 'CASED_LETTER', 'UPPERCASE_LETTER', 'LOWERCASE_LETTER',
-  'TITLECASE_LETTER', 'MODIFIER_LETTER', 'OTHER_LETTER', 'MARK', 'NUMBER',
-  'PUNCTUATION', 'SEPARATOR', 'SYMBOL', 'CONTROL', 'XID_START', 'XID_CONTINUE',
-];
 
 /** Imports pest PEG grammar source into the shared grammar representation. */
 export function importPest(source, options = {}) {
@@ -25,7 +18,7 @@ export function importPest(source, options = {}) {
 
 function readPest(source) {
   const parser = new PestParser(String(source));
-  return grammarFromRules(FORMAT, parser.parseRules(), null, PEST_BUILTINS);
+  return grammarFromRules(FORMAT, parser.parseRules());
 }
 
 class PestParser extends Cursor {
@@ -55,20 +48,25 @@ class PestParser extends Cursor {
       this.skipSpace();
       if (this.eof()) break;
       const name = this.identifier();
+      if (['ANY', 'SOI', 'EOI', '_'].includes(name) || pestStackConstruct(name)) {
+        throw parseError(FORMAT, `reserved rule name ${name}`);
+      }
       if (rules.some((candidate) => candidate.name === name)) {
         throw parseError(FORMAT, `duplicate rule ${name}`);
       }
       this.consume('=');
       this.skipSpace();
       let kind = 'normal';
+      let nonAtomic = false;
       if (['_', '@', '$', '!'].includes(this.peek())) {
         const modifier = this.take();
         kind = { _: 'silent', '@': 'atomic', $: 'token' }[modifier] ?? 'normal';
+        nonAtomic = modifier === '!';
       }
       this.consume('{');
       const expression = this.alternation();
       this.consume('}');
-      rules.push(rule(name, expression, kind));
+      rules.push(rule(name, nonAtomic ? { kind: 'nonAtomicRule', item: expression } : expression, kind));
     }
     return rules;
   }
@@ -134,8 +132,10 @@ class PestParser extends Cursor {
     }
     const name = this.identifier();
     this.skipSpace();
-    if (name === 'PUSH' && this.peek() === '(') throw unsupportedError(FORMAT, 'Push');
+    if (name === 'PUSH_LITERAL' && this.peek() === '(') throw unsupportedError(FORMAT, 'PushLiteral');
     if (name === 'PEEK' && this.peek() === '[') throw unsupportedError(FORMAT, 'PeekSlice');
+    const stack = pestStackConstruct(name);
+    if (stack) throw unsupportedError(FORMAT, stack);
     return name === 'ANY' ? GrammarBuilder.any() : GrammarBuilder.ref(name);
   }
 }

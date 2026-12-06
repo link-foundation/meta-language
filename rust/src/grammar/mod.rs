@@ -38,6 +38,7 @@ mod lexical_forms;
 mod links;
 pub mod merge;
 mod metadata;
+mod pest_built_ins;
 pub mod reverse;
 pub mod round_trip;
 pub mod runtime;
@@ -864,6 +865,9 @@ impl Grammar {
             .collect::<BTreeSet<_>>();
         self.referenced_nonterminals()
             .difference(&defined)
+            .filter(|name| {
+                self.source_format != Some(GrammarFormat::Peg) || !pest_built_ins::contains(name)
+            })
             .cloned()
             .collect()
     }

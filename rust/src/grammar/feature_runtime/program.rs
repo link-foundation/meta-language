@@ -217,6 +217,7 @@ pub(super) enum Target {
 #[derive(Debug)]
 pub(super) enum Expr {
     Empty,
+    InputStart,
     LexicalScope {
         name: Name,
         owner: Name,

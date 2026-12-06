@@ -96,6 +96,10 @@ const certifiedSourceVersions = new Map([
     '31eb5379bb88c05581d453b4ac9ef15177973cce8858f5c9458274a75516c5f7',
     'd995510ca10ffabd8be756085e620113e0790b8ecf22277399ecdd6a6a9806a6',
   ]],
+  ['js/scripts/dependency-inventory-append-history.mjs', [
+    'f8346364aa21ab7b1621db9edc3e7bc26916a0de63ce7c82cfcfbee6c5c1fe4d',
+    '9fded149dcfa533b764eb6436f031ca7748d27c6d1948d03ccea80e4b17dea92',
+  ]],
   ['js/scripts/tooling-frozen-source-history.mjs', [
     '236f80d90e3c247a84bac474256cb7ce8f5488a8aeb95f1eb1951dc3742d5c8a',
     '991e59a4abbbd8a658f527357ec4457e4361bc99cc8dd8f00e946ea0205abc52',
@@ -112,6 +116,7 @@ const certifiedSourceVersions = new Map([
     '9ddc330492e878555f25ed1ec3d6f2c6663db2cba83f4925edb468606a0308c9',
     '7a03f83a828edecb05f0bd77f25c6c9c9654864e2ddf50ecb1052eeeca7144cf',
     'bddf6c7aa98738f5fd301e9c9f53a2c82be978c8f77d71cc291482106c431d9f',
+    'c44466e36db080d451aaa36063d7b2d24105d3689ae9ba5d2cf734049ae29271',
   ]],
   ['parity/fixtures/grammar-selection-diagnostic-order.lino', [
     '88f63f235958da792e4be01fd583c73fdcb372e2f22cd183958f4d3a2d25d38a',
@@ -122,6 +127,7 @@ const certifiedSourceVersions = new Map([
     '38d900a1da3c5dce13a7ac83758867d4163ed6e12711f1990bab92d5d316a651',
     '34a269a3c687ad2661fc0f37df762b383e824194ee50608c990af2d0d0eb9b0b',
     'f2b1565c86adeb09982556cc35e6752ef47d807ff2e20bd35e84461d7737d64f',
+    '7befea7316dedaca95a2948a96c13823e1e79accb81557122b8e4849e849f067',
   ]],
   ['rust/tests/unit/translation_arrays.rs', [
     'a26d9c1f298f37138b82a364b989bc2d502f0f968934f99001f640e95c5086f7',

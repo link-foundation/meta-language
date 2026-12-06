@@ -2346,6 +2346,23 @@ anchors, report UTF-8 byte offsets during import. Native Links preserve the
 executable token and its source spelling. Lark export checks that spelling
 against the current expression before reusing it.
 
+The Pest importer retains built-in references and explicit non-atomic rules
+in Grammar Links. Both runtimes lower referenced built-ins at parser load.
+The Rust membership parser and feature executor reuse the same lowering.
+They share character ranges generated from Pest 2.9.2 and Unicode 18.0.0
+for ASCII rules, Unicode general categories, binary properties, and scripts.
+The binary property `BIDI_MIRRORED` uses Pest's bundled Unicode data and the
+spelling documented in the Pest Book. Local definitions can shadow character
+rules. Input boundaries are zero-width. Undefined references and unsupported
+stack operations fail during import.
+
+When declared, `WHITESPACE` and `COMMENT` match implicitly at sequence and
+repetition gaps. The executor consumes whitespace first and resumes it after
+each comment. Atomic and compound-atomic rules suppress these gaps through
+their calls. An explicit `!` rule restores gaps in its body and in rules that
+inherit its non-atomic context. Pest emission retains the authored modifiers
+and built-in names.
+
 The JavaScript Yacc/Lex draft lowers declared token rules, left and right
 precedence, `%prec`, lexical modes, trivia and supported arithmetic or textual
 actions to shared native Links operations. Rejection actions become explicit

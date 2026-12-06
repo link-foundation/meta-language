@@ -67,12 +67,12 @@ they are.
 | Downloaded generated parser sources | 5 | 5 | 0 | 0 |
 | Vendored runtime | 1 | 0 | 1 | 0 |
 | Downloaded WebAssembly grammars | 60 | 60 | 0 | 0 |
-| Generators | 256 | 255 | 1 | 0 |
+| Generators | 257 | 256 | 1 | 0 |
 | Toolchains and tools | 17 | 15 | 1 | 1 |
 | GitHub Actions | 22 | 22 | 0 | 0 |
 | Build images | 1 | 0 | 1 | 0 |
 | Runners | 3 | 3 | 0 | 0 |
-| Published artifact contents | 98 | 0 | 0 | 98 |
+| Published artifact contents | 99 | 0 | 0 | 99 |
 
 ## JavaScript engines
 
@@ -261,10 +261,10 @@ they are.
 | `once_cell` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.21.4` | transitive |  | 1.21.4 (crates.io, once_cell) | version | current |  |
 | `parking_lot_core` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.9.12` | transitive |  | 0.9.12 (crates.io, parking_lot_core) | version | current |  |
 | `percent-encoding` | `rust/Cargo.lock` | `rust/Cargo.lock` | `2.3.2` | transitive |  | 2.3.2 (crates.io, percent-encoding) | version | current |  |
-| `pest_derive` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `2.9.2` | direct, development | `2.8.6` | 2.9.2 (crates.io, pest_derive) | version | current |  |
+| `pest_derive` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `2.9.2` | direct, development | `=2.9.2` | 2.9.2 (crates.io, pest_derive) | version | current |  |
 | `pest_generator` | `rust/Cargo.lock` | `rust/Cargo.lock` | `2.9.2` | transitive |  | 2.9.2 (crates.io, pest_generator) | version | current |  |
-| `pest_meta` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `2.9.2` | direct, development | `2.8.6` | 2.9.2 (crates.io, pest_meta) | version | current |  |
-| `pest` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `2.9.2` | direct, development | `2.8.6` | 2.9.2 (crates.io, pest) | version | current |  |
+| `pest_meta` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `2.9.2` | direct, development | `=2.9.2` | 2.9.2 (crates.io, pest_meta) | version | current |  |
+| `pest` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `2.9.2` | direct, development | `=2.9.2` | 2.9.2 (crates.io, pest) | version | current |  |
 | `pin-project-lite` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.2.17` | transitive |  | 0.2.17 (crates.io, pin-project-lite) | version | current |  |
 | `platform-data` | `rust/Cargo.lock` | `rust/Cargo.lock` | `2.0.0` | transitive |  | 2.0.0 (crates.io, platform-data) | version | current |  |
 | `platform-mem` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.3.0` | direct, runtime (optional) | `0.3.0` | 0.3.0 (crates.io, platform-mem) | version | current |  |
@@ -803,6 +803,7 @@ they are.
 | `js/scripts/generate-reference-identity-rules.mjs` | `js/scripts/generate-reference-identity-rules.mjs` | `script` |  | derived | current |  |
 | `js/scripts/generate-automated-translation-pause-source-history.mjs` | `js/scripts/generate-automated-translation-pause-source-history.mjs` | `script` |  | derived | current |  |
 | `js/scripts/generate-link-network-vocabulary.mjs` | `js/scripts/generate-link-network-vocabulary.mjs` | `script` |  | derived | current |  |
+| `js/scripts/build-pest-built-ins.mjs` | `js/scripts/build-pest-built-ins.mjs` | `script` |  | derived | current |  |
 
 ## Toolchains and tools
 
@@ -969,6 +970,7 @@ they are.
 | `src/data/controlled-language-russian.lino` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
 | `src/data/link-network-vocabulary.lino` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
 | `src/data/self-description.lino` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
+| `src/data/pest-built-ins.lino` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
 
 ## Behind the current stable release
 

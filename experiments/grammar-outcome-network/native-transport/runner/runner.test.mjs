@@ -99,12 +99,14 @@ test('shared JavaScript dependencies accept qualified releases and refuse every 
   const minorRelease = readRelease('8e7d40e39c95ff4f2cbb6be1f9e35f723040a648');
   const patchRelease = readRelease('9d340618d74c935c9ae4af817fac147b85fdf1e9');
   const secondMinorRelease = readRelease('4080b367e949eacb56de967c2902219cff28abbc');
+  const thirdMinorRelease = readRelease('9d6f3bbfc4f967508350acb79cbac5e4b260bfbf');
   verify(readRelease(overlayPolicy.baseCommit));
   verify(released);
   verify(majorRelease);
   verify(minorRelease);
   verify(patchRelease);
   verify(secondMinorRelease);
+  verify(thirdMinorRelease);
   verifySharedJavaScriptDependencies(repository);
 
   const edit = (file, mutate) => {
@@ -118,10 +120,10 @@ test('shared JavaScript dependencies accept qualified releases and refuse every 
     document.packages[''].version = '1.1.1';
   });
   verify({...patchManifest, [lockfile]: patchLockfile[lockfile]});
-  for (const version of ['2.0.0', '2.0.1', '2.1.0', '2.1.1', '2.1.2', '2.2.0', '2.2.1', '1.1.1-rc.0', '1.1.1\n']) {
+  for (const version of ['2.0.0', '2.0.1', '2.1.0', '2.1.1', '2.1.2', '2.2.0', '2.2.1', '2.3.0', '2.3.1', '1.1.1-rc.0', '1.1.1\n']) {
     assert.throws(() => verify(edit(manifest, document => {document.version = version;})), /uncovered JavaScript package version/u);
   }
-  for (const release of [majorRelease, minorRelease, patchRelease, secondMinorRelease]) {
+  for (const release of [majorRelease, minorRelease, patchRelease, secondMinorRelease, thirdMinorRelease]) {
     for (const file of [manifest, lockfile]) {
       const altered = Buffer.concat([release[file], Buffer.from('\n')]);
       assert.throws(() => verify({...release, [file]: altered}), /uncovered JavaScript package version/u);

@@ -85,6 +85,7 @@ pub const FEATURE_EXPRESSION_FORMS: &[(&str, FormFields)] = &[
     ("longest", &[("items", FieldType::Expressions)]),
     ("token", &[("item", FieldType::Expression)]),
     ("immediateToken", &[("item", FieldType::Expression)]),
+    ("nonAtomicRule", &[("item", FieldType::Expression)]),
     (
         "alias",
         &[("name", FieldType::Name), ("item", FieldType::Expression)],
