@@ -74,6 +74,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+
+## [2.3.1] - 2026-12-06
+
+### Fixed
+
+- Execute Pest's ASCII, newline, input-boundary, and Unicode built-in rules in the JavaScript and Rust parsers. Apply declared whitespace and comments at Pest sequence and repetition gaps, preserve atomicity through rule calls and Links round trips, and report unknown rules and unsupported stack operations during import.
+
 ## [2.3.0] - 2026-12-05
 
 ### Added
