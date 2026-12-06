@@ -40,7 +40,7 @@ fn coverage(projection: &DocumentText, source_length: usize, monotone: bool) {
 }
 
 fn record(requirement_id: &str, fixture_id: &str, assertion: &str, test_name: &str) {
-    observations::record(&observations::Observation {
+    observations::record_in_native_test_artifacts(&observations::Observation {
         requirement_id,
         suffix: "behavior",
         fixture_id,
