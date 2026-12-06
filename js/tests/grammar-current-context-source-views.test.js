@@ -8,6 +8,8 @@ import {GLOBAL_GRAMMAR_CONTEXT_SOURCE_PROFILE,readGlobalGrammarContextSourcePair
 import {captureOutcomeSourceViews,finalizeOutcomeSourceViews,checkOutcomeSourceViews,applyFrozenOutcomeProducerCorrection} from '../../experiments/grammar-outcome-network/native-transport/diagnostic-order/current-source-view.mjs';
 import {OUTCOME_CRATE_ROOT_SOURCE_PROFILE,verifyOutcomeCrateRootSourcePacket,finalizeOutcomeCrateRootSourceView,outcomeCrateRootPath,readOutcomeCrateRootSourcePair,restoreOutcomeCrateRootSource,checkOutcomeCrateRootSourceReceipt} from '../../experiments/grammar-outcome-network/native-transport/diagnostic-order/crate-root-source-view.mjs';
 import {nativeCodecPath,readStructuredScalarPredecessor} from '../../experiments/grammar-outcome-network/native-transport/diagnostic-order/structured-scalar-source-view.mjs';
+import {restoreGrammarSearchSource} from '../../experiments/grammar-outcome-network/native-transport/diagnostic-order/grammar-search-source-view.mjs';
+import {projectHistoricalOutcomeInventory} from '../../experiments/grammar-context-source-metadata/historical-inventory.mjs';
 import {diagnosticOrderDecorator} from '../../experiments/grammar-outcome-network/native-transport/diagnostic-order/decorator.mjs';
 import {javascriptPath,nativePath} from '../../experiments/grammar-outcome-network/native-transport/diagnostic-order/generate.mjs';
 import {readOutcomeInventory} from '../../experiments/grammar-outcome-network/native-transport/wire/generate.mjs';
@@ -20,17 +22,28 @@ import {encodeLinkNetworkBinary,decodeLinkNetworkBinary} from '../src/link-netwo
 const root=fileURLToPath(new URL('../../',import.meta.url));
 let candidate;
 let crateRootCandidate;
+let currentInventory;
+
+function readCurrentInventory() {
+  currentInventory ??= readOutcomeInventory(root);
+  return structuredClone(currentInventory);
+}
+
+function preSearchSource(file) {
+  const source = readFileSync(join(root, file), 'utf8');
+  return restoreGrammarSearchSource(file, source)?.predecessorSource ?? source;
+}
 
 function currentContextInventory() {
   if(candidate)return structuredClone(candidate);
-  const inventory=readOutcomeInventory(root),scratch=mkdtempSync(join(tmpdir(),'meta-language-current-context-'));
+  const inventory=readCurrentInventory(),scratch=mkdtempSync(join(tmpdir(),'meta-language-current-context-'));
   try{
     let size=0;
     for(const file of Object.keys(diagnosticOrderDecorator.baselinePins)){
       // This fixture retains the complete original two-successor source profile.
       const bytes=file===outcomeCrateRootPath?Buffer.from(readOutcomeCrateRootSourcePair().predecessor.source):
         file===nativeCodecPath?Buffer.from(readStructuredScalarPredecessor(file)):
-        [javascriptPath,nativePath].includes(file)?Buffer.from(readGlobalGrammarContextSourcePair(file).successor.source):readFileSync(join(root,file));
+        [javascriptPath,nativePath].includes(file)?Buffer.from(readGlobalGrammarContextSourcePair(file).successor.source):Buffer.from(preSearchSource(file));
       size+=bytes.length;assert.ok(size<=2*1024*1024);
       mkdirSync(dirname(join(scratch,file)),{recursive:true});writeFileSync(join(scratch,file),bytes);
     }
@@ -40,18 +53,51 @@ function currentContextInventory() {
   }finally{rmSync(scratch,{recursive:true,force:true});}
 }
 
+function structuredScalarInventory() {
+  const inventory = readCurrentInventory();
+  const view = inventory.sourceViews;
+  assert.equal(view.schemaVersion, 5);
+  return { ...inventory, sourceViews: view.predecessorView };
+}
+
 function currentCrateRootInventory(){
   if(!crateRootCandidate){
-    const inventory=readOutcomeInventory(root);
-    const view=checkOutcomeSourceViews(inventory,diagnosticOrderDecorator);
+    const inventory=structuredScalarInventory(),view=inventory.sourceViews;
     assert.equal(view.schemaVersion,4);
     crateRootCandidate={...inventory,sourceViews:view.predecessorView};
   }
   return structuredClone(crateRootCandidate);
 }
 
+test('grammar search authenticates all three active source files and retains the complete prior profile', () => {
+  const inventory = readCurrentInventory(), view = inventory.sourceViews;
+  assert.equal(view.schemaVersion, 5);
+  assert.deepEqual(view.historicalPins, inventory.pins);
+  assert.deepEqual(checkOutcomeSourceViews(inventory, diagnosticOrderDecorator), view);
+  const historical = projectHistoricalOutcomeInventory(inventory);
+  assert.equal(historical.sourceViews.schemaVersion, 1);
+  assert.deepEqual(historical.sourceViews.historicalPins, inventory.pins);
+  for (const successor of view.grammarSearchSuccessors) {
+    const { file, currentSource, predecessorSource } = successor;
+    assert.equal(currentSource, readFileSync(join(root, file), 'utf8'));
+    assert.equal(predecessorSource, preSearchSource(file));
+    assert.notEqual(currentSource, predecessorSource);
+    assert.equal(restoreGrammarSearchSource(file, currentSource + '\n'), null);
+  }
+  for (const edit of [
+    (changed) => changed.grammarSearchSuccessors.pop(),
+    (changed) => { changed.grammarSearchSuccessors[0].currentSource += '\n'; },
+    (changed) => { changed.grammarSearchSuccessors[1].predecessorSource += '\n'; },
+    (changed) => { changed.currentPins[0].sha256 = changed.historicalPins[0].sha256; },
+  ]) {
+    const changed = structuredClone(view);
+    edit(changed);
+    assert.throws(() => checkOutcomeSourceViews({ ...inventory, sourceViews: changed }, diagnosticOrderDecorator));
+  }
+});
+
 test('the structured scalar codec keeps all original pins and native numeric conversion owners',()=>{
-  const inventory=readOutcomeInventory(root),view=inventory.sourceViews;
+  const inventory=structuredScalarInventory(),view=inventory.sourceViews;
   assert.equal(view.schemaVersion,4);
   assert.equal(view.predecessorView.schemaVersion,3);
   assert.deepEqual(view.historicalPins,inventory.pins);
@@ -141,7 +187,7 @@ test('current source views refuse changed frozen labels missing owners forged re
 test('current crate root retains complete certified predecessors actual export owners and original context profiles',()=>{
   const pair=readOutcomeCrateRootSourcePair(),original=restoreOutcomeCrateRootSource(outcomeCrateRootPath,pair.predecessor.source);
   assert.equal(original.changed,false);assert.equal(original.receipt,null);
-  const current=restoreOutcomeCrateRootSource(outcomeCrateRootPath,readFileSync(join(root,outcomeCrateRootPath),'utf8'));
+  const current=restoreOutcomeCrateRootSource(outcomeCrateRootPath,preSearchSource(outcomeCrateRootPath));
   assert.equal(current.changed,true);assert.equal(current.predecessor,pair.predecessor.source);assert.equal(current.current,pair.successor.source);
   assert.deepEqual(checkOutcomeCrateRootSourceReceipt(outcomeCrateRootPath,current.current,current.receipt),current.receipt);
   const inventory=currentCrateRootInventory(),view=inventory.sourceViews;

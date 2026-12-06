@@ -10,6 +10,7 @@ import {deriveDiagnosticOrderDecorator,applyDiagnosticOrderDecorator,readJavaScr
 import {finalizeOutcomeSourceViews as finalizePredecessorSourceViews,checkOutcomeSourceViews as checkPredecessorSourceViews,applyFrozenOutcomeProducerCorrection} from './source-view.mjs';
 import {outcomeCrateRootPath,restoreOutcomeCrateRootSource,finalizeOutcomeCrateRootSourceView} from './crate-root-source-view.mjs';
 import {nativeCodecPath,restoreStructuredScalarSource,finalizeStructuredScalarSourceView} from './structured-scalar-source-view.mjs';
+import {restoreGrammarSearchSource,finalizeGrammarSearchSourceView} from './grammar-search-source-view.mjs';
 export {applyFrozenOutcomeProducerCorrection};
 
 const pin=value=>({bytes:Buffer.byteLength(value),sha256:createHash('sha256').update(value).digest('hex')});
@@ -34,22 +35,29 @@ function authenticateCurrentContextDecorator(decorator) {
  * original source profile. Every other historical source pin stays exact. */
 export function captureOutcomeSourceViews(root,decorator) {
   const checked=authenticateCurrentContextDecorator(decorator),historical=new Map();
-  const pins=[],currentPins=[],adaptations=[],contextSuccessors=[],crateRootSuccessors=[];
+  const pins=[],currentPins=[],adaptations=[],contextSuccessors=[],crateRootSuccessors=[],grammarSearchSuccessors=[];
   let structuredScalarSource;
   for(const[file,expected]of Object.entries(outcomeWirePolicy.pins)){
-    const actual=readFileSync(resolve(root,file)),actualPin=pin(actual);let predecessor=actual;
-    if(actualPin.sha256!==expected&&file===outcomeCrateRootPath){
-      const current=restoreOutcomeCrateRootSource(file,actual.toString('utf8'));
+    const actual=readFileSync(resolve(root,file));
+    const search=restoreGrammarSearchSource(file,actual.toString('utf8'));
+    if(search){
+      assert.deepEqual(Buffer.from(search.currentSource),actual,'whole grammar search source is UTF-8');
+      grammarSearchSuccessors.push(search);
+    }
+    const preceding=search?Buffer.from(search.predecessorSource):actual;
+    const precedingPin=pin(preceding);let predecessor=preceding;
+    if(precedingPin.sha256!==expected&&file===outcomeCrateRootPath){
+      const current=restoreOutcomeCrateRootSource(file,preceding.toString('utf8'));
       predecessor=Buffer.from(current.predecessor);
       if(current.changed)crateRootSuccessors.push({file,predecessorSource:current.predecessor,currentSource:current.current,receipt:current.receipt});
     }
-    if(actualPin.sha256!==expected&&file===nativeCodecPath){
-      structuredScalarSource=actual.toString('utf8');
-      assert.deepEqual(Buffer.from(structuredScalarSource),actual,'whole native codec source is UTF-8');
+    if(precedingPin.sha256!==expected&&file===nativeCodecPath){
+      structuredScalarSource=preceding.toString('utf8');
+      assert.deepEqual(Buffer.from(structuredScalarSource),preceding,'whole native codec source is UTF-8');
       predecessor=Buffer.from(restoreStructuredScalarSource(file,structuredScalarSource));
     }
-    if(actualPin.sha256!==expected&&[javascriptPath,nativePath].includes(file)){
-      const context=restoreGlobalGrammarContextSource(file,actual.toString('utf8'));
+    if(precedingPin.sha256!==expected&&[javascriptPath,nativePath].includes(file)){
+      const context=restoreGlobalGrammarContextSource(file,preceding.toString('utf8'));
       predecessor=Buffer.from(context.predecessor);
       if(context.changed)contextSuccessors.push({file,predecessorSource:context.predecessor,currentSource:context.current,receipt:context.receipt});
     }
@@ -65,7 +73,7 @@ export function captureOutcomeSourceViews(root,decorator) {
     assert.equal(pin(original).sha256,expected,'all thirteen original source pins stay exact');
     historical.set(file,original);pins.push({file,...pin(original)});currentPins.push({file,...pin(predecessor)});
   }
-  return{historical,pins,currentPins,adaptations,contextSuccessors,crateRootSuccessors,structuredScalarSource};
+  return{historical,pins,currentPins,adaptations,contextSuccessors,crateRootSuccessors,structuredScalarSource,grammarSearchSuccessors};
 }
 
 function currentContextOwnerProof(successor,predecessorCapture,inputs,declarations) {
@@ -150,12 +158,20 @@ function checkCrateRootSourceViews(inventory,decorator) {
 
 export function finalizeOutcomeSourceViews(capture,inputs,declarations) {
   const predecessor=finalizeCrateRootSourceViews(capture,inputs,declarations);
-  return capture.structuredScalarSource
+  const scalarView=capture.structuredScalarSource
     ?finalizeStructuredScalarSourceView(predecessor,capture.structuredScalarSource):predecessor;
+  return capture.grammarSearchSuccessors?.length
+    ?finalizeGrammarSearchSourceView(scalarView,capture.grammarSearchSuccessors):scalarView;
 }
 
 export function checkOutcomeSourceViews(inventory,decorator) {
   const view=inventory.sourceViews;
+  if(view?.schemaVersion===5){
+    const expected=finalizeGrammarSearchSourceView(view.predecessorView,view.grammarSearchSuccessors);
+    assert.deepEqual(view,expected,'complete predecessor and current grammar search source conservation');
+    checkOutcomeSourceViews({...inventory,sourceViews:view.predecessorView},decorator);
+    return copy(expected);
+  }
   if(view?.schemaVersion!==4)return checkCrateRootSourceViews(inventory,decorator);
   const predecessor=checkCrateRootSourceViews({...inventory,sourceViews:view.predecessorView},decorator);
   const expected=finalizeStructuredScalarSourceView(predecessor,view.structuredScalarSuccessor.currentSource);

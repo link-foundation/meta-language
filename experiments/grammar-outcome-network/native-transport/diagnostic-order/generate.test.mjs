@@ -7,6 +7,7 @@ import {restoreGlobalGrammarContextSource} from '../../../global-grammar-context
 import {readOutcomeInventory} from '../wire/generate.mjs';
 import {authorWireSourceViewEdits,authorBridgeSourceViewEdits,authorRunnerPlanSourceViewEdits,authorRunnerOverlaySourceViewEdits,appendWirePublicationEdits,authorStructuredScalarBridgeEdits,authorStructuredScalarRunnerEdits} from './publication-edits.mjs';
 import {captureOutcomeSourceViews,finalizeOutcomeSourceViews,checkOutcomeSourceViews,applyFrozenOutcomeProducerCorrection} from './source-view.mjs';
+import {restoreGrammarSearchSource} from './grammar-search-source-view.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync,mkdirSync,mkdtempSync,writeFileSync,rmSync} from 'node:fs';
@@ -141,9 +142,11 @@ test('original and current owners are separately authenticated and all selected 
     let total=0;
     for(const file of Object.keys(decorator.baselinePins)) {
       // This original permutation fixture retains its complete original crate root.
+      const actual=readFileSync(join(repository,file),'utf8');
       const bytes=file===outcomeCrateRootPath?Buffer.from(readOutcomeCrateRootSourcePair().predecessor.source):
         file===nativeCodecPath?Buffer.from(readStructuredScalarPredecessor(file)):
-        [javascriptPath,nativePath].includes(file)?Buffer.from(decorator.inputs.find(input=>input.path===file).source):readFileSync(join(repository,file));
+        [javascriptPath,nativePath].includes(file)?Buffer.from(decorator.inputs.find(input=>input.path===file).source):
+        Buffer.from(restoreGrammarSearchSource(file,actual)?.predecessorSource??actual);
       total+=bytes.length;assert.ok(total<=2*1024*1024,'small selected source closure only');
       mkdirSync(dirname(join(scratch,file)),{recursive:true});writeFileSync(join(scratch,file),bytes);
     }
