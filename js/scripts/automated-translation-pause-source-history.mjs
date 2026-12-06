@@ -117,6 +117,7 @@ const certifiedSourceVersions = new Map([
     '7a03f83a828edecb05f0bd77f25c6c9c9654864e2ddf50ecb1052eeeca7144cf',
     'bddf6c7aa98738f5fd301e9c9f53a2c82be978c8f77d71cc291482106c431d9f',
     'c44466e36db080d451aaa36063d7b2d24105d3689ae9ba5d2cf734049ae29271',
+    'b33c456d8d356356f3ad9d0030d697ec43aa531bdb5c3aac214e95f36b93c4f6',
   ]],
   ['parity/fixtures/grammar-selection-diagnostic-order.lino', [
     '88f63f235958da792e4be01fd583c73fdcb372e2f22cd183958f4d3a2d25d38a',
