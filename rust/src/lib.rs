@@ -153,8 +153,9 @@ pub use global_concept_space::{
     global_concept_space_to_links, read_global_concept_space_links, translate_global_construct,
 };
 pub use grammar::feature_runtime::{
-    Ambiguity, FeatureGrammarParser, FeatureParseOptions, GrammarParseError, GrammarResolver,
-    GrammarRuntimeError, GrammarSelection, GrammarSelectionAlternative, LeafText, OperationValue,
+    Ambiguity, FeatureGrammarParser, FeatureParseOptions, GrammarCapture, GrammarMatch,
+    GrammarParseError, GrammarResolver, GrammarRuntimeError, GrammarSearchOptions,
+    GrammarSelection, GrammarSelectionAlternative, LeafText, NetworkGrammarMatch, OperationValue,
     ParseOutcome, ParseRejection, ParseWithGrammarError, SyntaxAttributes, SyntaxTree,
     check_grammar_selection_mapped_tree, compile_feature_grammar, parse_with_grammar,
 };

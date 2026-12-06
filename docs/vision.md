@@ -1832,6 +1832,33 @@ the representation distinguishes:
 - effects;
 - proof universes.
 
+## Grammar search
+
+The compiled grammar parser searches text by probing one selected rule at
+Unicode scalar boundaries in the original input. Assertions, lookahead and
+scanner positions retain that input's context. Generalized matching selects
+the longest eligible result at the earliest start. PEG matching retains its
+ordered result. By default a consuming match advances to its end. Overlapping
+search and empty matches advance by one scalar, with an empty match at the
+end reported once. Search does not perform automatic repair.
+
+Word anchoring excludes endpoints within runs of Unicode letters, marks,
+numbers, connector punctuation and join controls. Both packages use the same
+Links property list and pinned Unicode tables already used by Pest. A match
+contains the original spelling, a concrete syntax tree with byte spans and
+any explicitly mapped source planes. Requested concrete rule names yield
+ordered captures, including repeated occurrences and empty lists for absent
+rules. Match and capture offsets are UTF-16 code units in JavaScript and
+UTF-8 bytes in Rust. Search uses one step budget for the input and retains
+the normal depth and memo limits per attempted start.
+
+Structural link queries can select the root link or a named query capture
+whose text the grammar searches. Each selected link is searched once, in
+query order. Match and capture offsets are local to the selected link's text.
+Text token links use their exact spelling. Source-backed syntax links use
+their owned text when it covers the full span, or select the corresponding
+range in the network's source.
+
 ## Concrete and abstract syntax trees
 
 Default parsing produces a **full lossless concrete syntax tree**. It records:
