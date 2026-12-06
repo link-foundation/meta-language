@@ -95,7 +95,8 @@ export function parseProgrammingLanguage(text, language) {
   }
 
   const parsed = parseGrammarCst(text, canonical);
-  if (text.includes('\0')) {
+  // PDF defines NUL as whitespace and permits it in binary stream data.
+  if (canonical !== 'PDF' && text.includes('\0')) {
     // NUL is prohibited input: the root reports that it contains an error
     // without relabeling the grammar's own nodes as ERROR.
     parsed.tree.flags = new LinkFlags({ ...parsed.tree.flags, hasError: true });

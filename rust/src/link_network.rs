@@ -6,7 +6,7 @@ use links_notation::LiNo;
 
 use crate::configuration::ParseConfiguration;
 use crate::embedded_region_parser;
-use crate::language_catalog::{GrammarProvenance, grammar_provenance};
+use crate::language_catalog::{GrammarProvenance, grammar_provenance, language_entry};
 use crate::language_parser::{BuiltInLanguageParser, LanguageParser};
 use crate::language_profile::LanguageProfile;
 use crate::link_flags::LinkFlags;
@@ -306,7 +306,8 @@ impl LinkNetwork {
     #[must_use]
     pub fn parse(text: &str, language: &str, configuration: ParseConfiguration) -> Self {
         let mut network = BuiltInLanguageParser.parse_source(text, language, configuration);
-        if text.contains('\0') {
+        // PDF defines NUL as whitespace and permits it in binary stream data.
+        if text.contains('\0') && language_entry(language).is_none_or(|entry| entry.name != "PDF") {
             let retained = network.reconstruct_text();
             if text.starts_with(&retained) && retained.len() < text.len() {
                 let span = SourceSpan::new(
