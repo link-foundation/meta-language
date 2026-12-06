@@ -281,6 +281,11 @@ const EXPORTS: &[(&str, &str, &str)] = &[
         "function",
     ),
     (
+        "checkLanguageAvailability",
+        "language_catalog::check_language_availability",
+        "function",
+    ),
+    (
         "checkNativeGrammarConcepts",
         "check_native_grammar_concepts",
         "function",

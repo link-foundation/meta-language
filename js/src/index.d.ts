@@ -448,6 +448,15 @@ export function languageCandidatesForPath(path: string): string[];
 export function languageForPath(path: string): string | undefined;
 export function grammarProvenance(language: string): readonly GrammarProvenance[];
 
+export interface LanguageAvailability {
+  readonly name: string;
+  readonly available: boolean;
+  readonly unavailableGrammarIds: readonly string[];
+}
+
+/** Checks the default parser assets for a catalog language or alias. */
+export function checkLanguageAvailability(language: string): LanguageAvailability | undefined;
+
 /** Whether a canonical name is a concept (a noun phrase) or an operation (a verb phrase). */
 export type ConceptRole = 'concept' | 'operation';
 

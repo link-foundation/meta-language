@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::PathBuf;
 
+use meta_language::language_catalog::check_language_availability;
 use meta_language::{
     LinkNetwork, LinkType, ParseConfiguration, canonical_language_name, grammar_provenance,
     language_candidates_for_path, language_catalog, language_entry, language_for_path,
@@ -8,6 +9,8 @@ use meta_language::{
 };
 use serde_json::Value;
 use sha2::{Digest, Sha256};
+
+use super::issue_195_observations::{Observation, record_in_native_test_artifacts};
 
 fn repository_file(path: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -98,6 +101,35 @@ fn every_inventory_name_and_alias_resolves_case_insensitively() {
         }
     }
     assert_eq!(canonical_language_name("klingon"), None);
+}
+
+#[test]
+fn compiled_default_grammar_availability_resolves_catalog_aliases() {
+    for language in inventory()["languages"].as_array().expect("languages") {
+        let name = language["name"].as_str().expect("name");
+        let mut aliases = strings(&language["aliases"]);
+        aliases.push(name.to_string());
+        for alias in aliases {
+            let availability = check_language_availability(&alias.to_uppercase())
+                .expect("registered language availability");
+            assert_eq!(availability.name, name);
+            assert!(availability.available, "{alias}: {availability:?}");
+            assert!(availability.unavailable_grammar_ids.is_empty());
+        }
+    }
+    assert_eq!(check_language_availability("unknown-grammar"), None);
+
+    record_in_native_test_artifacts(&Observation {
+        requirement_id: "I195-DEFAULT-GRAMMAR-AVAILABILITY",
+        suffix: "behavior",
+        fixture_id: "runtime-grammars:catalog",
+        fixture_file: "parity/language-grammar-inventory.lino",
+        assertions: &[
+            "catalogAvailabilityResolvesAliases",
+            "linkedDefaultGrammarsAvailable",
+        ],
+        test_name: "compiled_default_grammar_availability_resolves_catalog_aliases",
+    });
 }
 
 #[test]

@@ -421,6 +421,14 @@ const nativeRuleConcepts = (text) => [...text.matchAll(/^\(rule ([a-z0-9_]+) [^\
  */
 const BASE_NAME_INVENTORIES = Object.freeze([
   {
+    inventory: 'default parser availability',
+    files: ['js/src/programming-language-parser.js', 'js/src/index.d.ts', 'rust/src/language_catalog.rs'],
+    extract: (text) => captures(text, /^(?:export (?:function|interface)|pub (?:fn|struct)) (checkLanguageAvailability|check_language_availability|LanguageAvailability)\b/gmu)
+      .map((name) => name.replace(/([a-z])([A-Z])/gu, '$1-$2').replaceAll('_', '-').toLowerCase()),
+    recordOf: (name) => name === 'language-availability'
+      ? 'catalog.language-availability' : 'catalog.check-language-availability',
+  },
+  {
     inventory: 'ordered link structure operations',
     files: ['js/src/network.js', 'rust/src/link_network.rs', 'rust/src/link_network/structure.rs', 'rust/src/lino_serialization.rs'],
     extract: (text) => captures(text, /^  (?:static |  pub fn )?(structuralIdentity|structural_identity|findStructuralLink|find_structural_link|insertStructuralLink|insert_structural_link|selfDescribing|self_describing|self_describing_archive|insertStructuralFieldRelation|insert_structural_field|to_lino_with_named_identifiers)\(/gmu)
