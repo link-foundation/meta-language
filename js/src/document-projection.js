@@ -137,8 +137,8 @@ export function parseDocumentPackage(network, source, bytes, language) {
     }
     const segments = projection.map(({ text, range }) => ({ text, range,
       origin: { name: part.name, start: range.start, end: range.end } }));
-    insertText(network, partLink, 'DOCX', segments, ({ start, end }) => part.direct
-      ? byteSpan(part.start + start, part.start + end) : byteSpan(part.start, part.end));
+    insertText(network, partLink, 'DOCX', segments, ({ start, end }) => part.textStart === undefined
+      ? byteSpan(part.start, part.end) : byteSpan(part.textStart + start, part.textStart + end));
     previousPart = part;
   }
   return network;

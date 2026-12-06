@@ -255,7 +255,12 @@ fn docx_visible_text_links_stored_and_deflated_parts() {
         .iter()
         .map(|name| name.as_str().unwrap())
         .collect();
-    for variant in ["stored", "deflated"] {
+    for (variant, direct) in [
+        ("stored", true),
+        ("deflated", false),
+        ("utf8Bom", true),
+        ("utf16", false),
+    ] {
         let source = bytes(string(docx, variant));
         let network =
             LinkNetwork::parse_document_bytes(&source, "DOCX", ParseConfiguration::default())
@@ -285,8 +290,12 @@ fn docx_visible_text_links_stored_and_deflated_parts() {
         assert_eq!(origin.name, "word/document.xml");
         assert_eq!(&markup[origin.start..origin.end], "Café ");
         let part_bytes = &source[first.source_start..first.source_end];
-        if variant == "stored" {
+        if direct {
             assert_eq!(part_bytes, "Café ".as_bytes());
+        } else {
+            assert!(part_bytes.len() > origin.end - origin.start);
+        }
+        if variant == "stored" {
             let central_directory = source
                 .windows(4)
                 .position(|signature| signature == b"PK\x01\x02")
@@ -297,8 +306,6 @@ fn docx_visible_text_links_stored_and_deflated_parts() {
                 meta_language::parse_docx_package(&source[..central_directory]),
                 formatted
             );
-        } else {
-            assert!(part_bytes.len() > origin.end - origin.start);
         }
         let mut linked_trees: Vec<_> = network
             .links()

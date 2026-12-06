@@ -134,6 +134,8 @@ const relatedEntries = [
   ['text/bottom.xml', entries[3][1]],
   ['text/notes.xml', entries[4][1]],
 ];
+const withMainMarkup = (markup) => entries.map(([name, text]) =>
+  [name, name === 'word/document.xml' ? markup : text]);
 
 function zip(method, entries) {
   const local = [];
@@ -193,5 +195,7 @@ writeProjectData(new URL('../../parity/fixtures/document-text.lino', import.meta
   pdf: { bytes: pdf(pdfObjects).toString('hex'), text: 'ΩAB🚀fi\ncafé noir\nplain\n€✁', disabled: 'plain\n€✁', malformed: '%PDF-1.7\n1 0 obj\n(ab\0d)\n%%EOF\n',
     optionalFilters: optionalFilters.toString('hex'), optionalText: 'Hex\nASCII85\nLZW',
     objectStream: Buffer.from(objectStreamPdf).toString('hex'), objectStreamText },
-  docx: { stored: zip(0, entries), deflated: zip(8, entries), relocated: zip(8, relatedEntries), text: `${text}\nHeader\nFooter\nFootnote`, parts: entries.map(([name]) => name), markup: main, markupText: text },
+  docx: { stored: zip(0, entries), deflated: zip(8, entries), relocated: zip(8, relatedEntries),
+    utf8Bom: zip(0, withMainMarkup(`\ufeff${main}`)), utf16: zip(0, withMainMarkup(Buffer.from(`\ufeff${main}`, 'utf16le'))),
+    text: `${text}\nHeader\nFooter\nFootnote`, parts: entries.map(([name]) => name), markup: main, markupText: text },
 });

@@ -347,10 +347,10 @@ pub(crate) fn parse_document_package(bytes: &[u8], language: &str) -> LinkNetwor
                 start: segment.source.start(),
                 end: segment.source.end(),
             });
-            segment.source = if part.direct {
+            segment.source = if let Some(text_start) = part.text_start {
                 ByteRange::new(
-                    part.start + segment.source.start(),
-                    part.start + segment.source.end(),
+                    text_start + segment.source.start(),
+                    text_start + segment.source.end(),
                 )
             } else {
                 whole

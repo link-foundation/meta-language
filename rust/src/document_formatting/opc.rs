@@ -175,7 +175,7 @@ pub(crate) struct DocumentPart<'a> {
     pub text: String,
     pub start: usize,
     pub end: usize,
-    pub direct: bool,
+    pub text_start: Option<usize>,
 }
 
 pub(crate) fn package_relationships<'part, 'name>(
@@ -250,13 +250,18 @@ pub(crate) fn read_document_package(bytes: &[u8]) -> Option<Vec<DocumentPart<'_>
         if decoded.len() != entry.size || crc32(&decoded) != entry.checksum {
             return None;
         }
-        let (text, utf8) = decode_xml(&decoded)?;
+        let (text, byte_offset) = decode_xml(&decoded)?;
+        let text_start = if entry.method == 0 {
+            byte_offset.map(|offset| entry.start + offset)
+        } else {
+            None
+        };
         parts.push(DocumentPart {
             name,
             text,
             start: entry.start,
             end: entry.end,
-            direct: entry.method == 0 && utf8 && !decoded.starts_with(&[0xEF, 0xBB, 0xBF]),
+            text_start,
         });
     }
     (cursor == end && names.contains("[Content_Types].xml")).then_some(parts)
@@ -349,13 +354,21 @@ fn read_entry(
     })
 }
 
-fn decode_xml(bytes: &[u8]) -> Option<(String, bool)> {
+fn decode_xml(bytes: &[u8]) -> Option<(String, Option<usize>)> {
     let (little_endian, body) = match bytes {
         [0xFF, 0xFE, body @ ..] => (true, body),
         [0xFE, 0xFF, body @ ..] => (false, body),
         [b'<', 0, ..] => (true, bytes),
         [0, b'<', ..] => (false, bytes),
-        _ => return Some((std::str::from_utf8(bytes).ok()?.to_owned(), true)),
+        _ => {
+            let (body, byte_offset) = bytes
+                .strip_prefix(&[0xEF, 0xBB, 0xBF])
+                .map_or((bytes, 0), |body| (body, 3));
+            return Some((
+                std::str::from_utf8(body).ok()?.to_owned(),
+                Some(byte_offset),
+            ));
+        }
     };
     if !body.len().is_multiple_of(2) {
         return None;
@@ -370,7 +383,7 @@ fn decode_xml(bytes: &[u8]) -> Option<(String, bool)> {
     });
     String::from_utf16(&units.collect::<Vec<_>>())
         .ok()
-        .map(|text| (text, false))
+        .map(|text| (text, None))
 }
 
 // --- little-endian helpers -------------------------------------------------

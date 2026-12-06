@@ -58,10 +58,11 @@ export function readDocumentPackage(bytes) {
     const encoded = bytes.subarray(payload, payloadEnd);
     const content = decodePart(encoded, method, size);
     if (content === null || crc32(content) !== checksum) return null;
-    const text = decodeXml(content);
-    if (text === null) return null;
+    const decoded = decodeXml(content);
+    if (decoded === null) return null;
     decodedBytes += size;
-    parts.push({ name, text, start: payload, end: payloadEnd, direct: method === 0 && !text.startsWith('\ufeff') && content.length === new TextEncoder().encode(text).length });
+    parts.push({ name, text: decoded.text, start: payload, end: payloadEnd,
+      textStart: method === 0 && decoded.byteOffset !== undefined ? payload + decoded.byteOffset : undefined });
   }
   return cursor === end && names.has('[Content_Types].xml') ? parts : null;
 }
@@ -82,7 +83,9 @@ function decodeXml(bytes) {
   if ((bytes[0] === 255 && bytes[1] === 254) || (bytes[0] === 60 && bytes[1] === 0)) encoding = 'utf-16le';
   if ((bytes[0] === 254 && bytes[1] === 255) || (bytes[0] === 0 && bytes[1] === 60)) encoding = 'utf-16be';
   try {
-    return (encoding ? new TextDecoder(encoding, { fatal: true }) : utf8).decode(bytes);
+    if (encoding) return { text: new TextDecoder(encoding, { fatal: true }).decode(bytes) };
+    const byteOffset = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0;
+    return { text: utf8.decode(bytes.subarray(byteOffset)), byteOffset };
   } catch {
     return null;
   }

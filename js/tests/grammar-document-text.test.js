@@ -103,8 +103,8 @@ test('PDF extracts mapped show-text operators from ordered page streams and reta
 });
 
 test('stored and deflated DOCX packages expose related parts and preserve binary source', (context) => {
-  const { stored, deflated, text, parts, markup, markupText } = fixture.docx;
-  for (const [hex, compressed] of [[stored, false], [deflated, true]]) {
+  const { stored, deflated, utf8Bom, utf16, text, parts, markup, markupText } = fixture.docx;
+  for (const [hex, direct] of [[stored, true], [deflated, false], [utf8Bom, true], [utf16, false]]) {
     const bytes = fromHex(hex);
     const network = LinkNetwork.parseDocumentBytes(bytes, 'DOCX');
     assert.deepEqual(network.reconstructBytes(), bytes);
@@ -120,8 +120,8 @@ test('stored and deflated DOCX packages expose related parts and preserve binary
     assert.equal(first.origin.name, 'word/document.xml');
     assert.equal(Buffer.from(utf8(markup).slice(first.origin.start, first.origin.end)).toString(), 'Café ');
     const source = bytes.slice(first.sourceStart, first.sourceEnd);
-    if (compressed) assert.ok(source.length > first.origin.end - first.origin.start);
-    else assert.equal(Buffer.from(source).toString(), 'Café ');
+    if (direct) assert.equal(Buffer.from(source).toString(), 'Café ');
+    else assert.ok(source.length > first.origin.end - first.origin.start);
     const linkedTrees = kinds(network, LinkType.Semantic, 'document')
       .flatMap((link) => link.references().map((id) => network.link(id).metadata()))
       .filter(({ term }) => term === 'document part').map(({ definition }) => definition).sort();
