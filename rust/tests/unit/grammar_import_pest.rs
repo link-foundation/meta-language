@@ -402,7 +402,7 @@ fn pest_unicode_rule_inventory_and_range_edges_match_upstream() {
             [bound.saturating_sub(1), bound]
         });
         for character in samples
-            .chain([0, 0x41, 0x450, 0x4e2d, 0x1f600, 0x10ffff])
+            .chain([0, 0x41, 0x450, 0x4e2d, 0x1f600, 0x0010_ffff])
             .filter_map(char::from_u32)
         {
             let mut bytes = [0; 4];
