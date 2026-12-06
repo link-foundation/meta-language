@@ -60,10 +60,20 @@ fn with_separator(
     }
 }
 
-pub(super) fn lower(
-    rules: &Rules,
+pub(super) fn lower_rules(
+    rules: &mut Rules,
     external: &HashMap<String, usize>,
-) -> (Rules, HashMap<String, String>) {
+    peg_source: bool,
+) -> HashMap<String, String> {
+    if !peg_source {
+        return HashMap::new();
+    }
+    let (lowered, node_kinds) = lower(rules, external);
+    *rules = lowered;
+    node_kinds
+}
+
+fn lower(rules: &Rules, external: &HashMap<String, usize>) -> (Rules, HashMap<String, String>) {
     let mut trivia = trivia_rule_names().map(|name| rules.contains(name).then_some(name));
     let whitespace = trivia.next().flatten();
     let comment = trivia.next().flatten();
@@ -116,10 +126,10 @@ pub(super) fn lower(
 fn separator_expression(whitespace: Option<&str>, comment: Option<&str>) -> Option<GrammarExpr> {
     let whitespace = whitespace.map(|name| GrammarExpr::zero_or_more(reference(name)));
     if let Some(comment) = comment {
-        let unit = match &whitespace {
-            Some(run) => GrammarExpr::sequence([reference(comment), run.clone()]),
-            None => reference(comment),
-        };
+        let unit = whitespace.as_ref().map_or_else(
+            || reference(comment),
+            |run| GrammarExpr::sequence([reference(comment), run.clone()]),
+        );
         let comments = GrammarExpr::zero_or_more(unit);
         return Some(match whitespace {
             Some(run) => GrammarExpr::sequence([run, comments]),

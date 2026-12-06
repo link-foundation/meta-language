@@ -417,13 +417,13 @@ fn pest_unicode_rule_inventory_and_range_edges_match_upstream() {
     }
 }
 
+#[derive(pest_derive::Parser)]
+#[grammar = "tests/fixtures/grammar/peg/implicit-trivia.pest"]
+struct NativePest;
+
 #[test]
 fn pest_trivia_matches_native_pest_through_atomic_calls_and_repetition() {
     use pest::Parser as _;
-
-    #[derive(pest_derive::Parser)]
-    #[grammar = "tests/fixtures/grammar/peg/implicit-trivia.pest"]
-    struct NativePest;
 
     let source = include_str!("../fixtures/grammar/peg/implicit-trivia.pest");
     let grammar = import_pest(source).expect("Pest grammar imports");

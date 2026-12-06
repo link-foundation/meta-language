@@ -30,8 +30,9 @@ pub fn emit_pest(grammar: &Grammar) -> Result<(String, EmitReport), GrammarEmitE
         if let Some(doc) = rule.doc() {
             push_doc_lines(&mut lines, doc);
         }
-        let non_atomic = non_atomic_body(rule.expr());
-        let expression = non_atomic.unwrap_or(rule.expr());
+        let expression = rule.expr();
+        let non_atomic = non_atomic_body(expression);
+        let expression = non_atomic.unwrap_or(expression);
         if contains_unordered_choice(expression) {
             lines.push(
                 "// NOTE: unordered choice in source is emitted as ordered pest choice."

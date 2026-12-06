@@ -606,7 +606,7 @@ fn nesting_extras(
 
 fn load_in_context(grammar: &Grammar, context: &mut Context<'_>) -> LoadResult<usize> {
     let source_grammar = grammar;
-    let resolved = resolve_imports(grammar, context, &[])?;
+    let mut resolved = resolve_imports(grammar, context, &[])?;
     let lexical_sources = lexical::read_lexers(&resolved)?;
     let macros = &resolved.macros;
     let expand = |expr: &GrammarExpr| expand_macros(expr, macros, &mut Vec::new());
@@ -632,16 +632,9 @@ fn load_in_context(grammar: &Grammar, context: &mut Context<'_>) -> LoadResult<u
     let mut modes: HashSet<String> = HashSet::from(["default".to_owned()]);
     modes.extend(resolved.modes.iter().cloned());
 
-    let (lowered, node_kinds);
-    let rules = if resolved.peg_source {
-        (lowered, node_kinds) = pest_rules::lower(&resolved.rules, &external);
-        &lowered
-    } else {
-        node_kinds = HashMap::new();
-        &resolved.rules
-    };
+    let node_kinds = pest_rules::lower_rules(&mut resolved.rules, &external, resolved.peg_source);
     let mut sources = Ordered::new();
-    for (name, (kind, expression, attributes)) in &rules.items {
+    for (name, (kind, expression, attributes)) in &resolved.rules.items {
         let action = match &attributes.action {
             Some(action) => Some(try_map_operations(action, expand)?),
             None => None,
