@@ -117,6 +117,7 @@ const certifiedSourceVersions = new Map([
     '7a03f83a828edecb05f0bd77f25c6c9c9654864e2ddf50ecb1052eeeca7144cf',
     'bddf6c7aa98738f5fd301e9c9f53a2c82be978c8f77d71cc291482106c431d9f',
     'c44466e36db080d451aaa36063d7b2d24105d3689ae9ba5d2cf734049ae29271',
+    '132b4a9489d0e37e695c542dd05c285802eac0d578741ade18f7bca2c9e94239',
   ]],
   ['parity/fixtures/grammar-selection-diagnostic-order.lino', [
     '88f63f235958da792e4be01fd583c73fdcb372e2f22cd183958f4d3a2d25d38a',
@@ -128,6 +129,8 @@ const certifiedSourceVersions = new Map([
     '34a269a3c687ad2661fc0f37df762b383e824194ee50608c990af2d0d0eb9b0b',
     'f2b1565c86adeb09982556cc35e6752ef47d807ff2e20bd35e84461d7737d64f',
     '7befea7316dedaca95a2948a96c13823e1e79accb81557122b8e4849e849f067',
+    '4532b40b7b36d3bc013a0ffc1dc8e3c33602dc313a2b1dff4ffcac7949ada3e0',
+    'c52e95bdc9f65b4b02eed567dad29b95c769dfaf2a90cc37b315774748d9f20e',
   ]],
   ['rust/tests/unit/translation_arrays.rs', [
     'a26d9c1f298f37138b82a364b989bc2d502f0f968934f99001f640e95c5086f7',
