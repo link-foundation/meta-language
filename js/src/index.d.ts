@@ -1116,11 +1116,34 @@ export function constructProgramFromFragments(
 /** A reference is its name; a link is its name or null followed by its values. */
 export type LinksNotationReading = string | [string | null, ...LinksNotationReading[]];
 
+export interface DocumentTextOptions {
+  blockSeparator?: string;
+  collapseWhitespace?: boolean;
+  decodeEntities?: boolean;
+  nbsp?: 'keep' | 'space';
+  listBullet?: string;
+}
+
+export interface DocumentTextProjection {
+  text: string;
+  /** Half-open UTF-8 output and source byte intervals, in output order. */
+  map: {
+    textStart: number;
+    textEnd: number;
+    sourceStart: number;
+    sourceEnd: number;
+    /** Decoded part or stream coordinates when available. */
+    origin?: { name: string; start: number; end: number };
+  }[];
+}
+
 export class LinkNetwork {
   constructor();
   static selfDescribing(options?: { legacyArchive?: boolean }): LinkNetwork;
   selfDescriptionText(): string;
   static parse(text: string, language: string, configuration?: ParseConfiguration): LinkNetwork;
+  static parseDocumentBytes(bytes: Uint8Array, language: string, configuration?: ParseConfiguration): LinkNetwork;
+  visibleText(options?: DocumentTextOptions): DocumentTextProjection;
   static parseLinksNotation(
     text: string,
     configuration?: ParseConfiguration,
@@ -1228,6 +1251,7 @@ export class ParseConfiguration {
     triviaAttachmentPolicy?: string;
     regionDetectionPolicy?: RegionDetectionPolicyValue;
     accessMode?: string;
+    decodeDocumentStreams?: boolean;
     embeddedRegionDepthLimit?: number;
     embeddedRegionCountLimit?: number;
     embeddedRegionByteLimit?: number;
@@ -1235,6 +1259,7 @@ export class ParseConfiguration {
   readonly triviaAttachmentPolicy: string;
   readonly regionDetectionPolicy: RegionDetectionPolicyValue;
   readonly accessMode: string;
+  readonly decodeDocumentStreams: boolean;
   /** Adapter traversal bounds, independent of each grammar parser's budgets. */
   readonly embeddedRegionDepthLimit: number;
   readonly embeddedRegionCountLimit: number;
@@ -1244,6 +1269,7 @@ export class ParseConfiguration {
   withRegionDetectionPolicy(policy: RegionDetectionPolicyValue): ParseConfiguration;
   with_region_detection_policy(policy: RegionDetectionPolicyValue): ParseConfiguration;
   withAccessMode(mode: string): ParseConfiguration;
+  withDocumentStreamDecoding(enabled: boolean): ParseConfiguration;
   withEmbeddedRegionLimits(limits?: EmbeddedRegionLimits): ParseConfiguration;
 }
 
