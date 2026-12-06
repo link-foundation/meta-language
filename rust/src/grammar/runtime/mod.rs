@@ -8,8 +8,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use super::feature_runtime::{PestRuleExpressions, pest_rule_expressions};
-use super::pest_built_ins::{INPUT_START_FORM, non_atomic_body};
+use super::pest_built_ins::{INPUT_START_FORM, PestRuleExpressions, non_atomic_body};
 use crate::grammar::inference::eval::MembershipOracle;
 use crate::grammar::{CharClassItem, Grammar, GrammarExpr, GrammarFormat};
 use crate::line_index::LineIndex;
@@ -58,7 +57,7 @@ impl GrammarParser {
         let diagnostics = validate_grammar(&grammar);
         let pest_rules = (diagnostics.is_empty()
             && grammar.source_format() == Some(GrammarFormat::Peg))
-        .then(|| pest_rule_expressions(&grammar));
+        .then(|| grammar.pest_rule_expressions());
         Self {
             grammar,
             diagnostics,

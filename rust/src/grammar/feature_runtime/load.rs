@@ -103,27 +103,6 @@ impl<T> Ordered<T> {
     }
 }
 
-pub(in crate::grammar) type PestRuleExpressions = HashMap<String, (String, GrammarExpr)>;
-
-pub(in crate::grammar) fn pest_rule_expressions(grammar: &Grammar) -> PestRuleExpressions {
-    let mut rules = Ordered::new();
-    for rule in grammar.rules() {
-        rules.set(
-            rule.name.clone(),
-            (rule.kind, rule.expr.clone(), rule.attributes.clone()),
-        );
-    }
-    let (lowered, node_kinds) = pest_rules::lower(&rules, &HashMap::new());
-    lowered
-        .items
-        .into_iter()
-        .map(|(name, (_, body, _))| {
-            let original = node_kinds.get(&name).unwrap_or(&name).clone();
-            (name, (original, body))
-        })
-        .collect()
-}
-
 /// The form `head` when `expr` is one.
 pub(super) fn form_of<'a>(expr: &'a GrammarExpr, head: &str) -> Option<&'a FeatureForm> {
     match expr {
@@ -587,7 +566,7 @@ fn nesting_extras(
                 targets(item, found);
                 targets(synchronize, found);
             }
-            Expr::Empty | Expr::LexicalToken { .. } | Expr::Terminal { .. } => {}
+            Expr::Empty | Expr::InputStart | Expr::LexicalToken { .. } | Expr::Terminal { .. } => {}
         }
     }
     let mut nesting = HashSet::new();

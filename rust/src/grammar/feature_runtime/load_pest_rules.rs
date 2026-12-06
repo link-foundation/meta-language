@@ -3,10 +3,33 @@
 use std::collections::HashMap;
 
 use super::{Ordered, map_children_mut};
-use crate::grammar::pest_built_ins::{expression, non_atomic_body, trivia_rule_names};
-use crate::grammar::{GrammarExpr, RuleAttributes, RuleKind};
+use crate::grammar::pest_built_ins::{
+    PestRuleExpressions, expression, non_atomic_body, trivia_rule_names,
+};
+use crate::grammar::{Grammar, GrammarExpr, RuleAttributes, RuleKind};
 
 type Rules = Ordered<(RuleKind, GrammarExpr, RuleAttributes)>;
+
+impl Grammar {
+    pub(in crate::grammar) fn pest_rule_expressions(&self) -> PestRuleExpressions {
+        let mut rules = Rules::new();
+        for rule in self.rules() {
+            rules.set(
+                rule.name.clone(),
+                (rule.kind, rule.expr.clone(), rule.attributes.clone()),
+            );
+        }
+        let (lowered, node_kinds) = lower(&rules, &HashMap::new());
+        lowered
+            .items
+            .into_iter()
+            .map(|(name, (_, body, _))| {
+                let original = node_kinds.get(&name).unwrap_or(&name).clone();
+                (name, (original, body))
+            })
+            .collect()
+    }
+}
 
 fn reference(name: &str) -> GrammarExpr {
     GrammarExpr::NonTerminal(name.to_owned())

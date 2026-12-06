@@ -1,12 +1,13 @@
 //! Built-in rule definitions shared with the JavaScript Pest importer.
 
-use std::sync::LazyLock;
+use std::{collections::HashMap, sync::LazyLock};
 
 use serde_json::Value;
 
 use super::{CharClassItem, FeatureExpr, FeatureForm, FieldValue, GrammarExpr};
 
 pub(super) const INPUT_START_FORM: &str = "pestInputStart";
+pub(super) type PestRuleExpressions = HashMap<String, (String, GrammarExpr)>;
 
 static DEFINITIONS: LazyLock<Value> = LazyLock::new(|| {
     crate::read_structured_data_lino(include_str!("../data/pest-built-ins.lino"))
