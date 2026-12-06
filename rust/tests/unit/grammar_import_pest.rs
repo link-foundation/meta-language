@@ -5,7 +5,7 @@ use meta_language::{
 };
 use serde::Deserialize;
 
-use crate::issue_195_observations::{Observation, record};
+use crate::issue_195_observations::{Observation, record_in_native_test_artifacts};
 
 #[test]
 fn imports_arithmetic_pest_fixture() {
@@ -339,7 +339,7 @@ fn pest_built_in_behavior_survives_round_trips() {
                 }
             }
         }
-        record(&Observation {
+        record_in_native_test_artifacts(&Observation {
             requirement_id: &format!("I195-PEST-BUILT-IN-RULES-{}", group.to_ascii_uppercase()),
             suffix: "behavior",
             fixture_id: &format!("pest-built-in-rules:{group}"),
@@ -373,7 +373,7 @@ fn pest_reports_unknown_rules_and_unsupported_stacks_during_import() {
             case.grammar
         );
     }
-    record(&Observation {
+    record_in_native_test_artifacts(&Observation {
         requirement_id: "I195-PEST-BUILT-IN-RULES-ERRORS",
         suffix: "behavior",
         fixture_id: "pest-built-in-rules:errors",
