@@ -1,4 +1,6 @@
-use meta_language::{DocumentText, DocumentTextOptions, LinkNetwork, LinkType, ParseConfiguration};
+use meta_language::{
+    BlockNode, DocumentText, DocumentTextOptions, LinkId, LinkNetwork, LinkType, ParseConfiguration,
+};
 use serde_json::Value;
 
 use super::super::{issue_195_observations as observations, project_data};
@@ -188,7 +190,7 @@ fn pdf_visible_text_decodes_fonts_and_preserves_binary_source() {
         opt_out.visible_text(DocumentTextOptions::default()).text,
         string(pdf, "disabled")
     );
-    assert!(derived(&opt_out).is_empty());
+    assert_eq!(derived(&opt_out), [] as [LinkId; 0]);
     assert_eq!(opt_out.reconstruct_bytes(), source);
     let damaged = LinkNetwork::parse(
         string(pdf, "malformed"),
@@ -324,7 +326,7 @@ fn docx_visible_text_links_stored_and_deflated_parts() {
                 .position(|signature| signature == b"PK\x01\x02")
                 .unwrap();
             let formatted = meta_language::parse_docx_package(&source);
-            assert!(!formatted.blocks.is_empty());
+            assert_ne!(formatted.blocks, [] as [BlockNode; 0]);
             assert_eq!(
                 meta_language::parse_docx_package(&source[..central_directory]),
                 formatted
