@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use meta_language::{
-    ByteRange, FeatureParseOptions, GrammarCapture, GrammarSearchOptions, LinkMetadata,
+    ByteRange, FeatureParseOptions, GrammarCapture, GrammarSearchOptions, LinkFlags, LinkMetadata,
     LinkNetwork, LinkQuery, LinkType, ParseWithGrammarError, Point, SourceSpan,
     compile_feature_grammar, import_ebnf, import_pest, parse_grammar_links,
 };
@@ -35,6 +35,8 @@ struct SearchFixture {
     captured: Option<Vec<BTreeMap<String, Vec<Span>>>>,
     #[serde(default)]
     spanned: bool,
+    #[serde(rename = "missingSuffix")]
+    missing_suffix: Option<String>,
 }
 
 fn observed_span(source: &str, start: usize, end: usize, text: String) -> Span {
@@ -114,7 +116,20 @@ fn grammar_search_uses_shared_source_and_network_fixtures() {
                     if let Some(span) = span {
                         metadata = metadata.with_span(span);
                     }
-                    let paragraph = network.insert_link([token], metadata);
+                    let mut children = vec![token];
+                    if let Some(suffix) = case.missing_suffix {
+                        children.push(
+                            network.insert_link(
+                                [],
+                                LinkMetadata::new()
+                                    .with_link_type(LinkType::Token)
+                                    .with_language("Markdown")
+                                    .with_term(suffix)
+                                    .with_flags(LinkFlags::missing()),
+                            ),
+                        );
+                    }
+                    let paragraph = network.insert_dynamic_link(&children, metadata);
                     if span.is_some() {
                         let _ = network.insert_field(paragraph, "body", token);
                     }

@@ -107,6 +107,32 @@ export function captureSearchRules(root, names, bytes) {
   return captures;
 }
 
+function ownedSourceText(network, root) {
+  const active = new Set();
+  const chunks = [];
+  const pending = [[root, false]];
+  while (pending.length > 0) {
+    const [id, leaving] = pending.pop();
+    if (leaving) {
+      active.delete(id.value);
+      continue;
+    }
+    if (active.has(id.value)) continue;
+    const link = network.link(id);
+    const metadata = link?.metadata();
+    if (!metadata || metadata.flags.isMissing) continue;
+    if (metadata.linkType === LinkType.SourceToken) {
+      chunks.push(metadata.term ?? '');
+      continue;
+    }
+    active.add(id.value);
+    pending.push([id, true]);
+    const children = link.references();
+    for (let index = children.length - 1; index >= 0; index -= 1) pending.push([children[index], false]);
+  }
+  return chunks.join('');
+}
+
 // Prefer text owned by the selected link. Links that only refer to a source
 // interval share the reconstructed source for their language.
 export function searchNetwork(network, query, options, findAll) {
@@ -123,7 +149,7 @@ export function searchNetwork(network, query, options, findAll) {
       let text = metadata.term;
       const container = metadata.linkType === LinkType.Syntax
         || metadata.linkType === LinkType.Document || metadata.linkType === LinkType.Region;
-      if (container && metadata.language) text = network.capturedText(linkId);
+      if (container && metadata.language) text = ownedSourceText(network, linkId);
       if (metadata.linkType !== LinkType.SourceToken && metadata.span && metadata.language) {
         const { start, end } = metadata.span.byteRange;
         if (!container || encodeText(text).length !== end - start) {

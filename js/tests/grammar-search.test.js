@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ByteRange, Point, SourceSpan, createGrammarParser, importEbnf, importPest, LinkNetwork, LinkQuery, LinkType, parseGrammarLinks, renderSyntaxTree } from '../src/index.js';
+import { ByteRange, Point, SourceSpan, createGrammarParser, importEbnf, importPest, LinkFlags, LinkNetwork, LinkQuery, LinkType, parseGrammarLinks, renderSyntaxTree } from '../src/index.js';
 import { readProjectData } from '../scripts/project-data.mjs';
 import { recordIssue195Observations } from './support/issue-195-observations.js';
 
@@ -22,7 +22,7 @@ function bytesOf(source, { start, end, text }) {
 
 for (const [group, cases] of Object.entries(fixtures)) {
   test(`grammar search ${group}`, context => {
-    for (const { grammar, format, source, options, expected, accepted, captured, spanned } of cases) {
+    for (const { grammar, format, source, options, expected, accepted, captured, spanned, missingSuffix } of cases) {
       const readGrammar = format === 'pest' ? importPest : format === 'links' ? parseGrammarLinks : importEbnf;
       const parser = createGrammarParser(readGrammar(grammar));
       let hits;
@@ -36,7 +36,11 @@ for (const [group, cases] of Object.entries(fixtures)) {
         }
         const token = network.insertSourceToken('Markdown', source, span);
         network.insertSourceToken('HTML', '(от)');
-        const linkId = options.capture ? network.insertSyntaxNode('Markdown', 'paragraph', [token], { span }) : token;
+        const children = [token];
+        if (missingSuffix !== undefined) {
+          children.push(network.insertSourceToken('Markdown', missingSuffix, undefined, LinkFlags.clean().withMissing(true)));
+        }
+        const linkId = options.capture ? network.insertSyntaxNode('Markdown', 'paragraph', children, { span }) : token;
         if (options.capture) network.insertSyntaxNode('Markdown', 'document', [linkId]);
         const query = (options.capture ? LinkQuery.fromSexpression('(document (paragraph) @body)')
           : LinkQuery.byType(LinkType.SourceToken)).withLanguage('Markdown');
