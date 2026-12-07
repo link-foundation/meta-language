@@ -1857,8 +1857,8 @@ whose text the grammar searches. Each selected link is searched once, in
 query order. Match and capture offsets are local to the selected link's text.
 Text token links use their exact spelling. Source-backed syntax links use
 their owned text when it covers the full span, or select the corresponding
-range in the network's source. Search includes only tokens present in the
-physical text.
+range in the network's source. Search includes physical tokens from the
+selected link's language plane.
 
 ## Concrete and abstract syntax trees
 

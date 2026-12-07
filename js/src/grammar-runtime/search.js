@@ -107,7 +107,9 @@ export function captureSearchRules(root, names, bytes) {
   return captures;
 }
 
-function ownedSourceText(network, root) {
+function ownedSourceText(network, root, language) {
+  const foldLanguage = name => name.replace(/[A-Z]/gu, letter => letter.toLowerCase());
+  const sourceLanguage = foldLanguage(language);
   const active = new Set();
   const chunks = [];
   const pending = [[root, false]];
@@ -121,6 +123,8 @@ function ownedSourceText(network, root) {
     const link = network.link(id);
     const metadata = link?.metadata();
     if (!metadata || metadata.flags.isMissing) continue;
+    if (metadata.language !== undefined && metadata.language !== language
+      && foldLanguage(metadata.language) !== sourceLanguage) continue;
     if (metadata.linkType === LinkType.SourceToken) {
       chunks.push(metadata.term ?? '');
       continue;
@@ -149,7 +153,7 @@ export function searchNetwork(network, query, options, findAll) {
       let text = metadata.term;
       const container = metadata.linkType === LinkType.Syntax
         || metadata.linkType === LinkType.Document || metadata.linkType === LinkType.Region;
-      if (container && metadata.language) text = ownedSourceText(network, linkId);
+      if (container && metadata.language) text = ownedSourceText(network, linkId, metadata.language);
       if (metadata.linkType !== LinkType.SourceToken && metadata.span && metadata.language) {
         const { start, end } = metadata.span.byteRange;
         if (!container || encodeText(text).length !== end - start) {

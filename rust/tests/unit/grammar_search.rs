@@ -37,6 +37,8 @@ struct SearchFixture {
     spanned: bool,
     #[serde(rename = "missingSuffix")]
     missing_suffix: Option<String>,
+    #[serde(rename = "foreignSuffix")]
+    foreign_suffix: Option<String>,
 }
 
 fn observed_span(source: &str, start: usize, end: usize, text: String) -> Span {
@@ -128,6 +130,9 @@ fn grammar_search_uses_shared_source_and_network_fixtures() {
                                     .with_flags(LinkFlags::missing()),
                             ),
                         );
+                    }
+                    if let Some(suffix) = case.foreign_suffix {
+                        children.push(network.insert_source_token("HTML", &suffix));
                     }
                     let paragraph = network.insert_dynamic_link(&children, metadata);
                     if span.is_some() {

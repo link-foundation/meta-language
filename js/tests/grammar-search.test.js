@@ -22,7 +22,7 @@ function bytesOf(source, { start, end, text }) {
 
 for (const [group, cases] of Object.entries(fixtures)) {
   test(`grammar search ${group}`, context => {
-    for (const { grammar, format, source, options, expected, accepted, captured, spanned, missingSuffix } of cases) {
+    for (const { grammar, format, source, options, expected, accepted, captured, spanned, missingSuffix, foreignSuffix } of cases) {
       const readGrammar = format === 'pest' ? importPest : format === 'links' ? parseGrammarLinks : importEbnf;
       const parser = createGrammarParser(readGrammar(grammar));
       let hits;
@@ -40,6 +40,7 @@ for (const [group, cases] of Object.entries(fixtures)) {
         if (missingSuffix !== undefined) {
           children.push(network.insertSourceToken('Markdown', missingSuffix, undefined, LinkFlags.clean().withMissing(true)));
         }
+        if (foreignSuffix !== undefined) children.push(network.insertSourceToken('HTML', foreignSuffix));
         const linkId = options.capture ? network.insertSyntaxNode('Markdown', 'paragraph', children, { span }) : token;
         if (options.capture) network.insertSyntaxNode('Markdown', 'document', [linkId]);
         const query = (options.capture ? LinkQuery.fromSexpression('(document (paragraph) @body)')
