@@ -230,6 +230,8 @@ const EXPORTS: &[(&str, &str, &str)] = &[
     ("accessModeIsMutable", "AccessMode::is_mutable", "method"),
     ("accessModeIsReadOnly", "AccessMode::is_read_only", "method"),
     ("accessModeLabel", "AccessMode::label", "method"),
+    ("agreeWithNumber", "agree_with_number", "function"),
+    ("analyzeMorphology", "analyze_morphology", "function"),
     ("analyzeProgram", "analyze_program", "function"),
     ("analyze_program", "analyze_program", "function"),
     ("asReadOnly", "LinkNetwork::as_read_only", "method"),
@@ -515,6 +517,7 @@ const EXPORTS: &[(&str, &str, &str)] = &[
         "import_tree_sitter_json",
         "function",
     ),
+    ("inflect", "inflect", "function"),
     (
         "insertConceptRecord",
         "LinkNetwork::insert_concept_record",

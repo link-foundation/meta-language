@@ -67,12 +67,12 @@ they are.
 | Downloaded generated parser sources | 5 | 5 | 0 | 0 |
 | Vendored runtime | 1 | 0 | 1 | 0 |
 | Downloaded WebAssembly grammars | 60 | 60 | 0 | 0 |
-| Generators | 257 | 256 | 1 | 0 |
+| Generators | 258 | 257 | 1 | 0 |
 | Toolchains and tools | 17 | 15 | 1 | 1 |
 | GitHub Actions | 22 | 22 | 0 | 0 |
 | Build images | 1 | 0 | 1 | 0 |
 | Runners | 3 | 3 | 0 | 0 |
-| Published artifact contents | 101 | 0 | 0 | 101 |
+| Published artifact contents | 102 | 0 | 0 | 102 |
 
 ## JavaScript engines
 
@@ -804,6 +804,7 @@ they are.
 | `js/scripts/generate-automated-translation-pause-source-history.mjs` | `js/scripts/generate-automated-translation-pause-source-history.mjs` | `script` |  | derived | current |  |
 | `js/scripts/generate-link-network-vocabulary.mjs` | `js/scripts/generate-link-network-vocabulary.mjs` | `script` |  | derived | current |  |
 | `js/scripts/build-pest-built-ins.mjs` | `js/scripts/build-pest-built-ins.mjs` | `script` |  | derived | current |  |
+| `js/scripts/build-natural-language-morphology.mjs` | `js/scripts/build-natural-language-morphology.mjs` | `script` |  | derived | current |  |
 
 ## Toolchains and tools
 
@@ -973,6 +974,7 @@ they are.
 | `src/data/pest-built-ins.lino` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
 | `src/data/document-markup-rules.lino` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
 | `src/data/pdf-font-encodings.lino` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
+| `src/data/natural-language-morphology/*.lino.gz` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
 
 ## Behind the current stable release
 

@@ -2575,6 +2575,19 @@ export interface ControlledLanguageDiagnostic {
 
 export function loadControlledLanguageProfile(language: string): ControlledLanguageProfile;
 export function parseControlledLanguageProfile(text: string): ControlledLanguageProfile;
+export interface MorphologyReading {
+  lemma: string;
+  upos: string;
+  features: string[];
+  /** A relative weight from 0 to 1000. */
+  score: number;
+  source: 'dictionary' | 'suffix' | 'number' | 'unknown';
+}
+
+export function analyzeMorphology(surface: string, language?: string): MorphologyReading[];
+export function inflect(lemma: string, features: Readonly<Record<string, string>>, language?: string): string | undefined;
+export function agreeWithNumber(lemma: string, quantity: number, language?: string): string | undefined;
+
 export function checkControlledLanguage(source: string, profile: ControlledLanguageProfile): ControlledLanguageDiagnostic[];
 export function checkControlledLanguageWithMorphology(
   source: string,

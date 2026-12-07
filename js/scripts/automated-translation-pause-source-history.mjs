@@ -226,6 +226,10 @@ function restoreDocumentTextBatchSource(source, file) {
   let expected;
   switch (file) {
     case 'js/src/index.d.ts':
+      if (digest(source) === '5fede639992e1fa59125554f03bfbd66b6feb8b1f1298211195f216abf39710a') {
+        source = source.replace(/export interface MorphologyReading \{[\s\S]*?^export function agreeWithNumber\([^\n]*\n\n/mu, '');
+        assert.equal(digest(source), 'e891609067d0c57ea6687e566e9f2a913d39f6ff3fd68ba62650161b2e8b49d3');
+      }
       if (digest(source) === 'e891609067d0c57ea6687e566e9f2a913d39f6ff3fd68ba62650161b2e8b49d3') {
         expected = '1f04f9f64c292fd4fa0d430340092d45868c877ed8f6d8007cced622a4ce7254';
       } else if (digest(source) === 'dbd9033f3c9ce239763b27891faa4e28948c231cc61c15ec360e7b79d3fa7239') {

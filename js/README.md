@@ -102,6 +102,21 @@ console.log(network.reconstructText());
 // const newName = call(newName);
 ```
 
+### Analyze and inflect words
+
+```js
+import { agreeWithNumber, analyzeMorphology, inflect } from 'meta-language';
+
+const readings = analyzeMorphology('сервисы', 'ru');
+const instrumental = inflect('сервис', { Case: 'Ins', Number: 'Plur' }, 'ru');
+const quantity = agreeWithNumber('год', 5, 'ru');
+// instrumental is 'сервисами' and quantity is 'лет'.
+```
+
+Natural-language parses attach the same readings to the original word spans.
+See the [morphology example](../examples/natural-language-morphology.mjs) for
+an end-to-end Russian parse.
+
 ### Recover malformed JSON
 
 ```js
