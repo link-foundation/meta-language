@@ -3,6 +3,9 @@ use meta_language::{
     ParseConfiguration, ParserRegistry, register_grammar, with_grammar,
 };
 
+#[path = "grammar_search.rs"]
+mod grammar_search;
+
 #[test]
 fn accepts_and_parse_source_cover_expression_algebra() {
     let parser = GrammarParser::new(expression_algebra_grammar());

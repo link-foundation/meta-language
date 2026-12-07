@@ -14,6 +14,7 @@ import { inputBytes, lineAndColumn } from './grammar-runtime/text.js';
 import { qualifyGrammarRoot } from './grammar-runtime/grammar-selection.js';
 import { withGrammarSelectionSources } from './grammar-runtime/selection-source-mapping.js';
 import { readGrammarCompositionPublicationIssue } from './translation/grammar-rule-composition-rules.js';
+import { captureSearchRules, searchGrammar, searchNetwork } from './grammar-runtime/search.js';
 
 export { GrammarRuntimeError, renderSyntaxTree };
 export { checkGrammarSelectionMappedTree } from './grammar-runtime/mapped-tree-validation.js';
@@ -56,12 +57,14 @@ function positioned(reason, bytes, offset, extra = {}) {
  * `Expectations` in grammar-runtime/executor.js). Each run has its own step
  * budget; all runs share the parse's `memory` budget.
  */
-function runParse(program, bytes, startRule, options, maxDepth, expectations, memory, prepare) {
+function runParse(program, bytes, startRule, options, maxDepth, expectations, memory, prepare, search) {
   for (;;) {
-    const executor = new Executor(program, bytes, 0, bytes.length, options, stepBudget(options, bytes.length, memory), maxDepth);
+    const executor = new Executor(program, bytes, 0, bytes.length, options, search?.budget ?? stepBudget(options, bytes.length, memory), maxDepth);
     executor.expectations = expectations.restart();
     prepare(executor);
-    const outcome = executor.run(startRule);
+    if (search) executor.view = search.view;
+    const outcome = search ? executor.runPrefix(startRule, search.position, search.permitsEnd) : executor.run(startRule);
+    if (search) search.view = executor.view;
     if (!expectations.stale) return { ...outcome, executor };
   }
 }
@@ -101,12 +104,16 @@ function repairParse(program, bytes, startRule, options, maxDepth, failed, keywo
  * `{ ok, tree, ambiguities, rejection }`: `ok` is true only without a
  * rejection; the tree is kept whenever one was built.
  */
-function parseProgram(program, source, options) {
+function parseProgram(program, source, options, search) {
   const bytes = inputBytes(source);
   const startRule = options.startRule ?? program.start;
   if (!program.rules.has(startRule)) throw new GrammarRuntimeError(`undefined start rule ${startRule}`, 'reference');
   const memory = memoryBudget(options);
   const budget = stepBudget(options, bytes.length, memory);
+  if (search) {
+    budget.steps = search.steps;
+    search.budget = budget;
+  }
   const maxDepth = options.maxDepth ?? 1000;
   let outcome;
   // Under `(matching longest)` the input is parsed again while the tree takes
@@ -119,10 +126,16 @@ function parseProgram(program, source, options) {
         executor.keywords = keywords;
         // With no repair point yet, recovery only notes where elements fail.
         if (options.errorRecovery) executor.repairPoints = new Set();
-      });
+      }, search);
       if (!outcome.ok && options.errorRecovery) outcome = repairParse(program, bytes, startRule, options, maxDepth, outcome, keywords, expectations, memory);
     } while (keywords && outcome.ok && keywords.conflicts(outcome.root));
-    if (outcome.ok && options.grammarName && options.globalConceptSpace) outcome.root = qualifyGrammarRoot(outcome.executor, outcome.root, options.grammarName);
+    if (outcome.ok && options.grammarName && options.globalConceptSpace) {
+      if (search) {
+        outcome.executor.begin = search.position;
+        outcome.executor.end = outcome.end;
+      }
+      outcome.root = qualifyGrammarRoot(outcome.executor, outcome.root, options.grammarName);
+    }
   } catch (error) {
     if (error instanceof StepLimitReached) {
       return withGrammarSelectionSources({ ok: false, tree: null, ambiguities: [], rejection: { reason: 'stepLimit', limit: budget.limit } }, memory);
@@ -135,8 +148,11 @@ function parseProgram(program, source, options) {
       return withGrammarSelectionSources({ ok: false, tree, ambiguities: [], rejection: { reason: 'nestingDepth', limit: maxDepth } }, memory);
     }
     throw error;
+  } finally {
+    if (search) search.steps = budget.steps;
   }
   if (!outcome.ok) {
+    if (search) return { ok: false, rejection: null };
     const diagnostics = budget.memory.selectionDiagnostics;
     if (diagnostics?.length) return withGrammarSelectionSources({ ok: false, tree: null, ambiguities: [], rejection: positioned(diagnostics[0].reason, bytes, diagnostics[0].start, { diagnostics }) }, memory);
     const mappingDiagnostics = memory.selectionMappingFailures;
@@ -165,7 +181,12 @@ function parseProgram(program, source, options) {
   else if (recovery && options.recovery !== 'accept') rejection = positioned('recovered', bytes, recovery.start,
     recovery.source === undefined ? {} : { diagnostics: [recovery], offsetSemantics: 'covering-source-spelling' });
   else if (ambiguities.length > 0 && options.ambiguity === 'reject') rejection = positioned('ambiguity', bytes, ambiguities[0].start);
-  return withGrammarSelectionSources({ ok: rejection === null, tree, ambiguities, rejection }, memory);
+  const result = { ok: rejection === null, tree, ambiguities, rejection };
+  if (search && result.ok) {
+    result.end = outcome.end;
+    result.captures = captureSearchRules(outcome.root, search.captures, bytes);
+  }
+  return withGrammarSelectionSources(result, memory);
 }
 
 /**
@@ -192,8 +213,36 @@ export function createGrammarParser(grammar, options = {}) {
   const decorated = grammar?.rules instanceof Map ? decorateGrammar(grammar, options.decorators) : grammar;
   const program = loadProgram(decorated, options);
   const parseTree = (source, parseOptions = {}) => parseProgram(program, source, { ...options, ...parseOptions });
+  const findAll = (source, searchOptions = {}) => {
+    if (typeof source !== 'string') throw new TypeError('grammar search reads a string');
+    const settings = { ...options, ...searchOptions, errorRecovery: false };
+    settings.startRule = settings.rule ?? settings.startRule ?? program.start;
+    if (!program.rules.has(settings.startRule)) {
+      throw new GrammarRuntimeError(`undefined start rule ${settings.startRule}`, 'reference');
+    }
+    const captures = new Set(settings.captures ?? []);
+    for (const name of captures) {
+      if (!program.rules.has(name) && ![...program.rules.values()].some(rule => rule.nodeKind === name)) {
+        throw new GrammarRuntimeError(`undefined capture rule ${name}`, 'reference');
+      }
+    }
+    const bytes = inputBytes(source);
+    const search = { captures, steps: 0, view: null };
+    return searchGrammar(source, bytes, settings, (position, permitsEnd) => {
+      Object.assign(search, { position, permitsEnd });
+      const outcome = parseProgram(program, bytes, settings, search);
+      if (['stepLimit', 'memoryBudget', 'nestingDepth'].includes(outcome.rejection?.reason)) {
+        throw new GrammarParseError(outcome.rejection);
+      }
+      return outcome.ok ? outcome : null;
+    });
+  };
   return {
     parseTree,
+    findAll,
+    findAllInNetwork(network, query, searchOptions = {}) {
+      return searchNetwork(network, query, searchOptions, findAll);
+    },
     parse(source, parseOptions = {}) {
       const outcome = parseTree(source, parseOptions);
       if (!outcome.ok) throw new GrammarParseError(outcome.rejection);

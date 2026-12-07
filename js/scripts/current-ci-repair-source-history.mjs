@@ -27,8 +27,10 @@ export function restoreCurrentCiRepairSource(source,path) {
   if(path==='experiments/grammar-outcome-network/native-transport/diagnostic-order/generate.mjs') {
     const releaseProfileSuffix={
       '75b1d18c44bc758702e38a9d3f926f75d9872bf4ec6004bf4dae8bfe6332420e':27347,
+      '6f2fc890ef0c3ccd036c4c6efc5c48adb18a12647de6c6b16dca9343898290bb':27604,
       '7afccc93141faa29ec81454e00f9461629ea5ccf8f3b4bd68d2826ab8ff0dce8':27831,
       '01898a8d3201cbed028cd28c7526ad71dbe4559da3c45d03fc58b372f55612d1':28354,
+      'c23bc75c0d15ef169a23461c6b12adc0975b06cddc967b83dd9a16ab5b6b70bd':29106,
     }[pin(source).sha256];
     if(releaseProfileSuffix!==undefined) {
       const bytes=Buffer.from(source);

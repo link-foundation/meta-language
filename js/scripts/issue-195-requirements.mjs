@@ -137,6 +137,7 @@ export const ISSUE_195_SOURCES = Object.freeze({
   linkStructureIssue: 'https://github.com/link-foundation/meta-language/issues/256',
   placeholderVerification: 'https://github.com/link-foundation/meta-language/pull/255#issuecomment-7278398503',
   pestBuiltInRules: 'https://github.com/link-foundation/meta-language/issues/234',
+  grammarSearch: 'https://github.com/link-foundation/meta-language/issues/235',
   runtimeGrammarAvailability: 'https://github.com/link-foundation/meta-language/issues/244',
   documentText: 'https://github.com/link-foundation/meta-language/issues/239',
 });
@@ -1137,6 +1138,48 @@ function buildPestBuiltInRequirements(fixtureCatalog) {
   });
 }
 
+function buildGrammarSearchRequirements(fixtureCatalog) {
+  const cases = {
+    spans: ['Find a selected rule in surrounding text, preserve exact spelling and absolute concrete trees, expose UTF-16 offsets in JavaScript and UTF-8 byte offsets in Rust, and preserve whole-input parsing.',
+      ['grammarSearchSpansAndTrees', 'wholeInputParsingPreserved']],
+    policy: ['Use leftmost-longest matching for generalized grammars and the first PEG result for ordered grammars. Support overlapping search, advance after empty matches and retain input context for assertions.',
+      ['grammarSearchMatchPolicy']],
+    boundaries: ['Optionally anchor matches at Unicode word boundaries, including supplementary-plane characters, marks, connector punctuation and join controls.',
+      ['grammarSearchUnicodeBoundaries']],
+    captures: ['Collect named concrete rule occurrences with exact source text and offsets, including repeated and absent captures.',
+      ['grammarSearchNamedCaptures']],
+    network: ['Compose grammar search with structural queries, preserving the selected links and local match spans.',
+      ['grammarSearchUsesLinkQuery']],
+  };
+  const fixturePath = 'parity/fixtures/grammar-search.lino';
+  const runtimes = ['javascript', 'rust'];
+  return Object.entries(cases).map(([group, [expectedBehavior, assertions]]) => {
+    const id = `I195-GRAMMAR-SEARCH-${group.toUpperCase()}`;
+    const fixtureId = `grammar-search:${group}`;
+    fixtureCatalog[fixtureId] = pinnedFixture(fixturePath, group);
+    return requirement({
+      id,
+      source: ISSUE_195_SOURCES.grammarSearch,
+      area: 'grammar-runtime',
+      scope: { language: 'grammar runtime', version: group === 'boundaries' ? 'Unicode 18.0.0' : 'grammar search contract', edition: 'compiled grammar',
+        construct: group, aliases: [], extensions: [] },
+      expectedBehavior,
+      requiredRuntimes: runtimes,
+      implementationEntryPoints: {
+        javascript: ['js/src/grammar-runtime.js', 'js/src/grammar-runtime/search.js'],
+        rust: ['rust/src/grammar/feature_runtime/mod.rs', 'rust/src/grammar/feature_runtime/search.rs'],
+      },
+      verifications: runtimes.map(runtime => verification({
+        requirementId: id,
+        runtime,
+        suffix: 'behavior',
+        fixtureIds: [fixtureId],
+        assertions,
+      })),
+    });
+  });
+}
+
 function buildRuntimeGrammarAvailabilityRequirements(fixtureCatalog) {
   const catalogFixture = 'runtime-grammars:catalog';
   const checkoutFixture = 'runtime-grammars:checkout';
@@ -1313,6 +1356,7 @@ export async function buildIssue195Manifest(root) {
     }),
     buildPlaceholderVerificationRequirement(fixtureCatalog),
     ...buildPestBuiltInRequirements(fixtureCatalog),
+    ...buildGrammarSearchRequirements(fixtureCatalog),
     ...buildRuntimeGrammarAvailabilityRequirements(fixtureCatalog),
     ...buildDocumentTextRequirements(fixtureCatalog),
   ];

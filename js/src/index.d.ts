@@ -1786,10 +1786,44 @@ export interface GrammarParseOutcome {
   sourcePlanes?: GrammarSourcePlane[];
 }
 
+export interface GrammarSearchOptions extends GrammarParserOptions {
+  /** Defaults to the configured start rule. */
+  rule?: string;
+  overlapping?: boolean;
+  wordBoundaries?: boolean;
+  /** Concrete rule names whose occurrences are returned in tree order. */
+  captures?: readonly string[];
+  /** Structural query capture to search instead of the selected root link. */
+  capture?: string;
+}
+
+export interface GrammarCapture {
+  /** Inclusive UTF-16 offset in the searched source. */
+  start: number;
+  /** Exclusive UTF-16 offset in the searched source. */
+  end: number;
+  text: string;
+}
+
+export interface GrammarMatch extends GrammarCapture {
+  /** Concrete syntax with the parser's absolute UTF-8 byte spans. */
+  tree: SyntaxTreeNode;
+  captures: Record<string, GrammarCapture[]>;
+  sourcePlanes?: GrammarSourcePlane[];
+}
+
+export interface NetworkGrammarMatch {
+  /** Match offsets are local to the text of this link. */
+  linkId: LinkId;
+  matched: GrammarMatch;
+}
+
 export interface GrammarParser {
   /** A mapped success requires parseTree so its source-plane registry is retained. */
   parse(source: string | Uint8Array, options?: GrammarParserOptions): SyntaxTreeNode;
   parseTree(source: string | Uint8Array, options?: GrammarParserOptions): GrammarParseOutcome;
+  findAll(source: string, options?: GrammarSearchOptions): GrammarMatch[];
+  findAllInNetwork(network: LinkNetwork, query: LinkQuery, options?: GrammarSearchOptions): NetworkGrammarMatch[];
 }
 
 export class GrammarParseError extends Error {

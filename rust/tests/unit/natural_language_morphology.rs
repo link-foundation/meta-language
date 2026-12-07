@@ -8,7 +8,7 @@ use meta_language::{
 };
 use serde::Deserialize;
 
-use super::issue_195_observations::{Observation, record};
+use super::issue_195_observations::{Observation, record_in_native_test_artifacts};
 
 const FIXTURE_FILE: &str = "parity/fixtures/natural-language-morphology.lino";
 const FIXTURE: &str = include_str!("../../../parity/fixtures/natural-language-morphology.lino");
@@ -54,7 +54,7 @@ fn fixture() -> Fixture {
 }
 
 fn observe(section: &str, assertion: &str, test_name: &str) {
-    record(&Observation {
+    record_in_native_test_artifacts(&Observation {
         requirement_id: &format!("I195-MORPHOLOGY-{}", section.to_ascii_uppercase()),
         suffix: "behavior",
         fixture_id: &format!("natural-language-morphology:{section}"),

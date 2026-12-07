@@ -2126,7 +2126,9 @@ jobs:
           jobs_file="$RUNNER_TEMP/workflow-platforms.json"
           if ! gh api "$jobs_api?per_page=100" --paginate --slurp > "$jobs_file"; then
             echo 'Retrying the Jobs API with smaller pages.'
-            gh api "$jobs_api?per_page=30" --paginate --slurp > "$jobs_file"
+            if ! gh api "$jobs_api?per_page=30" --paginate --slurp > "$jobs_file"; then
+              node js/scripts/read-workflow-jobs.mjs "$jobs_api" > "$jobs_file"
+            fi
           fi
           node js/scripts/rust-test-shards.mjs --verify-workflow-platforms "$jobs_file"
 
