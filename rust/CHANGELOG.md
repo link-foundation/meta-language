@@ -75,6 +75,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+
+## [2.3.2] - 2026-12-07
+
+### Fixed
+
+- Add a checkout command that provisions the pinned runtime grammars for Markdown, YAML, Kotlin, and the other WebAssembly-backed languages. Expose parser availability before parsing in JavaScript and Rust.
+
 ## [2.3.1] - 2026-12-06
 
 ### Fixed

@@ -28,6 +28,7 @@ export function restoreCurrentCiRepairSource(source,path) {
     const releaseProfileSuffix={
       '75b1d18c44bc758702e38a9d3f926f75d9872bf4ec6004bf4dae8bfe6332420e':27347,
       '7afccc93141faa29ec81454e00f9461629ea5ccf8f3b4bd68d2826ab8ff0dce8':27831,
+      '01898a8d3201cbed028cd28c7526ad71dbe4559da3c45d03fc58b372f55612d1':28354,
     }[pin(source).sha256];
     if(releaseProfileSuffix!==undefined) {
       const bytes=Buffer.from(source);

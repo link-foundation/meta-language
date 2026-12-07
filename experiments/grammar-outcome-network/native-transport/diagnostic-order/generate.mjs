@@ -349,6 +349,14 @@ export function buildDiagnosticOrderFixtures(root=repository,{archive}={}) {
       release:{version:'2.3.2',lock:'ae4ca9dde801a6be37656f8cf4a2f3da9fdb532bf31651f5049df3d1888e29ea',
         manifest:'00d85e71c6d6bd2675bdefad7a7452fc23954ad05cf84f1b27ba8792f925a959'},
     },
+    // The current branch's 2.3.2 manifests include the document decoder.
+    // Tagged 2.4.0 builds use this pair to regenerate the same fixture.
+    {
+      before:{lock:'92da405ec3311f8a4fbcd711c39ccfae7f1595d2b9efb42bee8fb85f5c916d47',
+        manifest:'ee913112ebb12008f6ea8ed5f2203371131d5513f929449ce4de54f0e0cc88d4'},
+      release:{version:'2.4.0',lock:'a75884aca6e5f4636fddb6c8cdb0392457ca0e995c0054c5284bbd890de0bf23',
+        manifest:'53e473f402290cd7e9d65eb3833f79a18e41c7fc74b08a5ebc76699a143c276b'},
+    },
     {
       before:{lock:'baf2b983f3aa170f4398dcdb5c7bba6b44a5a664515b9c317d002d854e044dbd',
         manifest:'7d3977253af28d45c45391683660ddc75c642121fbfdd7af34cfdc88c6d198f4'},
