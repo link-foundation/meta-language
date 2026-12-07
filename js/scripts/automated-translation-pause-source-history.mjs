@@ -88,6 +88,7 @@ const certifiedSourceVersions = new Map([
     '4bfb687df512b7f3e169c97706ea9344dee317694619e058d2dbe80ac991ce54',
     '359ce648bdfd29be2bdedf0cae69e6cdc48c9c63cffa08c2e94ecdb314668695',
     'ae22035fd12a586e7ba3608a26d6027452a82d7a795fa6930878019208892bf3',
+    '65637a02250b4abebdf8eaf90593209be80d9c36ddbc53210ee7ac1a65e958af',
   ]],
   ['js/scripts/own-codebase-baseline-naming-history.mjs', [
     'f089808f51973527899dcd87fb067ae5ab8e429872a7d1d98375703bcb6b5580',
