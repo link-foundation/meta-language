@@ -214,6 +214,6 @@ function* splitMandarinToken(token, language) {
   for (const match of token.matchAll(hanRun)) {
     const run = match[0];
     if (han.test(run)) yield* segmentHan(run, loadMorphology(language).surfaces);
-    else yield run;
+    else for (const piece of run.matchAll(tokenPattern)) yield piece[0];
   }
 }

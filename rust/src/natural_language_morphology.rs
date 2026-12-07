@@ -395,7 +395,9 @@ pub(crate) fn morphology_tokens<'a>(text: &'a str, language: &str) -> Vec<Morpho
                         push(piece);
                     }
                 } else {
-                    push(run.as_str());
+                    for piece in TOKEN.find_iter(run.as_str()) {
+                        push(piece.as_str());
+                    }
                 }
             }
         } else {
