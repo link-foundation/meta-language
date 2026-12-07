@@ -3201,7 +3201,7 @@
 (3201: 259 3200 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (3202: (meta: (t: semantic) (n: 1) (term: string%20value) (def: docs%2Fvision.md%23dependencies%3A%20inventory%20of%20every%20dependency%2C%20toolchain%2C%20action%20and%20image%20at%20its%20current%20stable%20release) (lang: meta-language%20structured%20data)))
 (3203: 262 3202 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
-(3204: (meta: (t: semantic) (n: 1) (term: string%20value) (def: bad6c670d33283a8e57092685e1bef124d49a1c0ed66991411fc39acf211063d) (lang: meta-language%20structured%20data)))
+(3204: (meta: (t: semantic) (n: 1) (term: string%20value) (def: 3cacc66c361cbd4d8f7b1f6c481ecbfde58dedf49b71575c9e478cb2a8d3a964) (lang: meta-language%20structured%20data)))
 (3205: 265 3204 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (3206: 3198 3199 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (3207: (meta: (t: semantic) (n: 1) (term: string%20value) (def: planned%3Arepository-directive%3Ai195-dependency-production-parsers-removed) (lang: meta-language%20structured%20data)))
