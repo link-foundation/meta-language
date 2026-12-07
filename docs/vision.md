@@ -2852,6 +2852,16 @@ remove every external production parser. Removing stored upstream assets must
 preserve all language coverage, fixture identities, assertions and oracle
 comparisons.
 
+JavaScript checkouts can stage the complete non-oracle WebAssembly inventory
+with `npm run provision:grammars` from `js/`. The command verifies the pinned
+downloads and materializes them only in ignored checkout paths. Npm packaging
+uses the same authenticated assets for offline parsing. `checkLanguageAvailability`
+resolves a catalog name or alias and reports which default grammar components
+are unavailable in the current process. The JavaScript query authenticates
+unloaded fallback assets without compiling them, including both Markdown
+components. Rust checks the linked default grammar registrations and its
+built-in frontends. Embedding targets have their own availability result.
+
 ## Dependencies
 
 Every retained runtime, development, build and optional dependency is inventoried

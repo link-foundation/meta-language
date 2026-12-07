@@ -76,6 +76,11 @@ const archiveDigest = '92197d20e2b1cd63d464fd3bdcf642ee49c681fcd2242a42a7b4165d2
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 // These exact source variants retain the same certified source views.
 const certifiedSourceVersions = new Map([
+  ['js/scripts/current-ci-repair-source-history.mjs', [
+    '08e6e0a5dac7145be28ad50cd2567040f0f4f3bc1c047d94ef731faceecb776f',
+    'cb7ff05ed9a11831b69b0fd232a974266dded8eac53dffa307ed335baeddca44',
+    '20d55159c1a02a0a95b5d2f9961cb69b35eec3170c400489f6041270f31266e6',
+  ]],
   ['.github/workflows/ci.yml', [
     '4bfb687df512b7f3e169c97706ea9344dee317694619e058d2dbe80ac991ce54',
     '359ce648bdfd29be2bdedf0cae69e6cdc48c9c63cffa08c2e94ecdb314668695',
@@ -118,6 +123,7 @@ const certifiedSourceVersions = new Map([
     'bddf6c7aa98738f5fd301e9c9f53a2c82be978c8f77d71cc291482106c431d9f',
     'c44466e36db080d451aaa36063d7b2d24105d3689ae9ba5d2cf734049ae29271',
     '132b4a9489d0e37e695c542dd05c285802eac0d578741ade18f7bca2c9e94239',
+    '071518080c65114d4ef07404d177f2fa4079a7d636f9475d581816e902d9078f',
   ]],
   ['parity/fixtures/grammar-selection-diagnostic-order.lino', [
     '88f63f235958da792e4be01fd583c73fdcb372e2f22cd183958f4d3a2d25d38a',
@@ -131,6 +137,8 @@ const certifiedSourceVersions = new Map([
     '7befea7316dedaca95a2948a96c13823e1e79accb81557122b8e4849e849f067',
     '4532b40b7b36d3bc013a0ffc1dc8e3c33602dc313a2b1dff4ffcac7949ada3e0',
     'c52e95bdc9f65b4b02eed567dad29b95c769dfaf2a90cc37b315774748d9f20e',
+    '51724decad245bc5cf0cd0bfe0505e205d365cfe4db4f5a3507b93baf78d3463',
+    'd2445a02154ea1f5ed8c32c4d2bd6f77573dccfb61bf3eb84044f922009855ea',
   ]],
   ['rust/tests/unit/translation_arrays.rs', [
     'a26d9c1f298f37138b82a364b989bc2d502f0f968934f99001f640e95c5086f7',

@@ -57,7 +57,12 @@ test('native job-scoped cache assertions cover the toolchain-specific target key
 
 test('the native diagnostic fixture authenticates the active manifest and lock', () => {
   const fixture = readProjectData(new URL(diagnosticFixturePath, root));
-  assert.deepEqual(fixture.dependencyProfile, captureDiagnosticDependencyProfile(fileURLToPath(root)));
+  const expected = fixture.dependencyProfile;
+  if (fixture.packageRelease?.version === JSON.parse(read('js/package.json')).version) {
+    expected.lock.sha256 = fixture.packageRelease.lock;
+    expected.manifest.sha256 = fixture.packageRelease.manifest;
+  }
+  assert.deepEqual(expected, captureDiagnosticDependencyProfile(fileURLToPath(root)));
   assert.equal(fixture.cases.length, 2);
 });
 

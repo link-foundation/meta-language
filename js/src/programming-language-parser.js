@@ -36,21 +36,45 @@ export const GRAMMAR_LOCK = Object.freeze(
 // grammar-tiering.js for how grammar code is compiled.
 const GRAMMARS = new Map();
 
+function usesGrammarAsset(id) {
+  return Object.hasOwn(GRAMMAR_LOCK.grammars, id) && !GRAMMAR_LOCK.grammars[id].oracle;
+}
+
+function readGrammarAsset(id) {
+  return readCompressedGrammarAsset(
+    `js/src/vendor/grammars/${id}.wasm.gz`,
+    new URL(`${id}.wasm.gz`, GRAMMAR_DIRECTORY),
+    GRAMMAR_LOCK.grammars[id].wasmSha256,
+  );
+}
+
 // The oracle grammars of the languages a native grammar parses are development
 // files the package does not ship, so their ids load nothing.
 function grammarLanguage(id) {
-  if (!Object.hasOwn(GRAMMAR_LOCK.grammars, id) || GRAMMAR_LOCK.grammars[id].oracle) return undefined;
+  if (!usesGrammarAsset(id)) return undefined;
   let language = GRAMMARS.get(id);
   if (!language) {
-    const binary = readCompressedGrammarAsset(
-      `js/src/vendor/grammars/${id}.wasm.gz`,
-      new URL(`${id}.wasm.gz`, GRAMMAR_DIRECTORY),
-      GRAMMAR_LOCK.grammars[id].wasmSha256,
-    );
-    language = loadGrammarLanguage(binary);
+    language = loadGrammarLanguage(readGrammarAsset(id));
     GRAMMARS.set(id, language);
   }
   return language;
+}
+
+/** Checks a catalog language's default parser assets without compiling grammars. */
+export function checkLanguageAvailability(language) {
+  const entry = languageEntry(language);
+  if (!entry) return undefined;
+
+  const unavailableGrammarIds = [];
+  for (const { id } of entry.grammars) {
+    if (!usesGrammarAsset(id) || GRAMMARS.has(id)) continue;
+    try {
+      readGrammarAsset(id);
+    } catch {
+      unavailableGrammarIds.push(id);
+    }
+  }
+  return { name: entry.name, available: unavailableGrammarIds.length === 0, unavailableGrammarIds };
 }
 
 /** Ids of the grammars this process has loaded so far, in load order. */

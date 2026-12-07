@@ -33,7 +33,10 @@ export function verifySharedJavaScriptDependencies(repository, {readWorking = by
   const currentLockfile = readWorking(repository, lockfile);
   const {version} = JSON.parse(currentManifest);
   const stableVersionOne = typeof version === 'string' && /^1\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u.exec(version)?.[0] === version;
-  // Releases 9fa94f324, 8e7d40e39, 9d340618d, 4080b367e, 9d6f3bbfc and a742c9ad3 changed only npm root versions.
+  // Releases 9fa94f324, 8e7d40e39, 9d340618d, 4080b367e and 9d6f3bbfc changed only npm root versions.
+  // Release a742c9ad3 also changed only npm root versions. Issue #244 adds one
+  // checkout script to that release's manifest without changing dependencies.
+  // The 2.3.2 pair is the resulting patch release from `npm version 2.3.2`.
   const qualifiedVersionTwo = [
     ['2.0.0', '3df852aeafd7bb6155a3be69bd7ae4ef5e098b30732a94f6c9d24f14d96a7ab4', '6979f8485afb013d39cffb7ce4eadd68e56953d33ee06bb94162dd13db71c4bf'],
     ['2.1.0', '150e33b96438a872a4f298bf220cbd8377aa51aeb347f14cb9777c288f299316', '45cf13fa82724f366e0384a8d5b5b491b855b42cf7abfdfb0058fe6cf2c899d6'],
@@ -41,10 +44,13 @@ export function verifySharedJavaScriptDependencies(repository, {readWorking = by
     ['2.2.0', '1ad7fe5d4233d9b85d0a5a7760eae8e7a293fa1fae5e86cc31a43267c985e7e0', '6a398ae9ba41449ef49f8345cc722ad462edc8515015ef59237f769539de0b2a'],
     ['2.3.0', '874f65b854490da1fa8dfe6ee35fec86d9708b2bbeac1f1e4b56fbbdb06a035e', 'bb1c5b9e288185008be908b5b98d08f906a99a3c2b2c6c3488053d5d3b451906'],
     ['2.3.1', '4486985ce57e42d983f8c82fb7829dd86b36ab5b23ad1c0af44bce2bc40e15b7', '8aaa50aaa07a3490bbf8cfacbcd72e6d262a5134620128311fc73d477f8b4f5b'],
-  ].some(([release, manifestHash, lockHash]) =>
+    ['2.3.1', 'a8f30eb8c6dc969e74e31b1321c94ff1d539e1a7d74a08f921907079f20d1660', '8aaa50aaa07a3490bbf8cfacbcd72e6d262a5134620128311fc73d477f8b4f5b', true],
+    ['2.3.2', 'd461122261df49f894dba24238c07212fa19c51e1ed6e25695294589e019aef9', '239289fc8c5e47ccc18b105f906ce69be2c0248e4f54aa84237aebf0187c5e3a', true],
+  ].find(([release, manifestHash, lockHash]) =>
     version === release && sha256(currentManifest) === manifestHash && sha256(currentLockfile) === lockHash);
   assert.ok(stableVersionOne || qualifiedVersionTwo,
-    `uncovered JavaScript package version ${JSON.stringify(version)} (stable >=1.0.0 <2.0.0 or exact 2.0.0, 2.1.0, 2.1.1, 2.2.0, 2.3.0 and 2.3.1 dependency inputs)`);
+    `uncovered JavaScript package version ${JSON.stringify(version)} (stable >=1.0.0 <2.0.0 or exact 2.0.0, 2.1.0, 2.1.1, 2.2.0, 2.3.0, 2.3.1 and 2.3.2 dependency inputs)`);
+  const [, , , includesProvisioningScript] = qualifiedVersionTwo ?? [];
 
   for (const [file, current] of [[manifest, currentManifest], [lockfile, currentLockfile]]) {
     const frozen = git(repository, ['show', `${policy.baseCommit}:${file}`]);
@@ -52,8 +58,11 @@ export function verifySharedJavaScriptDependencies(repository, {readWorking = by
     assert.equal(`${JSON.stringify(expected, null, 2)}\n`, frozen, `exact frozen JSON formatting: ${file}`);
     expected.version = version;
     if (file === lockfile) expected.packages[''].version = version;
+    if (file === manifest && includesProvisioningScript) {
+      expected.scripts = {'provision:grammars':'node scripts/provision-runtime-grammars.mjs', ...expected.scripts};
+    }
     assert.ok(current.equals(Buffer.from(`${JSON.stringify(expected, null, 2)}\n`)),
-      `shared JavaScript dependencies differ from the frozen input beyond the root release version: ${file}`);
+      `shared JavaScript dependencies differ from the frozen input beyond the qualified changes: ${file}`);
   }
 }
 

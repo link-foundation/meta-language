@@ -338,8 +338,28 @@ export function buildDiagnosticOrderFixtures(root=repository,{archive}={}) {
   });
   const files=['js/tests/support/grammar-selection-cases.js','js/src/grammar-runtime/grammar-selection.js'];
   const sources=files.map(path=>{const bytes=readFileSync(root+'/'+path);return {path,bytes:bytes.length,sha256:digest(bytes)};});
+  const dependencyProfile=captureDiagnosticDependencyProfile(root);
+  // The release script updates only the meta-language package version in both
+  // Cargo files. Keep exact pairs for the original manifest and the manifest
+  // that also packages the Unicode data used by grammar search.
+  const beforeReleaseLock='b83a58353d129bf2dec91030c4376ea464f98afd27a99468ccdcecf79a8804b1';
+  const releaseLock='ae4ca9dde801a6be37656f8cf4a2f3da9fdb532bf31651f5049df3d1888e29ea';
+  const manifestPairs=[
+    ['22ef60c358f3860808c8ce5e8e646a1de3d485e284f495d3e2a4e140f58e3982',
+      '00d85e71c6d6bd2675bdefad7a7452fc23954ad05cf84f1b27ba8792f925a959'],
+    ['7b717f87ef326efb5935f0cb2faa17a39f8e889f5f1c93e3870a0abc7e593d4a',
+      '0571c32e990bbffab5d10881c05807248e88c265fa3bddc89a99779cb7312603'],
+  ];
+  const manifestPair=manifestPairs.find(([beforeRelease,release])=>
+    (dependencyProfile.lock.sha256===beforeReleaseLock&&dependencyProfile.manifest.sha256===beforeRelease)||
+    (dependencyProfile.lock.sha256===releaseLock&&dependencyProfile.manifest.sha256===release));
+  if(manifestPair) {
+    dependencyProfile.lock.sha256=beforeReleaseLock;
+    dependencyProfile.manifest.sha256=manifestPair[0];
+  }
   return {schemaVersion:1,profile:'actual JavaScript selection diagnostic order 1',sources,cases,
-    dependencyProfile:captureDiagnosticDependencyProfile(root),
+    dependencyProfile,
+    ...(manifestPair ? {packageRelease:{version:'2.3.2',lock:releaseLock,manifest:manifestPair[1]}} : {}),
     boundary:'Expected values only; native assertions run in CI. Original fourteen transport cases and independent ordered comparator are unchanged.'};
 }
 
