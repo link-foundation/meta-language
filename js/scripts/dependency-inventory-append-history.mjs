@@ -37,6 +37,19 @@ export function restoreDependencyDeclaration(entry, original) {
       original.requirement === '2.8.6' && entry.requirement === '=2.9.2') {
     return {...entry, requirement: original.requirement};
   }
+  // Document stream decoding adds the root runtime to the existing flate2 lock
+  // entry, which the oracle manifests already declared as a build dependency.
+  const manifest = 'rust/Cargo.toml';
+  if (entry?.id === 'crate rust/Cargo.lock flate2@1.1.10' && original?.id === entry.id &&
+      original.requirement === '1' && original.kind === 'build' &&
+      !original.declaredIn.includes(manifest) && entry.declaredIn.includes(manifest)) {
+    assert.deepEqual(
+      [entry.declaredIn, entry.requirement, entry.kind],
+      [[...original.declaredIn, manifest].sort(), '1; =1.1.10', 'build, runtime'],
+      'the pinned flate2 runtime is the only added declaration for this release',
+    );
+    return {...entry, declaredIn: original.declaredIn, requirement: original.requirement, kind: original.kind};
+  }
   const workflow = '.github/workflows/rust.yml';
   if (entry?.id !== 'action dtolnay/rust-toolchain@1.99.0' ||
       original?.id !== entry.id || !entry.declaredIn.includes(workflow)) {

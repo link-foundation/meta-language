@@ -99,6 +99,11 @@ const certifiedSourceVersions = new Map([
   ['js/scripts/dependency-inventory-append-history.mjs', [
     'f8346364aa21ab7b1621db9edc3e7bc26916a0de63ce7c82cfcfbee6c5c1fe4d',
     '9fded149dcfa533b764eb6436f031ca7748d27c6d1948d03ccea80e4b17dea92',
+    '52f75d4670f8aecb3f2a18948bd4610a475df8dab74ef36f5192238ebc8c186e',
+  ]],
+  ['js/tests/issue-195-evidence-dependency-appends.test.js', [
+    '3cce77528ab8c501c8e973ab1e562a0ca1d3f6b0ce5693149d886ef0b9b0c56c',
+    '53b9c9013722d9a08c61697ea2ab7c1e992cafc74d51a47ac90f1206e2be056b',
   ]],
   ['js/scripts/tooling-frozen-source-history.mjs', [
     '236f80d90e3c247a84bac474256cb7ce8f5488a8aeb95f1eb1951dc3742d5c8a',
