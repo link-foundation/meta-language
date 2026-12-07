@@ -48,6 +48,10 @@ import {
 import { acceptNetworkProjection, acceptNetworkProjectionLink } from './network-projection-rules.js';
 import { findEquivalentAnonymousLink, identifyLinkStructure } from './link-structure.js';
 import { linkNetworkVocabulary, selfDescriptionRoots } from './self-description.js';
+import {
+  attachPdfDocumentText, decodeDocumentMarkup, documentByteString, documentText, isDocumentPackage,
+  parseDocumentPackage,
+} from './document-projection.js';
 import { seedStatehoodWorkedExample } from './concept-ontology.js';
 import {
   CONCEPT_RECORDS,
@@ -152,7 +156,29 @@ export class LinkNetwork {
   }
 
   static parse(text, language, configuration = ParseConfiguration.default()) {
+    if (canonicalLanguageName(language) === 'DOCX' && isDocumentPackage(text)) {
+      return parseDocumentPackage(new LinkNetwork(), text, Buffer.from(text, 'latin1'), language);
+    }
     return LinkNetwork._parseWithLinks(text, language, configuration).network;
+  }
+
+  /** Parses PDF, DOCX or UTF-8 HTML from file bytes. */
+  static parseDocumentBytes(bytes, language, configuration = ParseConfiguration.default()) {
+    const format = canonicalLanguageName(language);
+    if (format === 'HTML') {
+      const network = LinkNetwork.parse(decodeDocumentMarkup(bytes), language, configuration);
+      network.insertLink([], new LinkMetadata({ linkType: LinkType.Document, term: 'document text byte source', language }));
+      return network;
+    }
+    const source = documentByteString(bytes);
+    if (format === 'DOCX') return parseDocumentPackage(new LinkNetwork(), source, bytes, language);
+    if (format === 'PDF') {
+      const parsed = parseProgrammingLanguage(source, language, true);
+      const { network } = LinkNetwork._parseWithLinks(source, language, configuration, parsed, true);
+      network.insertLink([], new LinkMetadata({ linkType: LinkType.Document, term: 'document byte source', language }));
+      return network;
+    }
+    throw new RangeError('document byte parsing supports PDF, DOCX and HTML');
   }
 
   /**
@@ -164,11 +190,14 @@ export class LinkNetwork {
     return LinkNetwork._parseWithLinks(text, 'LiNo', configuration);
   }
 
-  static _parseWithLinks(text, language, configuration, parsed = parseProgrammingLanguage(text, language)) {
+  static _parseWithLinks(text, language, configuration, parsed = parseProgrammingLanguage(text, language), byteString = false) {
     if (!parsed) return { network: LinkNetwork.parseLosslessText(text, language, configuration), links: [] };
     const network = new LinkNetwork();
     const { root: document } = network._insertProgrammingLanguage(parsed, language, configuration);
-    network._attachEmbeddedRegions(document, text, language, configuration, parsed);
+    if (!byteString) network._attachEmbeddedRegions(document, text, language, configuration, parsed);
+    if (parsed.canonical === 'PDF' && !parsed.tree.flags.hasError) {
+      attachPdfDocumentText(network, document, text, configuration.decodeDocumentStreams !== false, parsed.pdfSource);
+    }
     annotateNaturalLanguage(network, document, text, language);
     const links = parsed.canonical === 'LiNo' ? insertLinoSemantics(network, text, language) : [];
     return { network, links };
@@ -788,6 +817,11 @@ export class LinkNetwork {
     return reconstructed.join('');
   }
 
+  /** Projects document text with UTF-8 output offsets and source byte ranges. */
+  visibleText(options = {}) {
+    return documentText(this, options);
+  }
+
   /** Returns mixed-language regions discovered and parsed into this network. */
   embeddedRegions() {
     return this.links()
@@ -799,8 +833,16 @@ export class LinkNetwork {
     return this.embeddedRegions();
   }
 
-  /** Reconstructs bytes stored by `parseBytes` in source order. */
+  /** Reconstructs bytes stored by `parseBytes` or `parseDocumentBytes` in source order. */
   reconstructBytes() {
+    const source = this.links().find((link) => {
+      const { linkType, term } = link.metadata();
+      return linkType === LinkType.Document && ['document byte source', 'document package', 'document text byte source'].includes(term);
+    })?.metadata().term;
+    if (source === 'document text byte source') return encoder.encode(this.reconstructText());
+    if (source) {
+      return Uint8Array.from(this.reconstructText(), (character) => character.charCodeAt(0));
+    }
     const result = [];
     for (const link of this._sourceTokenLinks().sort(sourceOrder)) {
       const term = link.metadata().term ?? '';

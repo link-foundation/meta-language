@@ -112,14 +112,15 @@ export function canonicalProgrammingLanguage(language) {
  * Produces a lossless, recovery-aware grammar CST for a registered language.
  * Registered languages never silently fall back to lexical or character data.
  */
-export function parseProgrammingLanguage(text, language) {
+export function parseProgrammingLanguage(text, language, byteString = false) {
   const canonical = canonicalProgrammingLanguage(language);
   if (!canonical) {
     return undefined;
   }
 
-  const parsed = parseGrammarCst(text, canonical);
-  if (text.includes('\0')) {
+  const parsed = parseGrammarCst(text, canonical, byteString);
+  // PDF defines NUL as whitespace and permits it in binary stream data.
+  if (canonical !== 'PDF' && text.includes('\0')) {
     // NUL is prohibited input: the root reports that it contains an error
     // without relabeling the grammar's own nodes as ERROR.
     parsed.tree.flags = new LinkFlags({ ...parsed.tree.flags, hasError: true });
@@ -214,14 +215,16 @@ function utf8Input(text, boundaries) {
   };
 }
 
-function parseGrammarCst(text, canonical) {
-  const boundaries = sourceBoundaries(text);
-  const builtin = { LiNo: parseLinoCst, PDF: parsePdfCst, txt: parsePlainTextCst }[canonical]
+function parseGrammarCst(text, canonical, byteString) {
+  const boundaries = sourceBoundaries(text, byteString);
+  const builtin = { LiNo: parseLinoCst, PDF: (source) => parsePdfCst(source, byteString), txt: parsePlainTextCst }[canonical]
     ?? (languageEntry(canonical).family === 'natural' ? parseNaturalLanguageCst : undefined);
   if (builtin) {
     const tokens = [];
-    const tree = builtinGrammarNode(builtin(text, canonical), text, boundaries, tokens);
-    return { canonical, rootTerm: tree.term, tokens, tree };
+    const sourceTree = builtin(text, canonical);
+    const tree = builtinGrammarNode(sourceTree, text, boundaries, tokens);
+    return { canonical, rootTerm: tree.term, tokens, tree,
+      ...(canonical === 'PDF' ? { pdfSource: { tree: sourceTree, boundaries } } : {}) };
   }
   const id = languageEntry(canonical).grammars[0]?.id;
   if (id !== undefined && isNativeGrammar(id)) {

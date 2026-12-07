@@ -1036,6 +1036,7 @@ dependencies = [
  "clap",
  "cmake-source-oracle",
  "doublets",
+ "flate2",
  "indexmap",
  "lindera",
  "lingua",

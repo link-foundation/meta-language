@@ -136,6 +136,7 @@ export const ISSUE_195_SOURCES = Object.freeze({
   placeholderVerification: 'https://github.com/link-foundation/meta-language/pull/255#issuecomment-7278398503',
   pestBuiltInRules: 'https://github.com/link-foundation/meta-language/issues/234',
   runtimeGrammarAvailability: 'https://github.com/link-foundation/meta-language/issues/244',
+  documentText: 'https://github.com/link-foundation/meta-language/issues/239',
 });
 
 // The rows the audit of c39470d0 lists as open work.
@@ -970,6 +971,47 @@ function buildGateRequirements(fixtureCatalog) {
   });
 }
 
+function buildDocumentTextRequirements(fixtureCatalog) {
+  const cases = [
+    ['PDF-BINARY', 'pdf', 'lossless PDF source and recovery', 'Keep NUL bytes clean in valid PDF input and identify concrete missing or error nodes for malformed input.', 'pdfBinaryAndRecoveryLinks'],
+    ['PDF-FILTER', 'pdf', 'linked decoded content streams', 'Decode Flate content into operator links anchored to the encoded stream, with a configuration that leaves filtered content opaque.', 'pdfFlateProjectionAndOptOut'],
+    ['PDF-ADDITIONAL-FILTERS', 'pdf', 'additional decoded content streams', 'Decode ASCIIHex, chained ASCII85 and Flate, and LZW content into linked operators.', 'pdfAsciiAndLzwProjection'],
+    ['PDF-FONTS', 'pdf', 'Unicode show-text operators', 'Resolve page resources and project show-text operators in page and content order using ToUnicode and font Encoding differences.', 'pdfUnicodeInReadingOrder'],
+    ['OPC-PARTS', 'docx', 'stored and deflated document parts', 'Preserve the complete OPC package and link its visible main, header, footer and footnote parts from stored and deflated ZIP payloads.', 'docxStoredAndDeflatedParts'],
+    ['OPC-RELATIONSHIPS', 'docx', 'document package relationships', 'Link document package relationships and project visible text from relocated WordprocessingML parts.', 'docxProjectPartsThroughRelationships'],
+    ['DOCX-TEXT', 'docx', 'WordprocessingML text', 'Project paragraph and run text with entities, tabs and line breaks from packages and unpacked WordprocessingML.', 'docxWordprocessingText'],
+    ['HTML-TEXT', 'html', 'visible HTML text', 'Decode HTML named and numeric references, omit hidden markup, and respect block, bullet, whitespace and entity options.', 'htmlVisibleTextAndOptions'],
+    ['TEXT-OFFSETS-PDF', 'pdf', 'PDF text offset map', 'Map UTF-8 output ranges to original PDF byte ranges and to decoded ranges for filtered streams.', 'documentTextByteOffsets'],
+    ['TEXT-OFFSETS-DOCX', 'docx', 'DOCX text offset map', 'Map UTF-8 output ranges to original package byte ranges and decoded WordprocessingML part positions.', 'documentTextByteOffsets'],
+    ['TEXT-OFFSETS-HTML', 'html', 'HTML text offset map', 'Map UTF-8 output ranges monotonically to the original HTML byte ranges including source character references.', 'documentTextByteOffsets'],
+  ];
+  const fixturePath = 'parity/fixtures/document-text.lino';
+  const runtimes = ['javascript', 'rust'];
+  const editions = {
+    pdf: ['PDF', '1.7', 'ISO 32000-1'],
+    docx: ['DOCX', 'ECMA-376', 'Open Packaging Conventions and WordprocessingML'],
+    html: ['HTML', 'Living Standard', 'WHATWG named and numeric character references'],
+  };
+  return cases.map(([name, format, construct, expectedBehavior, assertion]) => {
+    const id = `I195-DOCUMENT-${name}`;
+    const fixtureId = `document-text:${format}`;
+    const [language, version, edition] = editions[format];
+    fixtureCatalog[fixtureId] ??= pinnedFixture(fixturePath, format);
+    return requirement({
+      id, source: ISSUE_195_SOURCES.documentText, area: 'document-text',
+      scope: { language, version, edition, construct, aliases: [format], extensions: [`.${format}`] },
+      expectedBehavior, requiredRuntimes: runtimes,
+      implementationEntryPoints: {
+        javascript: ['js/src/network.js', 'js/src/document-projection.js'],
+        rust: ['rust/src/document_projection.rs'],
+      },
+      verifications: runtimes.map(runtime => verification({
+        requirementId: id, runtime, suffix: 'behavior', fixtureIds: [fixtureId], assertions: [assertion],
+      })),
+    });
+  });
+}
+
 function buildJsonRecoveryRequirements(fixtureCatalog) {
   const behaviors = {
     close: 'Close truncated strings and containers at missing delimiters, retaining the available value and reporting incomplete output.',
@@ -1270,6 +1312,7 @@ export async function buildIssue195Manifest(root) {
     buildPlaceholderVerificationRequirement(fixtureCatalog),
     ...buildPestBuiltInRequirements(fixtureCatalog),
     ...buildRuntimeGrammarAvailabilityRequirements(fixtureCatalog),
+    ...buildDocumentTextRequirements(fixtureCatalog),
   ];
   const consumersByRow = downstreamByRow(parseConsumerMatrix(consumerMatrixText));
   for (const entry of requirements) {

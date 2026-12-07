@@ -11,13 +11,14 @@
 export const CHECKPOINT_INTERVAL = 64;
 
 /** Returns the boundary index of `text`, built in one pass. */
-export function sourceBoundaries(text) {
-  return new SourceBoundaries(text);
+export function sourceBoundaries(text, byteString = false) {
+  return new SourceBoundaries(text, byteString);
 }
 
 class SourceBoundaries {
-  constructor(text) {
+  constructor(text, byteString) {
     this.text = text;
+    this.byteString = byteString;
     const capacity = Math.floor(text.length / CHECKPOINT_INTERVAL) + 2;
     let offsets = new Uint32Array(capacity);
     let bytes = new Float64Array(capacity);
@@ -38,7 +39,7 @@ class SourceBoundaries {
       }
       if (offset >= text.length) break;
       const codePoint = text.codePointAt(offset);
-      const byteLength = utf8Length(codePoint);
+      const byteLength = byteString ? 1 : utf8Length(codePoint);
       byte += byteLength;
       if (codePoint === 0x0a) {
         row += 1;
@@ -74,7 +75,7 @@ class SourceBoundaries {
     let column = this.columns[index];
     while (at < offset) {
       const codePoint = this.text.codePointAt(at);
-      const byteLength = utf8Length(codePoint);
+      const byteLength = this.byteString ? 1 : utf8Length(codePoint);
       byte += byteLength;
       if (codePoint === 0x0a) {
         row += 1;
@@ -98,7 +99,7 @@ class SourceBoundaries {
     let current = this.bytes[index];
     while (current < byte) {
       const codePoint = this.text.codePointAt(at);
-      current += utf8Length(codePoint);
+      current += this.byteString ? 1 : utf8Length(codePoint);
       at += codePoint > 0xffff ? 2 : 1;
     }
     return current === byte ? at : undefined;

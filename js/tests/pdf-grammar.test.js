@@ -166,6 +166,19 @@ function fieldRows(tree) {
   return rows;
 }
 
+test('valid PDF NUL bytes remain lossless while malformed syntax has a recovery node', () => {
+  const source = '%PDF-1.7\n1 0 obj\n<< /Length 4 >>\nstream\nab\0d\nendstream\nendobj\n%%EOF\n';
+  const network = LinkNetwork.parse(source, 'pdf');
+  assert.equal(network.reconstructText(), source);
+  assert.equal(network.verifyFullMatch().isClean(), true);
+  const malformed = LinkNetwork.parse(source.replace('endobj\n', ''), 'PDF');
+  assert.equal(malformed.verifyFullMatch().isClean(), false);
+  assert.ok(malformed.links().some((link) => {
+    const { term, flags } = link.metadata();
+    return term === 'endobj' && flags.isMissing;
+  }));
+});
+
 test('the PDF grammar CST records fields and keeps malformed input in error and missing nodes', () => {
   const tree = syntaxTree(LinkNetwork.parse(
     '%PDF-1.7\n1 0 obj\n<< /A [1 ) /B >>\n2 0 obj\n<< /Length 2 >>\nstream\nq Q\nendstream\n',

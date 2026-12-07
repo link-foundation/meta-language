@@ -2203,6 +2203,7 @@ export const AREA_SPECIFICATIONS = Object.freeze({
   'natural-language-identification': 'natural-language-identification',
   'controlled-language-checking': 'controlled-language-checking',
   'default-cst': 'concrete-and-abstract-syntax-trees',
+  'document-text': 'document-text-and-source-offsets',
   'embedded-language': 'language-catalog-and-default-parsing',
   'parser-availability': 'language-catalog-and-default-parsing',
   'runtime-grammar-assets': 'temporary-external-grammar-inputs',

@@ -486,7 +486,7 @@ fn percent_encode(value: &str) -> String {
 }
 
 /// Reverses [`percent_encode`].
-fn percent_decode(value: &str) -> Result<String, LinoSerializationError> {
+pub(crate) fn percent_decode(value: &str) -> Result<String, LinoSerializationError> {
     if value == "%" {
         return Ok(String::new());
     }
