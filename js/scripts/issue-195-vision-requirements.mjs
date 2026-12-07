@@ -2205,6 +2205,7 @@ export const AREA_SPECIFICATIONS = Object.freeze({
   'default-cst': 'concrete-and-abstract-syntax-trees',
   'embedded-language': 'language-catalog-and-default-parsing',
   'grammar-importer': 'grammar-import-conversion-and-reverse-conversion',
+  'grammar-runtime': 'grammar-search',
   'four-language-semantics': 'four-language-semantics-and-translation',
   'directed-translation': 'four-language-semantics-and-translation',
   'native-validation': 'four-language-semantics-and-translation',
