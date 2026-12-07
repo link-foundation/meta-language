@@ -658,66 +658,6 @@ impl Executor<'_> {
         Ok(outcome)
     }
 
-    pub(super) fn run_prefix(
-        &mut self,
-        start_rule: usize,
-        position: usize,
-        permits_end: impl Fn(usize) -> bool,
-    ) -> Run<Outcome> {
-        self.step()?;
-        let results = self.reference(
-            &Target::Rule(start_rule),
-            position,
-            &State::initial(),
-            false,
-        )?;
-        let eligible = if self.peg {
-            &results[..results.len().min(1)]
-        } else {
-            &results
-        };
-        let trailing = no_children();
-        let mut chosen: Option<&Res> = None;
-        let mut tied = false;
-        for result in eligible.iter().filter(|result| permits_end(result.end)) {
-            let order = chosen.map_or(Ordering::Greater, |best| {
-                result.end.cmp(&best.end).then_with(|| {
-                    complete_order(
-                        (result, &trailing),
-                        (best, &trailing),
-                        self.settling,
-                        self.longest_tokens,
-                    )
-                })
-            });
-            match order {
-                Ordering::Greater => {
-                    chosen = Some(result);
-                    tied = false;
-                }
-                Ordering::Equal => tied = true,
-                Ordering::Less => {}
-            }
-        }
-        Ok(chosen.map_or_else(
-            || Outcome::Failed {
-                farthest: position,
-                expected: Vec::new(),
-                element_farthest: None,
-                partial: None,
-            },
-            |result| {
-                Outcome::Parsed(Rc::new(self.root_for_span(
-                    start_rule,
-                    result,
-                    &[],
-                    tied && self.settling.ambiguity(),
-                    (position, result.end),
-                )))
-            },
-        ))
-    }
-
     /// Parses the whole range from `start_rule`: the tree, or the farthest
     /// failure with its sorted expectations. Resource limits abort. While
     /// repairing, a failure carries the root of the result that reaches

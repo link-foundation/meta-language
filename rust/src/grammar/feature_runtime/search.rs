@@ -1,10 +1,14 @@
 use std::cell::Cell;
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::LazyLock;
 
 use super::super::{CharClassItem, GrammarExpr, pest_built_ins};
-use super::results::{Tree, TreeType};
+use super::executor::{Executor, Run};
+use super::operations::State;
+use super::program::Target;
+use super::results::{Outcome, Res, Tree, TreeType, complete_order, no_children};
 use super::{
     FeatureGrammarParser, FeatureParseOptions, GrammarParseError, GrammarRuntimeError,
     ParseWithGrammarError, SyntaxTree, decorate_syntax_tree, decorator_error, on_parse_stack,
@@ -84,7 +88,7 @@ static WORD_RANGES: LazyLock<Vec<Vec<(char, char)>>> = LazyLock::new(|| {
             .into_iter()
             .map(|item| match item {
                 CharClassItem::Range(start, end) => (start, end),
-                _ => unreachable!("word property character range"),
+                CharClassItem::Char(_) => unreachable!("word property character range"),
             })
             .collect()
     })
@@ -145,6 +149,68 @@ impl SearchProbe<'_> {
                 pending.extend(node.children.iter().rev().map(Rc::as_ref));
             }
         }
+    }
+}
+
+impl Executor<'_> {
+    pub(super) fn run_prefix(
+        &mut self,
+        start_rule: usize,
+        position: usize,
+        permits_end: impl Fn(usize) -> bool,
+    ) -> Run<Outcome> {
+        self.step()?;
+        let results = self.reference(
+            &Target::Rule(start_rule),
+            position,
+            &State::initial(),
+            false,
+        )?;
+        let eligible = if self.peg {
+            &results[..results.len().min(1)]
+        } else {
+            &results
+        };
+        let trailing = no_children();
+        let mut chosen: Option<&Res> = None;
+        let mut tied = false;
+        for result in eligible.iter().filter(|result| permits_end(result.end)) {
+            let order = chosen.map_or(Ordering::Greater, |best| {
+                result.end.cmp(&best.end).then_with(|| {
+                    complete_order(
+                        (result, &trailing),
+                        (best, &trailing),
+                        self.settling,
+                        self.longest_tokens,
+                    )
+                })
+            });
+            match order {
+                Ordering::Greater => {
+                    chosen = Some(result);
+                    tied = false;
+                }
+                Ordering::Equal => tied = true,
+                Ordering::Less => {}
+            }
+        }
+        Ok(chosen.map_or_else(
+            || Outcome::Failed {
+                farthest: position,
+                expected: Vec::new(),
+                element_farthest: None,
+                partial: None,
+            },
+            |result| {
+                Outcome::Parsed(Rc::new(self.root_for_span(
+                    start_rule,
+                    result,
+                    &[],
+                    tied && self.settling.ambiguity(),
+                    (position, result.end),
+                )))
+            },
+        ))
     }
 }
 
@@ -307,11 +373,11 @@ impl FeatureGrammarParser {
                 && metadata.link_type() != Some(LinkType::Token)
             {
                 let range = span.byte_range();
-                if let Some(text) = local
+                let text = local
                     .as_deref()
-                    .filter(|text| text.len() == range.end() - range.start())
-                {
-                    Some(text)
+                    .filter(|text| text.len() == range.end() - range.start());
+                if text.is_some() {
+                    text
                 } else {
                     sources
                         .entry(language)
@@ -319,7 +385,7 @@ impl FeatureGrammarParser {
                         .get(range.start()..range.end())
                 }
             } else {
-                local.as_deref().or(metadata.term())
+                local.as_deref().or_else(|| metadata.term())
             };
             if let Some(source) = source {
                 for hit in self.find_all(source, options)? {

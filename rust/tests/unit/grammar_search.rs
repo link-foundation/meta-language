@@ -46,7 +46,7 @@ fn observed_span(source: &str, start: usize, end: usize, text: String) -> Span {
     (start, end, text)
 }
 
-fn source_span(start: usize, end: usize) -> SourceSpan {
+const fn source_span(start: usize, end: usize) -> SourceSpan {
     SourceSpan::new(
         ByteRange::new(start, end),
         Point::new(0, start),
