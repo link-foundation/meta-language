@@ -76,6 +76,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+
+## [2.4.0] - 2026-12-07
+
+### Added
+
+- Project visible text from PDF, DOCX and HTML with mappings to original file bytes.
+- Decode PDF content filters and font mappings, and link WordprocessingML parts from stored and deflated DOCX packages.
+
+### Fixed
+
+- Accept NUL bytes in valid PDF streams while preserving concrete recovery nodes for malformed input.
+
+### Added
+- Search text and queried links for grammar matches with source spans, concrete trees and named captures in JavaScript and Rust.
+
 ## [2.3.2] - 2026-12-07
 
 ### Fixed
