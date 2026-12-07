@@ -18,9 +18,9 @@ use crate::{
 
 const SEGMENT: &str = "document text segment";
 const ORIGIN: &str = "document text origin";
-pub(crate) const BINARY_SOURCE: &str = "document byte source";
-pub(crate) const UTF8_SOURCE: &str = "document text byte source";
-pub(crate) const PACKAGE: &str = "document package";
+pub const BINARY_SOURCE: &str = "document byte source";
+pub const UTF8_SOURCE: &str = "document text byte source";
+pub const PACKAGE: &str = "document package";
 
 /// Options for visible HTML text. PDF and DOCX apply their document text rules.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -49,7 +49,7 @@ impl Default for DocumentTextOptions<'_> {
     }
 }
 
-/// A range in a decoded PDF stream or a WordprocessingML part.
+/// A range in a decoded PDF stream or a `WordprocessingML` part.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DocumentTextOrigin {
     /// The decoded stream kind or the path of a package part.
@@ -85,7 +85,7 @@ pub struct DocumentText {
 }
 
 #[derive(Clone)]
-pub(crate) struct TextSegment {
+pub struct TextSegment {
     pub text: String,
     pub source: ByteRange,
     pub origin: Option<DocumentTextOrigin>,
@@ -206,7 +206,7 @@ impl LinkNetwork {
     }
 }
 
-pub(crate) fn parse_document_package(bytes: &[u8], language: &str) -> LinkNetwork {
+pub fn parse_document_package(bytes: &[u8], language: &str) -> LinkNetwork {
     let source = byte_string(bytes);
     let mut network = LinkNetwork::self_describing_archive();
     let language_link = network.insert_typed_point(language, LinkType::Language, None);
@@ -468,7 +468,7 @@ fn insert_pdf_tree(
     id
 }
 
-pub(crate) fn attach_pdf_document_text(
+pub fn attach_pdf_document_text(
     network: &mut LinkNetwork,
     document: LinkId,
     file: &GrammarNode,
@@ -515,11 +515,11 @@ pub(crate) fn attach_pdf_document_text(
     }
 }
 
-pub(crate) fn byte_string(bytes: &[u8]) -> String {
+pub fn byte_string(bytes: &[u8]) -> String {
     bytes.iter().copied().map(char::from).collect()
 }
 
-fn byte_span(range: ByteRange) -> SourceSpan {
+const fn byte_span(range: ByteRange) -> SourceSpan {
     SourceSpan::new(
         range,
         Point::new(0, range.start()),
@@ -528,7 +528,7 @@ fn byte_span(range: ByteRange) -> SourceSpan {
 }
 
 /// Projects internal UTF-8 positions to original file bytes on a binary plane.
-pub(crate) struct ByteCoordinates<'a> {
+pub struct ByteCoordinates<'a> {
     text: &'a str,
     lines: LineIndex,
     checkpoints: Vec<usize>,

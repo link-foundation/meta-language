@@ -32,7 +32,7 @@ pub fn parse_pdf_cst(text: &str) -> GrammarNode {
     parse_pdf_cst_with_bytes(text, false)
 }
 
-pub(crate) fn parse_pdf_cst_with_bytes(text: &str, byte_string: bool) -> GrammarNode {
+pub fn parse_pdf_cst_with_bytes(text: &str, byte_string: bool) -> GrammarNode {
     PdfGrammarParser {
         text,
         bytes: text.as_bytes(),
@@ -44,7 +44,7 @@ pub(crate) fn parse_pdf_cst_with_bytes(text: &str, byte_string: bool) -> Grammar
     .file()
 }
 
-pub(crate) fn parse_pdf_content_cst(text: &str) -> Option<GrammarNode> {
+pub fn parse_pdf_content_cst(text: &str) -> Option<GrammarNode> {
     let mut parser = PdfGrammarParser {
         text,
         bytes: text.as_bytes(),

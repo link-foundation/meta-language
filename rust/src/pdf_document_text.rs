@@ -25,7 +25,7 @@ impl<'a> Value<'a> {
         Self { node, source }
     }
 
-    fn id(self) -> NodeId {
+    const fn id(self) -> NodeId {
         std::ptr::from_ref(self.node)
     }
 
@@ -52,7 +52,7 @@ impl<'a> Value<'a> {
 
     fn name(self) -> Option<String> {
         (self.node.term == "name").then_some(())?;
-        let mut bytes = self.read().as_bytes().get(1..)?.iter().copied().peekable();
+        let mut bytes = self.read().as_bytes().get(1..)?.iter().copied();
         let mut name = Vec::new();
         while let Some(byte) = bytes.next() {
             if byte == b'#' {
@@ -75,14 +75,14 @@ impl<'a> Value<'a> {
     }
 }
 
-pub(crate) struct DerivedPdfStream {
+pub struct DerivedPdfStream {
     pub source: ByteRange,
     pub text: String,
     pub tree: GrammarNode,
 }
 
 #[derive(Default)]
-pub(crate) struct PdfText {
+pub struct PdfText {
     pub streams: Vec<DerivedPdfStream>,
     pub segments: Vec<TextSegment>,
 }
@@ -98,7 +98,7 @@ impl Stream<'_> {
     }
 }
 
-pub(crate) fn read_pdf_document_text(source: &str, root: &GrammarNode, decode: bool) -> PdfText {
+pub fn read_pdf_document_text(source: &str, root: &GrammarNode, decode: bool) -> PdfText {
     let mut objects = BTreeMap::new();
     let mut order = Vec::new();
     for object in Value::new(root, source)
@@ -294,7 +294,7 @@ impl<'a> PdfReader<'a> {
             if items.len() != count * 2 {
                 continue;
             }
-            for (position, pair) in items.chunks_exact(2).enumerate() {
+            for (position, pair) in items.as_chunks::<2>().0.iter().enumerate() {
                 let start = first
                     .checked_add(pair[1])
                     .and_then(|offset| index.text_offset(offset));
@@ -432,7 +432,7 @@ impl<'a> PdfReader<'a> {
                 }
                 if let Some(last) = self.text.segments.last() {
                     let mut line = last.clone();
-                    line.text = "\n".to_owned();
+                    "\n".clone_into(&mut line.text);
                     self.pending = Some(line);
                 }
             }
@@ -568,10 +568,10 @@ impl<'a> PdfReader<'a> {
                 "Tf" => {
                     state.font = first_name
                         .as_deref()
-                        .and_then(|name| self.get(self.get(resources, "Font"), name))
+                        .and_then(|name| self.get(self.get(resources, "Font"), name));
                 }
                 "Td" | "TD" if number(1).is_some_and(|number| number != 0.0) => {
-                    self.line(&anchor, operator)
+                    self.line(&anchor, operator);
                 }
                 "Tm" => {
                     let baseline = number(5);

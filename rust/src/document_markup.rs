@@ -37,7 +37,7 @@ fn markup_rules() -> &'static MarkupRules {
     })
 }
 
-pub(crate) fn project_html(
+pub fn project_html(
     root: &NativeNode,
     source: &str,
     options: DocumentTextOptions<'_>,
@@ -239,12 +239,12 @@ fn numeric_scalar(value: u32) -> char {
         .unwrap_or('\u{fffd}')
 }
 
-pub(crate) struct DocumentRelationship<'a> {
+pub struct DocumentRelationship<'a> {
     pub kind: &'a str,
     pub target: String,
 }
 
-pub(crate) fn read_document_relationships<'a>(
+pub fn read_document_relationships<'a>(
     source: &'a str,
     owner: &str,
 ) -> Vec<DocumentRelationship<'a>> {
@@ -309,15 +309,16 @@ fn relationship<'a>(
     if target.is_empty() || target.contains([':', '?', '#', '\\']) {
         return None;
     }
-    let (mut pieces, target) = if let Some(absolute) = target.strip_prefix('/') {
-        (Vec::new(), absolute)
-    } else {
-        let parent = owner.rsplit_once('/').map_or("", |(parent, _)| parent);
-        (
-            parent.split('/').filter(|part| !part.is_empty()).collect(),
-            target.as_str(),
-        )
-    };
+    let (mut pieces, target) = target.strip_prefix('/').map_or_else(
+        || {
+            let parent = owner.rsplit_once('/').map_or("", |(parent, _)| parent);
+            (
+                parent.split('/').filter(|part| !part.is_empty()).collect(),
+                target.as_str(),
+            )
+        },
+        |absolute| (Vec::new(), absolute),
+    );
     for piece in target.split('/') {
         match piece {
             ".." => {
@@ -341,7 +342,7 @@ fn xml_local_name<'a>(tag: &NativeNode, source: &'a str) -> Option<&'a str> {
     read(child(tag, &["Name"])?, source).rsplit(':').next()
 }
 
-pub(crate) fn project_wordprocessing_markup(root: &NativeNode, source: &str) -> Vec<TextSegment> {
+pub fn project_wordprocessing_markup(root: &NativeNode, source: &str) -> Vec<TextSegment> {
     let mut projection = WordprocessingProjection {
         source,
         result: Vec::new(),
@@ -520,7 +521,7 @@ fn child<'a>(node: &'a NativeNode, terms: &[&str]) -> Option<&'a NativeNode> {
         .find(|child| terms.contains(&child.term.as_str()))
 }
 
-fn range(node: &NativeNode) -> ByteRange {
+const fn range(node: &NativeNode) -> ByteRange {
     ByteRange::new(node.start, node.end)
 }
 

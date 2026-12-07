@@ -29,11 +29,7 @@ pub fn parse(text: &str, language: &str, configuration: ParseConfiguration) -> L
     )
 }
 
-pub(crate) fn parse_bytes(
-    text: &str,
-    language: &str,
-    configuration: ParseConfiguration,
-) -> LinkNetwork {
+pub fn parse_bytes(text: &str, language: &str, configuration: ParseConfiguration) -> LinkNetwork {
     enrich_formatting(
         structured_text_parser::parse_pdf_source(text, language, configuration, true),
         text,

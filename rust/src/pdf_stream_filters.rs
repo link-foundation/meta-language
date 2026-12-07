@@ -1,7 +1,7 @@
 use crate::document_deflate::inflate;
 use crate::pdf_text_encoding::{pdf_whitespace, read_hex};
 
-pub(crate) fn decode(
+pub fn decode(
     source: &str,
     filters: &[String],
     limit: usize,
@@ -28,7 +28,7 @@ fn lzw(input: &[u8], limit: usize, early_change: usize) -> Option<Vec<u8>> {
     if early_change > 1 {
         return None;
     }
-    let mut prefix = [0; 4096];
+    let mut prefix = vec![0; 4096].into_boxed_slice();
     let mut suffix = [0; 4096];
     let mut reversed = [0; 4096];
     let mut output = Vec::new();

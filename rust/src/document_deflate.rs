@@ -1,11 +1,11 @@
 use flate2::{Decompress, FlushDecompress, Status};
 
-pub(crate) const MAXIMUM_PART_BYTES: usize = 16 * 1024 * 1024;
-pub(crate) const MAXIMUM_DOCUMENT_BYTES: usize = 64 * 1024 * 1024;
+pub const MAXIMUM_PART_BYTES: usize = 16 * 1024 * 1024;
+pub const MAXIMUM_DOCUMENT_BYTES: usize = 64 * 1024 * 1024;
 
 // Allocate in chunks and account for compressed input and decoded output
 // separately. The extra byte lets the decoder finish at the exact limit.
-pub(crate) fn inflate(input: &[u8], zlib_header: bool, limit: usize) -> Option<Vec<u8>> {
+pub fn inflate(input: &[u8], zlib_header: bool, limit: usize) -> Option<Vec<u8>> {
     let mut decoder = Decompress::new(zlib_header);
     let mut output = Vec::new();
     let mut chunk = [0; 8192];

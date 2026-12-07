@@ -47,7 +47,7 @@ pub fn parse_pdf(text: &str, language: &str, configuration: ParseConfiguration) 
     parse_pdf_source(text, language, configuration, false)
 }
 
-pub(crate) fn parse_pdf_source(
+pub fn parse_pdf_source(
     text: &str,
     language: &str,
     configuration: ParseConfiguration,

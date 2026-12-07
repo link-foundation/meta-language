@@ -22,7 +22,7 @@ fn font_rules() -> &'static FontRules {
     })
 }
 
-pub(crate) struct FontDecoder {
+pub struct FontDecoder {
     pub unicode: Option<PdfUnicodeMap>,
     pub composite: bool,
     pub base: String,
@@ -41,7 +41,7 @@ impl FontDecoder {
         let encoding = rules
             .encodings
             .get(&self.base)
-            .unwrap_or(&rules.encodings["StandardEncoding"]);
+            .unwrap_or_else(|| &rules.encodings["StandardEncoding"]);
         let mut out = String::new();
         let mut index = 0;
         while index < bytes.len() {
@@ -68,7 +68,7 @@ impl FontDecoder {
                 let name = self
                     .differences
                     .get(&code)
-                    .unwrap_or(&encoding[usize::from(code)]);
+                    .unwrap_or_else(|| &encoding[usize::from(code)]);
                 push_glyph(&mut out, name, rules);
             }
             index += width;
@@ -110,7 +110,7 @@ fn push_glyph(out: &mut String, name: &str, rules: &FontRules) {
     }
 }
 
-pub(crate) fn read_pdf_string(token: &str) -> Vec<u8> {
+pub fn read_pdf_string(token: &str) -> Vec<u8> {
     let body = token.get(1..token.len().saturating_sub(1)).unwrap_or("");
     if token.starts_with('<') {
         return read_hex(body).unwrap_or_default();
@@ -154,11 +154,11 @@ pub(crate) fn read_pdf_string(token: &str) -> Vec<u8> {
     unescaped
 }
 
-pub(crate) const fn pdf_whitespace(byte: u8) -> bool {
+pub const fn pdf_whitespace(byte: u8) -> bool {
     matches!(byte, 0 | 9 | 10 | 12 | 13 | 32)
 }
 
-pub(crate) fn read_hex(input: &str) -> Option<Vec<u8>> {
+pub fn read_hex(input: &str) -> Option<Vec<u8>> {
     let mut digits = input.bytes().filter(|&byte| !pdf_whitespace(byte));
     let mut bytes = Vec::new();
     while let Some(high) = digits.next() {
@@ -178,21 +178,18 @@ fn hex_nibble(byte: u8) -> Option<u8> {
 }
 
 fn utf16(bytes: &[u8]) -> String {
-    let mut text = char::decode_utf16(
-        bytes
-            .chunks_exact(2)
-            .map(|pair| u16::from_be_bytes([pair[0], pair[1]])),
-    )
-    .map(|scalar| scalar.unwrap_or('\u{fffd}'))
-    .collect::<String>();
-    if !bytes.len().is_multiple_of(2) {
+    let (pairs, remainder) = bytes.as_chunks::<2>();
+    let mut text = char::decode_utf16(pairs.iter().copied().map(u16::from_be_bytes))
+        .map(|scalar| scalar.unwrap_or('\u{fffd}'))
+        .collect::<String>();
+    if !remainder.is_empty() {
         text.push('\u{fffd}');
     }
     text
 }
 
 #[derive(Default)]
-pub(crate) struct PdfUnicodeMap {
+pub struct PdfUnicodeMap {
     spaces: [Vec<(u32, u32)>; 4],
     values: [Vec<CodeRange>; 4],
 }

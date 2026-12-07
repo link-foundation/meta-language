@@ -77,7 +77,7 @@ pub fn render_docx_package(document: &FormattingDocument) -> Vec<u8> {
     write_zip(&entries)
 }
 
-/// Parses the main WordprocessingML part into the language-free concept layer.
+/// Parses the main `WordprocessingML` part into the language-free concept layer.
 #[must_use]
 pub fn parse_docx_package(bytes: &[u8]) -> FormattingDocument {
     if let Some(parts) = read_document_package(bytes) {
@@ -90,7 +90,7 @@ pub fn parse_docx_package(bytes: &[u8]) -> FormattingDocument {
     read_stored_document_part(bytes).map_or_else(FormattingDocument::default, parse_docx_document)
 }
 
-/// Whether the package's main WordprocessingML part carries a recognized block.
+/// Whether the package's main `WordprocessingML` part carries a recognized block.
 #[must_use]
 pub fn docx_package_is_recognized(bytes: &[u8]) -> bool {
     !parse_docx_package(bytes).blocks.is_empty()
@@ -170,7 +170,7 @@ fn write_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
 
 // --- ZIP reader -----------------------------------------------------------
 
-pub(crate) struct DocumentPart<'a> {
+pub struct DocumentPart<'a> {
     pub name: &'a str,
     pub text: String,
     pub start: usize,
@@ -178,7 +178,7 @@ pub(crate) struct DocumentPart<'a> {
     pub text_start: Option<usize>,
 }
 
-pub(crate) fn package_relationships<'part, 'name>(
+pub fn package_relationships<'part, 'name>(
     parts: &'part [DocumentPart<'name>],
 ) -> (
     Option<&'part DocumentPart<'name>>,
@@ -189,14 +189,14 @@ pub(crate) fn package_relationships<'part, 'name>(
     (part, entries)
 }
 
-pub(crate) fn main_part_name<'a>(entries: &'a [DocumentRelationship<'_>]) -> &'a str {
+pub fn main_part_name<'a>(entries: &'a [DocumentRelationship<'_>]) -> &'a str {
     entries
         .iter()
         .find(|entry| entry.kind == "officeDocument")
         .map_or(DOCUMENT_PART, |entry| entry.target.as_str())
 }
 
-pub(crate) fn read_document_package(bytes: &[u8]) -> Option<Vec<DocumentPart<'_>>> {
+pub fn read_document_package(bytes: &[u8]) -> Option<Vec<DocumentPart<'_>>> {
     let last = bytes.len().checked_sub(22)?;
     let end = (last.saturating_sub(65535)..=last).rev().find(|&at| {
         read_u32(bytes, at) == Some(END_OF_CENTRAL_SIGNATURE)
@@ -370,11 +370,11 @@ fn decode_xml(bytes: &[u8]) -> Option<(String, Option<usize>)> {
             ));
         }
     };
-    if !body.len().is_multiple_of(2) {
+    let (pairs, remainder) = body.as_chunks::<2>();
+    if !remainder.is_empty() {
         return None;
     }
-    let units = body.chunks_exact(2).map(|pair| {
-        let pair = [pair[0], pair[1]];
+    let units = pairs.iter().map(|&pair| {
         if little_endian {
             u16::from_le_bytes(pair)
         } else {
