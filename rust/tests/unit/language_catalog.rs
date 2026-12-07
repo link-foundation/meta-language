@@ -114,7 +114,7 @@ fn compiled_default_grammar_availability_resolves_catalog_aliases() {
                 .expect("registered language availability");
             assert_eq!(availability.name, name);
             assert!(availability.available, "{alias}: {availability:?}");
-            assert!(availability.unavailable_grammar_ids.is_empty());
+            assert_eq!(availability.unavailable_grammar_ids, [] as [&str; 0]);
         }
     }
     assert_eq!(check_language_availability("unknown-grammar"), None);
