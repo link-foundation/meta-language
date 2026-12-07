@@ -210,6 +210,17 @@ fn pdf_visible_text_decodes_fonts_and_preserves_binary_source() {
             .text,
         string(pdf, "objectStreamText")
     );
+    let mapped_bytes = bytes(string(pdf, "mappedGlyphs"));
+    let mapped_glyphs =
+        LinkNetwork::parse_document_bytes(&mapped_bytes, "PDF", ParseConfiguration::default())
+            .unwrap();
+    assert_eq!(mapped_glyphs.reconstruct_bytes(), mapped_bytes);
+    assert_eq!(
+        mapped_glyphs
+            .visible_text(DocumentTextOptions::default())
+            .text,
+        string(pdf, "mappedGlyphText")
+    );
     let name =
         "pdf_grammar::document_text::pdf_visible_text_decodes_fonts_and_preserves_binary_source";
     record(

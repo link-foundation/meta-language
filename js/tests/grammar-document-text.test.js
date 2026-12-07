@@ -95,6 +95,10 @@ test('PDF extracts mapped show-text operators from ordered page streams and reta
   assert.ok(objectStream.verifyFullMatch().isClean());
   assert.deepEqual(objectStream.reconstructBytes(), objectBytes);
   assert.equal(objectStream.visibleText().text, fixture.pdf.objectStreamText);
+  const mappedBytes = fromHex(fixture.pdf.mappedGlyphs);
+  const mappedGlyphs = LinkNetwork.parseDocumentBytes(mappedBytes, 'PDF');
+  assert.deepEqual(mappedGlyphs.reconstructBytes(), mappedBytes);
+  assert.equal(mappedGlyphs.visibleText().text, fixture.pdf.mappedGlyphText);
   record('I195-DOCUMENT-PDF-BINARY', 'pdf', 'pdfBinaryAndRecoveryLinks', context.name);
   record('I195-DOCUMENT-PDF-FILTER', 'pdf', 'pdfFlateProjectionAndOptOut', context.name);
   record('I195-DOCUMENT-PDF-ADDITIONAL-FILTERS', 'pdf', 'pdfAsciiAndLzwProjection', context.name);

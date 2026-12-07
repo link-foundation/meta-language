@@ -31,7 +31,10 @@ pub(crate) struct FontDecoder {
 
 impl FontDecoder {
     pub(crate) fn decode(&self, bytes: &[u8]) -> String {
-        if let Some(text) = bytes.strip_prefix(&[0xFE, 0xFF]) {
+        if self.unicode.is_none()
+            && !self.composite
+            && let Some(text) = bytes.strip_prefix(&[0xFE, 0xFF])
+        {
             return utf16(text);
         }
         let rules = font_rules();

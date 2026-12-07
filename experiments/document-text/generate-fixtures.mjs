@@ -60,6 +60,13 @@ const pdfObjects = [
   '<< /Type /Font /Subtype /Type1 /BaseFont /ZapfDingbats >>',
 ];
 
+const mappedGlyphObjects = [...pdfObjects];
+mappedGlyphObjects[4] = pdfStream(deflateSync(buffer('BT /F1 12 Tf <FEFF0001> Tj ET')), '/FlateDecode');
+mappedGlyphObjects[8] = pdfStream(deflateSync(buffer(unicode.replace(
+  '1 beginbfchar\n<0001> <03A9>',
+  '2 beginbfchar\n<FEFF> <6C34>\n<00\x0001> <03A9>',
+))), '/FlateDecode');
+
 function literalLzw(bytes) {
   const codes = [256, ...bytes.slice(0, 259), 256, ...bytes.slice(259), 257];
   let bit = 0;
@@ -194,7 +201,8 @@ writeProjectData(new URL('../../parity/fixtures/document-text.lino', import.meta
   html: { source: html, text: 'Привет — ≂̸ 🚀 € \u00a0 x\ntail\none\ntwo', alternate: 'Привет — ≂̸ 🚀 € x|tail|• one|• two' },
   pdf: { bytes: pdf(pdfObjects).toString('hex'), text: 'ΩAB🚀fi\ncafé noir\nplain\n€✁', disabled: 'plain\n€✁', malformed: '%PDF-1.7\n1 0 obj\n(ab\0d)\n%%EOF\n',
     optionalFilters: optionalFilters.toString('hex'), optionalText: 'Hex\nASCII85\nLZW',
-    objectStream: Buffer.from(objectStreamPdf).toString('hex'), objectStreamText },
+    objectStream: Buffer.from(objectStreamPdf).toString('hex'), objectStreamText,
+    mappedGlyphs: pdf(mappedGlyphObjects).toString('hex'), mappedGlyphText: '水Ω\nplain\n€✁' },
   docx: { stored: zip(0, entries), deflated: zip(8, entries), relocated: zip(8, relatedEntries),
     utf8Bom: zip(0, withMainMarkup(`\ufeff${main}`)), utf16: zip(0, withMainMarkup(Buffer.from(`\ufeff${main}`, 'utf16le'))),
     text: `${text}\nHeader\nFooter\nFootnote`, parts: entries.map(([name]) => name), markup: main, markupText: text },

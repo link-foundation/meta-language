@@ -38,8 +38,12 @@ export function readPdfString(token) {
 }
 
 function readHex(spelling) {
-  const digits = spelling.replace(/[\0\t\n\f\r ]/gu, '');
+  const digits = stripHexWhitespace(spelling);
   return Buffer.from(digits.length % 2 ? `${digits}0` : digits, 'hex');
+}
+
+function stripHexWhitespace(spelling) {
+  return spelling.replace(/[\0\t\n\f\r ]/gu, '');
 }
 
 function unicodeHex(digits) {
@@ -55,8 +59,8 @@ export function readPdfUnicodeMap(source) {
   for (const block of source.replace(/%[^\r\n]*/gu, '').matchAll(blocks)) {
     const tokens = [...block[2].matchAll(/<([\da-fA-F\0\t\n\f\r ]+)>|\[|\]/gu)];
     for (let index = 0; index < tokens.length;) {
-      const start = tokens[index++]?.[1]?.replace(/\s/gu, '');
-      const other = tokens[index++]?.[1]?.replace(/\s/gu, '');
+      const start = stripHexWhitespace(tokens[index++]?.[1] ?? '');
+      const other = stripHexWhitespace(tokens[index++]?.[1] ?? '');
       if (!start || !other) break;
       if (start.length > 8 || start.length % 2) break;
       const width = start.length / 2;
@@ -104,7 +108,9 @@ function incrementHex(base, increment) {
 }
 
 export function decodePdfGlyphs(bytes, unicode, identity, simple) {
-  if (bytes.startsWith('\xfe\xff')) return utf16.decode(Buffer.from(bytes.slice(2), 'latin1'));
+  if (!unicode && !identity && bytes.startsWith('\xfe\xff')) {
+    return utf16.decode(Buffer.from(bytes.slice(2), 'latin1'));
+  }
   const widths = unicode ? [...new Set([...unicode.codespaces.keys(), ...unicode.ranges.keys()])].sort((a, b) => a - b) : [];
   const output = [];
   for (let index = 0; index < bytes.length;) {
