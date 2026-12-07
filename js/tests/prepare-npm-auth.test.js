@@ -11,6 +11,35 @@ import {
   sanitizeNpmrc,
   verifyTrustedPublishing,
 } from '../scripts/prepare-npm-auth.mjs';
+import { releaseRegistryState } from '../scripts/release-publication.mjs';
+
+test('npm release preflight identifies the project to crates.io', async () => {
+  const identity = { name: 'meta-language', version: '2.3.2' };
+  const checksum = 'a'.repeat(64);
+  const requests = [];
+  const fetchImpl = (url, options) => {
+    requests.push(url);
+    if (url === 'https://crates.io/api/v1/crates/meta-language/2.3.2') {
+      const userAgent = new Headers(options.headers).get('user-agent');
+      if (!userAgent?.includes('https://github.com/link-foundation/meta-language')) {
+        return new Response(null, { status: 403 });
+      }
+      return Response.json({ version: { num: identity.version, yanked: false, checksum } });
+    }
+    assert.equal(url, 'https://registry.npmjs.org/meta-language/2.3.2');
+    return new Response(null, { status: 404 });
+  };
+  assert.deepEqual(await releaseRegistryState(identity, { fetchImpl }), {
+    ...identity,
+    crateChecksum: checksum,
+    alreadyPublished: false,
+    npmIntegrity: null,
+  });
+  assert.deepEqual(requests, [
+    'https://crates.io/api/v1/crates/meta-language/2.3.2',
+    'https://registry.npmjs.org/meta-language/2.3.2',
+  ]);
+});
 
 // The exact npmrc actions/setup-node writes when `registry-url` is set.
 const SETUP_NODE_NPMRC = [
