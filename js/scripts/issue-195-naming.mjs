@@ -421,6 +421,14 @@ const nativeRuleConcepts = (text) => [...text.matchAll(/^\(rule ([a-z0-9_]+) [^\
  */
 const BASE_NAME_INVENTORIES = Object.freeze([
   {
+    inventory: 'default parser availability',
+    files: ['js/src/programming-language-parser.js', 'js/src/index.d.ts', 'rust/src/language_catalog.rs'],
+    extract: (text) => captures(text, /^(?:export (?:function|interface)|pub (?:fn|struct)) (checkLanguageAvailability|check_language_availability|LanguageAvailability)\b/gmu)
+      .map((name) => name.replace(/([a-z])([A-Z])/gu, '$1-$2').replaceAll('_', '-').toLowerCase()),
+    recordOf: (name) => name === 'language-availability'
+      ? 'catalog.language-availability' : 'catalog.check-language-availability',
+  },
+  {
     inventory: 'document text result',
     files: ['js/src/index.d.ts', 'rust/src/document_projection.rs'],
     extract: (text) => captures(text,

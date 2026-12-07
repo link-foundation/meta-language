@@ -76,6 +76,11 @@ const archiveDigest = '92197d20e2b1cd63d464fd3bdcf642ee49c681fcd2242a42a7b4165d2
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 // These exact source variants retain the same certified source views.
 const certifiedSourceVersions = new Map([
+  ['js/scripts/current-ci-repair-source-history.mjs', [
+    '08e6e0a5dac7145be28ad50cd2567040f0f4f3bc1c047d94ef731faceecb776f',
+    'cb7ff05ed9a11831b69b0fd232a974266dded8eac53dffa307ed335baeddca44',
+    '30fe30750c88bcf5216426b5adf9a975d1e551b908bcbbadb108006b01bcbe1a',
+  ]],
   ['.github/workflows/ci.yml', [
     '4bfb687df512b7f3e169c97706ea9344dee317694619e058d2dbe80ac991ce54',
     '359ce648bdfd29be2bdedf0cae69e6cdc48c9c63cffa08c2e94ecdb314668695',
@@ -122,7 +127,10 @@ const certifiedSourceVersions = new Map([
     '7a03f83a828edecb05f0bd77f25c6c9c9654864e2ddf50ecb1052eeeca7144cf',
     'bddf6c7aa98738f5fd301e9c9f53a2c82be978c8f77d71cc291482106c431d9f',
     'c44466e36db080d451aaa36063d7b2d24105d3689ae9ba5d2cf734049ae29271',
+    '132b4a9489d0e37e695c542dd05c285802eac0d578741ade18f7bca2c9e94239',
+    '071518080c65114d4ef07404d177f2fa4079a7d636f9475d581816e902d9078f',
     'b33c456d8d356356f3ad9d0030d697ec43aa531bdb5c3aac214e95f36b93c4f6',
+    '0cf067a2da71ac409d0e1ec7ad75a7cb22adb4e4a81532f28c7e8c04d7d181fe',
   ]],
   ['parity/fixtures/grammar-selection-diagnostic-order.lino', [
     '88f63f235958da792e4be01fd583c73fdcb372e2f22cd183958f4d3a2d25d38a',
@@ -134,7 +142,10 @@ const certifiedSourceVersions = new Map([
     '34a269a3c687ad2661fc0f37df762b383e824194ee50608c990af2d0d0eb9b0b',
     'f2b1565c86adeb09982556cc35e6752ef47d807ff2e20bd35e84461d7737d64f',
     '7befea7316dedaca95a2948a96c13823e1e79accb81557122b8e4849e849f067',
+    '4532b40b7b36d3bc013a0ffc1dc8e3c33602dc313a2b1dff4ffcac7949ada3e0',
+    '51724decad245bc5cf0cd0bfe0505e205d365cfe4db4f5a3507b93baf78d3463',
     'dd47c6dc13f216fef23a8b9030019875d81c28a0d337034621ee9a9fe00dff60',
+    '74ec6f672dba7ff8782db911a82332d2262d69eafba0526f6939698a18720116',
   ]],
   ['rust/tests/unit/translation_arrays.rs', [
     'a26d9c1f298f37138b82a364b989bc2d502f0f968934f99001f640e95c5086f7',
@@ -213,13 +224,27 @@ function restoreDocumentTextBatchSource(source, file) {
   let expected;
   switch (file) {
     case 'js/src/index.d.ts':
-      if (digest(source) !== 'dbd9033f3c9ce239763b27891faa4e28948c231cc61c15ec360e7b79d3fa7239') return source;
+      if (digest(source) === 'e891609067d0c57ea6687e566e9f2a913d39f6ff3fd68ba62650161b2e8b49d3') {
+        expected = '1f04f9f64c292fd4fa0d430340092d45868c877ed8f6d8007cced622a4ce7254';
+      } else if (digest(source) === 'dbd9033f3c9ce239763b27891faa4e28948c231cc61c15ec360e7b79d3fa7239') {
+        expected = '91fe1770abcd9aab51926a7b1bf9be81aca7b04c88e27b0f31a5bfc34d84f7a0';
+      } else {
+        return source;
+      }
       predecessor = source
         .replace(/export interface DocumentTextOptions \{[\s\S]*?\nexport class LinkNetwork \{/u, 'export class LinkNetwork {')
         .replace(/^ {2,4}(?:static parseDocumentBytes\(|visibleText\(|(?:readonly )?decodeDocumentStreams(?:\?:|:)|withDocumentStreamDecoding\().*\n/gmu, '');
-      expected = '91fe1770abcd9aab51926a7b1bf9be81aca7b04c88e27b0f31a5bfc34d84f7a0';
       break;
     case 'experiments/grammar-outcome-network/native-transport/runner/plan.mjs':
+      if (digest(source) === 'bb14896187311e6ed163201f078ed1d0e777d2c8fdea95c3b2a30817f58206fd') {
+        predecessor = source
+          .replace('The 2.3.2 and 2.4.0 pairs change only the npm root version.',
+            'The 2.3.2 pair is the resulting patch release from `npm version 2.3.2`.')
+          .replace(/^    \['2\.4\.0',.*\n/mu, '')
+          .replace('2.3.1, 2.3.2 and 2.4.0 dependency', '2.3.1 and 2.3.2 dependency');
+        expected = '458318dc306247c6d28710258677894b8c60c883bec08f50a6285c6f38bd12ad';
+        break;
+      }
       if (digest(source) !== '6b90fa9ad679375f913bb70311422961a34b89874bb64f40a8f9e53eae333345') return source;
       predecessor = source
         .replace('The releases below changed only npm root versions. The 2.3.1 commit is a742c9ad3.',
@@ -229,6 +254,13 @@ function restoreDocumentTextBatchSource(source, file) {
       expected = 'a27cef358bbb8c207f271da608f618e3294708953f643bb799bc69b213e3d8c1';
       break;
     case 'experiments/grammar-outcome-network/native-transport/runner/runner.test.mjs':
+      if (digest(source) === '0c617d036814d52576d2d57e9694b5d250064d2aa5a7668f885b7181d6c140be') {
+        predecessor = source
+          .replace("'2.3.2', '2.3.3', '2.4.0', '2.4.1',", "'2.3.2', '2.3.3',")
+          .replace(/^  checkoutManifest\.version = checkoutLock\.version = checkoutLock\.packages\[''\]\.version = '2\.4\.0';\n  verifyCheckout\(\);\n/mu, '');
+        expected = '7345d3b48c32ef50d882d470da3fea85fae19e49a57636bd687f92e727179690';
+        break;
+      }
       if (digest(source) !== 'bae3e723aa512952b671d1adfe4ba1b1540accdc687d864efbed400e1ab6af03') return source;
       predecessor = source
         .replace(/^  (?:const secondPatchRelease|verify\(secondPatchRelease\)).*\n/gmu, '')

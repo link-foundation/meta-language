@@ -338,8 +338,33 @@ export function buildDiagnosticOrderFixtures(root=repository,{archive}={}) {
   });
   const files=['js/tests/support/grammar-selection-cases.js','js/src/grammar-runtime/grammar-selection.js'];
   const sources=files.map(path=>{const bytes=readFileSync(root+'/'+path);return {path,bytes:bytes.length,sha256:digest(bytes)};});
+  const dependencyProfile=captureDiagnosticDependencyProfile(root);
+  // The release script updates only the meta-language package version in both
+  // Cargo files. Pin both complete pairs so the tagged build checks the same
+  // serde_json owner and fixtures as the pre-merge build.
+  const packageProfiles=[
+    {
+      before:{lock:'b83a58353d129bf2dec91030c4376ea464f98afd27a99468ccdcecf79a8804b1',
+        manifest:'22ef60c358f3860808c8ce5e8e646a1de3d485e284f495d3e2a4e140f58e3982'},
+      release:{version:'2.3.2',lock:'ae4ca9dde801a6be37656f8cf4a2f3da9fdb532bf31651f5049df3d1888e29ea',
+        manifest:'00d85e71c6d6bd2675bdefad7a7452fc23954ad05cf84f1b27ba8792f925a959'},
+    },
+    {
+      before:{lock:'baf2b983f3aa170f4398dcdb5c7bba6b44a5a664515b9c317d002d854e044dbd',
+        manifest:'7d3977253af28d45c45391683660ddc75c642121fbfdd7af34cfdc88c6d198f4'},
+      release:{version:'2.4.0',lock:'a75884aca6e5f4636fddb6c8cdb0392457ca0e995c0054c5284bbd890de0bf23',
+        manifest:'53e473f402290cd7e9d65eb3833f79a18e41c7fc74b08a5ebc76699a143c276b'},
+    },
+  ];
+  const matchesProfile=({lock,manifest})=>dependencyProfile.lock.sha256===lock&&dependencyProfile.manifest.sha256===manifest;
+  const packageProfile=packageProfiles.find(({before,release})=>matchesProfile(before)||matchesProfile(release));
+  if(packageProfile) {
+    dependencyProfile.lock.sha256=packageProfile.before.lock;
+    dependencyProfile.manifest.sha256=packageProfile.before.manifest;
+  }
   return {schemaVersion:1,profile:'actual JavaScript selection diagnostic order 1',sources,cases,
-    dependencyProfile:captureDiagnosticDependencyProfile(root),
+    dependencyProfile,
+    ...(packageProfile ? {packageRelease:packageProfile.release} : {}),
     boundary:'Expected values only; native assertions run in CI. Original fourteen transport cases and independent ordered comparator are unchanged.'};
 }
 

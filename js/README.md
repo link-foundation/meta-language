@@ -42,6 +42,39 @@ full delivery checklist and remaining fallback paths are tracked in
 
 ## Usage
 
+### Parse from a Git checkout
+
+From the repository root, install the JavaScript dependencies and provision the
+pinned grammar binaries before parsing languages such as Markdown, YAML, and Kotlin.
+
+```bash
+cd js
+npm ci --omit=dev --ignore-scripts
+npm run provision:grammars
+```
+
+The command downloads and verifies the runtime binaries from public URLs and
+stores them in Git-ignored paths. It can reuse a verified cache on later runs.
+Release tarballs include the binaries for offline parsing.
+
+Use `checkLanguageAvailability` with a catalog name or alias before accepting a
+document. It reports grammar components that are missing, unreadable, or fail
+the pinned digest check. For a list of unavailable languages in this process:
+
+```js
+import { LANGUAGE_CATALOG, checkLanguageAvailability } from './src/index.js';
+
+const unavailable = LANGUAGE_CATALOG.languages
+  .map(({ name }) => checkLanguageAvailability(name))
+  .filter(({ available }) => !available);
+console.log(unavailable);
+```
+
+The query checks the default grammar for each language. Query the language of
+any separately selected embedded region as well.
+
+### Parse an installed package
+
 ```js
 import {
   LinkNetwork,
