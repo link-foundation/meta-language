@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use links_notation::{LiNo, ParserConfig, parse_lino_to_links_with_config};
 
-pub(crate) fn read_rules(source: &str) -> BTreeMap<String, Vec<LiNo>> {
+pub(crate) fn read_rules(source: &str) -> BTreeMap<String, Vec<LiNo<String>>> {
     parse_lino_to_links_with_config(source, &ParserConfig::without_comments())
         .expect("document character rules are valid Links Notation")
         .into_iter()
@@ -16,14 +16,14 @@ pub(crate) fn read_rules(source: &str) -> BTreeMap<String, Vec<LiNo>> {
         .collect()
 }
 
-pub(crate) fn word(row: &LiNo) -> &str {
+pub(crate) fn word(row: &LiNo<String>) -> &str {
     match row {
         LiNo::Ref(word) | LiNo::Link { id: Some(word), .. } => word,
         _ => panic!("a character rule word must have a name"),
     }
 }
 
-pub(crate) fn character_map(rows: &[LiNo]) -> BTreeMap<String, String> {
+pub(crate) fn character_map(rows: &[LiNo<String>]) -> BTreeMap<String, String> {
     rows.iter()
         .map(|row| {
             let LiNo::Link { values, .. } = row else {
