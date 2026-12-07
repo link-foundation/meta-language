@@ -3167,7 +3167,7 @@
 (3167: 259 3166 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (3168: (meta: (t: semantic) (n: 1) (term: string%20value) (def: docs%2Fvision.md%23sources-of-truth%3A%20register%20of%20every%20requirement%20source%20with%20its%20revision%20and%20content%20hash) (lang: meta-language%20structured%20data)))
 (3169: 262 3168 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
-(3170: (meta: (t: semantic) (n: 1) (term: string%20value) (def: 9e0c8e450a2bff097fa7878838caecc6c823b770d224cd9195c9bf889cccc81d) (lang: meta-language%20structured%20data)))
+(3170: (meta: (t: semantic) (n: 1) (term: string%20value) (def: ce03f070e12344ed24197acee06b7b8c82c10ca0c83441a7790691eddd195742) (lang: meta-language%20structured%20data)))
 (3171: 265 3170 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (3172: 3164 3165 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (3173: (meta: (t: semantic) (n: 1) (term: string%20value) (def: planned%3Arepository-directive%3Ai195-vision-requirement-traceability) (lang: meta-language%20structured%20data)))
