@@ -112,14 +112,14 @@ function ownedSourceText(network, root, language) {
   const sourceLanguage = foldLanguage(language);
   const active = new Set();
   const chunks = [];
-  const pending = [[root, false]];
+  const pending = [[root.value, false]];
   while (pending.length > 0) {
     const [id, leaving] = pending.pop();
     if (leaving) {
-      active.delete(id.value);
+      active.delete(id);
       continue;
     }
-    if (active.has(id.value)) continue;
+    if (active.has(id)) continue;
     const link = network.link(id);
     const metadata = link?.metadata();
     if (!metadata || metadata.flags.isMissing) continue;
@@ -129,9 +129,9 @@ function ownedSourceText(network, root, language) {
       chunks.push(metadata.term ?? '');
       continue;
     }
-    active.add(id.value);
+    active.add(id);
     pending.push([id, true]);
-    const children = link.references();
+    const children = [...new Set(link.references().map(reference => reference.value))];
     for (let index = children.length - 1; index >= 0; index -= 1) pending.push([children[index], false]);
   }
   return chunks.join('');

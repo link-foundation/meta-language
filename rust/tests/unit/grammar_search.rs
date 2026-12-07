@@ -39,6 +39,8 @@ struct SearchFixture {
     missing_suffix: Option<String>,
     #[serde(rename = "foreignSuffix")]
     foreign_suffix: Option<String>,
+    #[serde(default, rename = "repeatedToken")]
+    repeated_token: bool,
 }
 
 fn observed_span(source: &str, start: usize, end: usize, text: String) -> Span {
@@ -119,6 +121,9 @@ fn grammar_search_uses_shared_source_and_network_fixtures() {
                         metadata = metadata.with_span(span);
                     }
                     let mut children = vec![token];
+                    if case.repeated_token {
+                        children.push(token);
+                    }
                     if let Some(suffix) = case.missing_suffix {
                         children.push(
                             network.insert_link(

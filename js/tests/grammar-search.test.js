@@ -22,7 +22,7 @@ function bytesOf(source, { start, end, text }) {
 
 for (const [group, cases] of Object.entries(fixtures)) {
   test(`grammar search ${group}`, context => {
-    for (const { grammar, format, source, options, expected, accepted, captured, spanned, missingSuffix, foreignSuffix } of cases) {
+    for (const { grammar, format, source, options, expected, accepted, captured, spanned, missingSuffix, foreignSuffix, repeatedToken } of cases) {
       const readGrammar = format === 'pest' ? importPest : format === 'links' ? parseGrammarLinks : importEbnf;
       const parser = createGrammarParser(readGrammar(grammar));
       let hits;
@@ -37,6 +37,7 @@ for (const [group, cases] of Object.entries(fixtures)) {
         const token = network.insertSourceToken('Markdown', source, span);
         network.insertSourceToken('HTML', '(от)');
         const children = [token];
+        if (repeatedToken) children.push(token);
         if (missingSuffix !== undefined) {
           children.push(network.insertSourceToken('Markdown', missingSuffix, undefined, LinkFlags.clean().withMissing(true)));
         }
