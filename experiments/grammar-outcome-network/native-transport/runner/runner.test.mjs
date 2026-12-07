@@ -100,6 +100,7 @@ test('shared JavaScript dependencies accept qualified releases and refuse every 
   const patchRelease = readRelease('9d340618d74c935c9ae4af817fac147b85fdf1e9');
   const secondMinorRelease = readRelease('4080b367e949eacb56de967c2902219cff28abbc');
   const thirdMinorRelease = readRelease('9d6f3bbfc4f967508350acb79cbac5e4b260bfbf');
+  const thirdMinorPatchRelease = readRelease('a742c9ad3ccd71a11127d059a84ef33fdcd681aa');
   verify(readRelease(overlayPolicy.baseCommit));
   verify(released);
   verify(majorRelease);
@@ -107,6 +108,7 @@ test('shared JavaScript dependencies accept qualified releases and refuse every 
   verify(patchRelease);
   verify(secondMinorRelease);
   verify(thirdMinorRelease);
+  verify(thirdMinorPatchRelease);
   verifySharedJavaScriptDependencies(repository);
 
   const edit = (file, mutate) => {
@@ -120,15 +122,27 @@ test('shared JavaScript dependencies accept qualified releases and refuse every 
     document.packages[''].version = '1.1.1';
   });
   verify({...patchManifest, [lockfile]: patchLockfile[lockfile]});
-  for (const version of ['2.0.0', '2.0.1', '2.1.0', '2.1.1', '2.1.2', '2.2.0', '2.2.1', '2.3.0', '2.3.1', '1.1.1-rc.0', '1.1.1\n']) {
+  for (const version of ['2.0.0', '2.0.1', '2.1.0', '2.1.1', '2.1.2', '2.2.0', '2.2.1', '2.3.0', '2.3.1', '2.3.2', '2.3.3', '1.1.1-rc.0', '1.1.1\n']) {
     assert.throws(() => verify(edit(manifest, document => {document.version = version;})), /uncovered JavaScript package version/u);
   }
-  for (const release of [majorRelease, minorRelease, patchRelease, secondMinorRelease, thirdMinorRelease]) {
+  for (const release of [majorRelease, minorRelease, patchRelease, secondMinorRelease, thirdMinorRelease, thirdMinorPatchRelease]) {
     for (const file of [manifest, lockfile]) {
       const altered = Buffer.concat([release[file], Buffer.from('\n')]);
       assert.throws(() => verify({...release, [file]: altered}), /uncovered JavaScript package version/u);
     }
   }
+  const checkoutManifest = JSON.parse(thirdMinorPatchRelease[manifest]);
+  checkoutManifest.scripts = {'provision:grammars':'node scripts/provision-runtime-grammars.mjs', ...checkoutManifest.scripts};
+  const checkoutLock = JSON.parse(thirdMinorPatchRelease[lockfile]);
+  const verifyCheckout = () => verify({
+    [manifest]: Buffer.from(`${JSON.stringify(checkoutManifest, null, 2)}\n`),
+    [lockfile]: Buffer.from(`${JSON.stringify(checkoutLock, null, 2)}\n`),
+  });
+  verifyCheckout();
+  checkoutManifest.version = checkoutLock.version = checkoutLock.packages[''].version = '2.3.2';
+  verifyCheckout();
+  checkoutManifest.scripts['provision:grammars'] = 'node scripts/another-script.mjs';
+  assert.throws(verifyCheckout, /uncovered JavaScript package version/u);
   assert.throws(() => verify(edit(manifest, document => {document.dependencies['links-notation'] = '0.23.0';})), /frozen input/u);
   assert.throws(() => verify(edit(lockfile, document => {document.packages['node_modules/links-notation'].version = '0.23.0';})), /frozen input/u);
   assert.throws(() => verify(edit(lockfile, document => {document.packages[''].version = '1.0.0';})), /frozen input/u);

@@ -214,6 +214,7 @@ use meta_language::import_resource_description_ntriples as _;
 use meta_language::import_tree_sitter_json as _;
 use meta_language::language_candidates_for_path as _;
 use meta_language::language_catalog as _;
+use meta_language::language_catalog::check_language_availability as _;
 use meta_language::language_entry as _;
 use meta_language::language_for_path as _;
 use meta_language::language_support as _;

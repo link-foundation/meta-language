@@ -135,6 +135,7 @@ export const ISSUE_195_SOURCES = Object.freeze({
   linkStructureIssue: 'https://github.com/link-foundation/meta-language/issues/256',
   placeholderVerification: 'https://github.com/link-foundation/meta-language/pull/255#issuecomment-7278398503',
   pestBuiltInRules: 'https://github.com/link-foundation/meta-language/issues/234',
+  runtimeGrammarAvailability: 'https://github.com/link-foundation/meta-language/issues/244',
 });
 
 // The rows the audit of c39470d0 lists as open work.
@@ -1092,6 +1093,51 @@ function buildPestBuiltInRequirements(fixtureCatalog) {
   });
 }
 
+function buildRuntimeGrammarAvailabilityRequirements(fixtureCatalog) {
+  const catalogFixture = 'runtime-grammars:catalog';
+  const checkoutFixture = 'runtime-grammars:checkout';
+  const inventory = 'parity/language-grammar-inventory.lino';
+  fixtureCatalog[catalogFixture] = pinnedFixture(inventory, 'every catalog language and alias, including both Markdown components');
+  fixtureCatalog[checkoutFixture] = pinnedFixture(inventory, 'source and grammar IDs for every tree-sitter-backed JavaScript default parser');
+  const source = ISSUE_195_SOURCES.runtimeGrammarAvailability;
+  const catalogScope = {
+    language: 'language catalog', version: 'pinned catalog grammar versions',
+    edition: 'default grammar components', construct: 'installed parser availability',
+    aliases: [], extensions: [],
+  };
+  const availability = 'I195-DEFAULT-GRAMMAR-AVAILABILITY';
+  const packageGrammars = 'I195-NPM-RUNTIME-GRAMMAR-PACKAGE';
+  return [
+    requirement({
+      id: availability, source, area: 'parser-availability', scope: catalogScope,
+      expectedBehavior: 'Report the availability of every registered default parser and its missing or invalid required components before accepting a document. Resolve catalog aliases and distinguish unknown languages.',
+      requiredRuntimes: ['javascript', 'rust'],
+      implementationEntryPoints: {
+        javascript: ['js/src/programming-language-parser.js', 'js/src/index.js'],
+        rust: ['rust/src/language_catalog.rs'],
+      },
+      verifications: ['javascript', 'rust'].map(runtime => verification({
+        requirementId: availability, runtime, suffix: 'behavior', fixtureIds: [catalogFixture],
+        assertions: ['catalogAvailabilityResolvesAliases', runtime === 'javascript'
+          ? 'unavailableComponentsReportedBeforeParsing' : 'linkedDefaultGrammarsAvailable'],
+      })),
+    }),
+    requirement({
+      id: packageGrammars, source, area: 'runtime-grammar-assets',
+      scope: { ...catalogScope, language: 'WebAssembly-backed catalog languages', construct: 'checkout provisioning and npm packaging' },
+      expectedBehavior: 'The documented credential-free checkout command stages every pinned fallback grammar for lossless parsing. Npm packages include all of those runtime binaries for offline use.',
+      requiredRuntimes: ['javascript'],
+      implementationEntryPoints: {
+        javascript: ['js/package.json', 'js/scripts/provision-runtime-grammars.mjs', 'js/src/grammar-asset-path.js', 'js/README.md'],
+      },
+      verifications: [verification({
+        requirementId: packageGrammars, runtime: 'javascript', suffix: 'behavior', fixtureIds: [checkoutFixture],
+        assertions: ['stagedGrammarsParseAndReconstruct', 'runtimeGrammarsIncludedInNpmPack'],
+      })],
+    }),
+  ];
+}
+
 function buildPlaceholderVerificationRequirement(fixtureCatalog) {
   const id = 'I195-CI-PLACEHOLDER-VERIFICATION';
   const fixtureId = 'ci-placeholder-verification:workflow';
@@ -1223,6 +1269,7 @@ export async function buildIssue195Manifest(root) {
     }),
     buildPlaceholderVerificationRequirement(fixtureCatalog),
     ...buildPestBuiltInRequirements(fixtureCatalog),
+    ...buildRuntimeGrammarAvailabilityRequirements(fixtureCatalog),
   ];
   const consumersByRow = downstreamByRow(parseConsumerMatrix(consumerMatrixText));
   for (const entry of requirements) {
