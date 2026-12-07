@@ -83,6 +83,7 @@ const certifiedSourceVersions = new Map([
     '30fe30750c88bcf5216426b5adf9a975d1e551b908bcbbadb108006b01bcbe1a',
     '227b1bdcc7a05871e6bfc18ab53667374c536f570058a95df49139feeca82748',
     'fbde3f9342c1c81bc60c4498ccad6f84bdd2f85a7ad4735cf37a9c8e2039fe39',
+    '6875acf51bc0eefaee3221088e8db1819058fdab8274ea0dfd9c3d0e70d41dd8',
   ]],
   ['.github/workflows/ci.yml', [
     '4bfb687df512b7f3e169c97706ea9344dee317694619e058d2dbe80ac991ce54',
@@ -154,6 +155,7 @@ const certifiedSourceVersions = new Map([
     'dd47c6dc13f216fef23a8b9030019875d81c28a0d337034621ee9a9fe00dff60',
     '74ec6f672dba7ff8782db911a82332d2262d69eafba0526f6939698a18720116',
     '0472828afda96380f78534901be8027d7cdec61f24a839e97ea0385523ee04b9',
+    '319b070eb55834a07b60cd6b4314b4bb89d317c403958f9037e11cf3df82b886',
   ]],
   ['rust/tests/unit/translation_arrays.rs', [
     'a26d9c1f298f37138b82a364b989bc2d502f0f968934f99001f640e95c5086f7',
