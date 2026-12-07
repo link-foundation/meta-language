@@ -59,7 +59,7 @@ fn record_negative_cst_observation(language: &str, assertion_id: &str, fixture_d
         "runtime": "rust",
         "commit": std::env::var("ISSUE_195_COMMIT").expect("observation commit"),
         "outcome": "passed",
-        "testName": "every_rust_grammar_inventory_frontend_retains_and_diagnoses_prohibited_nul_input",
+        "testName": "every_rust_grammar_inventory_frontend_retains_and_diagnoses_malformed_input_containing_nul",
     });
     // One `write` call, so records of the concurrently running JavaScript and
     // Rust suites never interleave.
@@ -340,7 +340,7 @@ fn every_rust_inventory_frontend_retains_whitespace_around_the_grammar_root() {
 }
 
 #[test]
-fn every_rust_grammar_inventory_frontend_retains_and_diagnoses_prohibited_nul_input() {
+fn every_rust_grammar_inventory_frontend_retains_and_diagnoses_malformed_input_containing_nul() {
     let inventory_path =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../parity/language-grammar-inventory.json");
     let inventory_bytes = fs::read(
@@ -361,7 +361,22 @@ fn every_rust_grammar_inventory_frontend_retains_and_diagnoses_prohibited_nul_in
             .expect("grammar inventory is valid JSON");
     for fixture in inventory["languages"].as_array().unwrap() {
         let language = fixture["name"].as_str().unwrap();
-        let source = format!("{}\0", fixture["source"].as_str().unwrap());
+        let mut source = format!("{}\0", fixture["source"].as_str().unwrap());
+        if language == "PDF" {
+            // PDF permits NUL as whitespace. Retain the original case and
+            // remove the object terminator for the recovery assertions.
+            let valid = LinkNetwork::parse(&source, language, ParseConfiguration::default());
+            assert_eq!(
+                valid.reconstruct_text(),
+                source,
+                "PDF NUL whitespace reconstruction"
+            );
+            assert!(
+                valid.verify_full_match(None).is_clean(),
+                "PDF NUL whitespace is valid"
+            );
+            source = source.replacen("endobj\n", "", 1);
+        }
         let network = LinkNetwork::parse(&source, language, ParseConfiguration::default());
         assert_eq!(
             network.reconstruct_text(),
