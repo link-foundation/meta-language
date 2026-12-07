@@ -349,6 +349,12 @@ export function buildDiagnosticOrderFixtures(root=repository,{archive}={}) {
       release:{version:'2.3.2',lock:'ae4ca9dde801a6be37656f8cf4a2f3da9fdb532bf31651f5049df3d1888e29ea',
         manifest:'00d85e71c6d6bd2675bdefad7a7452fc23954ad05cf84f1b27ba8792f925a959'},
     },
+    {
+      before:{lock:'b83a58353d129bf2dec91030c4376ea464f98afd27a99468ccdcecf79a8804b1',
+        manifest:'7b717f87ef326efb5935f0cb2faa17a39f8e889f5f1c93e3870a0abc7e593d4a'},
+      release:{version:'2.3.2',lock:'ae4ca9dde801a6be37656f8cf4a2f3da9fdb532bf31651f5049df3d1888e29ea',
+        manifest:'0571c32e990bbffab5d10881c05807248e88c265fa3bddc89a99779cb7312603'},
+    },
     // The current branch's 2.3.2 manifests include the document decoder.
     // Tagged 2.4.0 builds use this pair to regenerate the same fixture.
     {
@@ -356,6 +362,12 @@ export function buildDiagnosticOrderFixtures(root=repository,{archive}={}) {
         manifest:'ee913112ebb12008f6ea8ed5f2203371131d5513f929449ce4de54f0e0cc88d4'},
       release:{version:'2.4.0',lock:'a75884aca6e5f4636fddb6c8cdb0392457ca0e995c0054c5284bbd890de0bf23',
         manifest:'53e473f402290cd7e9d65eb3833f79a18e41c7fc74b08a5ebc76699a143c276b'},
+    },
+    {
+      before:{lock:'92da405ec3311f8a4fbcd711c39ccfae7f1595d2b9efb42bee8fb85f5c916d47',
+        manifest:'8a2da20a2a605e0651f01303262dab422d51a5084cad09b36c32985627482b70'},
+      release:{version:'2.4.0',lock:'a75884aca6e5f4636fddb6c8cdb0392457ca0e995c0054c5284bbd890de0bf23',
+        manifest:'d5568e0b0d90d6189ab5852a314c0a625d9e47d6ddbbee9e6e6cdfa3f33397dd'},
     },
     {
       before:{lock:'baf2b983f3aa170f4398dcdb5c7bba6b44a5a664515b9c317d002d854e044dbd',

@@ -79,13 +79,16 @@ const certifiedSourceVersions = new Map([
   ['js/scripts/current-ci-repair-source-history.mjs', [
     '08e6e0a5dac7145be28ad50cd2567040f0f4f3bc1c047d94ef731faceecb776f',
     'cb7ff05ed9a11831b69b0fd232a974266dded8eac53dffa307ed335baeddca44',
+    '20d55159c1a02a0a95b5d2f9961cb69b35eec3170c400489f6041270f31266e6',
     '30fe30750c88bcf5216426b5adf9a975d1e551b908bcbbadb108006b01bcbe1a',
     '227b1bdcc7a05871e6bfc18ab53667374c536f570058a95df49139feeca82748',
+    'fbde3f9342c1c81bc60c4498ccad6f84bdd2f85a7ad4735cf37a9c8e2039fe39',
   ]],
   ['.github/workflows/ci.yml', [
     '4bfb687df512b7f3e169c97706ea9344dee317694619e058d2dbe80ac991ce54',
     '359ce648bdfd29be2bdedf0cae69e6cdc48c9c63cffa08c2e94ecdb314668695',
     'ae22035fd12a586e7ba3608a26d6027452a82d7a795fa6930878019208892bf3',
+    '65637a02250b4abebdf8eaf90593209be80d9c36ddbc53210ee7ac1a65e958af',
   ]],
   ['js/scripts/own-codebase-baseline-naming-history.mjs', [
     'f089808f51973527899dcd87fb067ae5ab8e429872a7d1d98375703bcb6b5580',
@@ -144,7 +147,10 @@ const certifiedSourceVersions = new Map([
     'f2b1565c86adeb09982556cc35e6752ef47d807ff2e20bd35e84461d7737d64f',
     '7befea7316dedaca95a2948a96c13823e1e79accb81557122b8e4849e849f067',
     '4532b40b7b36d3bc013a0ffc1dc8e3c33602dc313a2b1dff4ffcac7949ada3e0',
+    'c52e95bdc9f65b4b02eed567dad29b95c769dfaf2a90cc37b315774748d9f20e',
     '51724decad245bc5cf0cd0bfe0505e205d365cfe4db4f5a3507b93baf78d3463',
+    'd2445a02154ea1f5ed8c32c4d2bd6f77573dccfb61bf3eb84044f922009855ea',
+    'a2b16141fbfd57bb2419d8117dea258d4440e54f14b17be3b101f02c7ade532c',
     'dd47c6dc13f216fef23a8b9030019875d81c28a0d337034621ee9a9fe00dff60',
     '74ec6f672dba7ff8782db911a82332d2262d69eafba0526f6939698a18720116',
     '0472828afda96380f78534901be8027d7cdec61f24a839e97ea0385523ee04b9',
@@ -230,6 +236,8 @@ function restoreDocumentTextBatchSource(source, file) {
         expected = '1f04f9f64c292fd4fa0d430340092d45868c877ed8f6d8007cced622a4ce7254';
       } else if (digest(source) === 'dbd9033f3c9ce239763b27891faa4e28948c231cc61c15ec360e7b79d3fa7239') {
         expected = '91fe1770abcd9aab51926a7b1bf9be81aca7b04c88e27b0f31a5bfc34d84f7a0';
+      } else if (digest(source) === '95914a688cf431a048a39c36c3d642c7e6bfd492e55605d43fb2d1534302260c') {
+        expected = '60c55978a74cadad2f453a07178ff5a52c89777934c1facdaf87de28286f413e';
       } else {
         return source;
       }

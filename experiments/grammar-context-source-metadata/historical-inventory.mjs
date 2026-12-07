@@ -7,6 +7,11 @@ import {checkOutcomeInventory} from '../grammar-outcome-network/native-transport
 export function projectHistoricalOutcomeInventory(inventory) {
   checkOutcomeInventory(inventory);
   const historical=structuredClone(inventory);
+  if(historical.sourceViews.schemaVersion===5){
+    assert.equal(historical.sourceViews.profile,'complete grammar search source succession 1');
+    assert.equal(historical.sourceViews.predecessorView.schemaVersion,4);
+    historical.sourceViews=historical.sourceViews.predecessorView;
+  }
   if(historical.sourceViews.schemaVersion===4){
     assert.equal(historical.sourceViews.profile,'structured scalar codec source succession 1');
     assert.ok([1,2,3].includes(historical.sourceViews.predecessorView.schemaVersion));

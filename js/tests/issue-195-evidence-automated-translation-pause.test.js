@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -195,44 +195,69 @@ test('Linux scheduling preserves every native platform definition and all strict
 test('Linux scheduling verifies the job inventory after a Jobs API page fails', (context) => {
   const directory = mkdtempSync(path.join(tmpdir(), 'meta-language-jobs-pages-'));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
-  const script = `
-    gh() {
-      [ "$#" -eq 4 ] && [ "$1" = api ] && [ "$3" = --paginate ] && [ "$4" = --slurp ] || return 2
-      case "$2" in
-        'repos/example/project/actions/runs/42/attempts/3/jobs?per_page=100')
-          printf '[{"jobs":['
-          printf 'Jobs API HTTP 502\\n' >&2
-          return 1 ;;
-        'repos/example/project/actions/runs/42/attempts/3/jobs?per_page=30')
-          [ "$SMALL_PAGE_AVAILABLE" = true ] || return 1
-          printf '%s\\n' "$WORKFLOW_JOBS" ;;
-        *) return 2 ;;
-      esac
-    }
-    ${step(ci.acceptance, 'Verify Linux-only workflow scheduling').run.replace(/^\|\n/u, '')}
-  `;
+  writeFileSync(path.join(directory, 'gh'), `#!/usr/bin/env node
+const [command, url, ...flags] = process.argv.slice(2);
+const [endpoint, parameters] = url.split('?');
+if (command !== 'api' || endpoint !== 'repos/example/project/actions/runs/42/attempts/3/jobs') {
+  process.exit(2);
+}
+const pagination = new URLSearchParams(parameters);
+const size = Number(pagination.get('per_page'));
+const jobs = JSON.parse(process.env.WORKFLOW_JOBS);
+const scenario = process.env.JOBS_API_SCENARIO;
+function fail() {
+  console.error('Jobs API HTTP 502');
+  process.exit(1);
+}
+if (flags.join(' ') === '--paginate --slurp') {
+  if (size === 100) {
+    process.stdout.write('[{"jobs":[');
+    fail();
+  }
+  if (size !== 30 || scenario !== 'smaller-pages') fail();
+  console.log(JSON.stringify([{ jobs: jobs.slice(0, 30) }, { jobs: jobs.slice(30) }]));
+} else {
+  const page = Number(pagination.get('page'));
+  if (flags.length || page < 1 || ![25, 5, 1].includes(size)) process.exit(2);
+  const offset = (page - 1) * size;
+  if (scenario === 'unavailable' || (offset === 25 && size > 1)) fail();
+  const rows = jobs.slice(offset, offset + size);
+  if (scenario === 'partial' && offset === 30) rows.pop();
+  console.log(JSON.stringify({ total_count: jobs.length, jobs: rows }));
+}
+`, { mode: 0o755 });
+  const script = step(ci.acceptance, 'Verify Linux-only workflow scheduling').run.replace(/^\|\n/u, '');
   const complete = (name) => ({ name, status: 'completed', conclusion: 'success' });
   const nativeJobs = nativeTestMatrix(readPhysicalShardPolicy()).include
     .filter(({ os }) => os === 'ubuntu-latest')
     .map(({ os, suite, logical_suite }) => complete(`Rust / Test (${os}, ${logical_suite ?? suite})`));
   const workflowJobs = [
-    { jobs: nativeJobs },
-    { jobs: [complete('Rust / Cargo Check'), complete('Clean Consumer (ubuntu-latest)')] },
+    ...nativeJobs,
+    complete('Rust / Cargo Check'),
+    complete('Clean Consumer (ubuntu-latest)'),
   ];
-  const run = (smallPageAvailable) => spawnSync('bash', ['-e', '-c', script], {
+  const run = (scenario, jobs = workflowJobs) => spawnSync('bash', ['-e', '-c', script], {
     cwd: fileURLToPath(root), encoding: 'utf8',
-    env: { ...process.env, RUNNER_TEMP: directory, GITHUB_REPOSITORY: 'example/project',
-      GITHUB_RUN_ID: '42', GITHUB_RUN_ATTEMPT: '3', SMALL_PAGE_AVAILABLE: String(smallPageAvailable),
-      WORKFLOW_JOBS: JSON.stringify(workflowJobs) },
+    env: { ...process.env, PATH: `${directory}${path.delimiter}${process.env.PATH}`, RUNNER_TEMP: directory,
+      GITHUB_REPOSITORY: 'example/project', GITHUB_RUN_ID: '42', GITHUB_RUN_ATTEMPT: '3',
+      JOBS_API_SCENARIO: scenario, WORKFLOW_JOBS: JSON.stringify(jobs.map((job, index) => ({ id: index + 1, ...job }))) },
   });
 
-  const recovered = run(true);
-  assert.equal(recovered.status, 0, recovered.stderr);
-  assert.match(recovered.stderr, /Jobs API HTTP 502/u);
-  assert.match(recovered.stdout, /Verified 30 Linux native test jobs and 1 Linux clean consumer jobs/u);
-  const unavailable = run(false);
+  for (const scenario of ['smaller-pages', 'individual-pages']) {
+    const recovered = run(scenario);
+    assert.equal(recovered.status, 0, recovered.stderr);
+    assert.match(recovered.stderr, /Jobs API HTTP 502/u);
+    assert.match(recovered.stdout, /Verified 30 Linux native test jobs and 1 Linux clean consumer jobs/u);
+  }
+  const unavailable = run('unavailable');
   assert.equal(unavailable.status, 1, unavailable.stderr);
   assert.doesNotMatch(unavailable.stdout, /Verified/u);
+  const partial = run('partial');
+  assert.equal(partial.status, 1, partial.stderr);
+  assert.match(partial.stderr, /incomplete Jobs API page/u);
+  const forbidden = run('individual-pages', [...workflowJobs, { ...complete('Opaque job label'), labels: ['windows-2025'] }]);
+  assert.equal(forbidden.status, 1, forbidden.stderr);
+  assert.match(forbidden.stderr, /runner work was admitted/u);
 });
 
 function when(text, overrides = {}) {

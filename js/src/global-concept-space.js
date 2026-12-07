@@ -352,6 +352,14 @@ export function createGlobalConceptSpaceParser(source, sourceIdentifier, options
     resolveGrammar: name => grammars.get(name),
   });
   return {
+    findAll(input, overrides = {}) {
+      requireGlobalConceptParserOptions(overrides);
+      return parser.findAll(input, overrides);
+    },
+    findAllInNetwork(network, query, overrides = {}) {
+      requireGlobalConceptParserOptions(overrides);
+      return parser.findAllInNetwork(network, query, overrides);
+    },
     parse(input, overrides = {}) {
       requireGlobalConceptParserOptions(overrides);
       return parser.parse(input, overrides);

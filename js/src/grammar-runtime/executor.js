@@ -4374,6 +4374,30 @@ export class Executor {
     return { ok: true, root };
   }
 
+  // Match a prefix of the original source. Keeping the full input range
+  // preserves start/end assertions, lookahead and scanner columns.
+  runPrefix(startRule, position, permitsEnd) {
+    this.step();
+    const results = this.reference(startRule, position, INITIAL_STATE, false);
+    let chosen = null;
+    let tied = false;
+    for (const result of this.peg ? results.slice(0, 1) : results) {
+      if (!permitsEnd(result.end)) continue;
+      const candidate = { result, trailing: NO_CHILDREN };
+      const order = chosen === null ? 1 : result.end - chosen.result.end || this.completeOrder(candidate, chosen);
+      if (order > 0) {
+        chosen = candidate;
+        tied = false;
+      } else if (order === 0) tied = true;
+    }
+    if (!chosen) return { ok: false };
+    if (this.separatorTaken.size > 0) {
+      chosen.result = copyResult(chosen.result, { children: this.widenTokens(chosen.result.children, []) });
+    }
+    const end = chosen.result.end;
+    return { ok: true, end, root: this.root(startRule, chosen, tied && this.settling.ambiguity, position, end) };
+  }
+
   // A tree-sitter lexer skips a separator only where no valid token goes on
   // with it: where one does, the token it lexes starts at the separator,
   // whichever token that is (Make's ` endef` after a `raw_line`, which could
@@ -4434,15 +4458,15 @@ export class Executor {
     return settledOrder({ ...whole(a), dynamic: a.result.dynamic }, { ...whole(b), dynamic: b.result.dynamic }, this.settling, this.longestTokens);
   }
 
-  root(startRule, { result, trailing }, several) {
+  root(startRule, { result, trailing }, several, start = this.begin, end = this.end) {
     const ambiguous = several || result.ambiguous;
     const [only] = result.children;
     if (result.children.length === 1 && only.type === 'node') {
-      return { ...only, end: this.end, children: [...only.children, ...trailing], ambiguous: only.ambiguous || ambiguous };
+      return { ...only, end, children: [...only.children, ...trailing], ambiguous: only.ambiguous || ambiguous };
     }
     const kind = this.program.rules.get(startRule).nodeKind;
     return {
-      type: 'node', kind, rule: kind, start: this.begin, end: this.end,
+      type: 'node', kind, rule: kind, start, end,
       children: [...result.children, ...trailing], ambiguous,
     };
   }

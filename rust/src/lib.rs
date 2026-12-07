@@ -168,6 +168,9 @@ pub use grammar::feature_runtime::{
     ParseOutcome, ParseRejection, ParseWithGrammarError, SyntaxAttributes, SyntaxTree,
     check_grammar_selection_mapped_tree, compile_feature_grammar, parse_with_grammar,
 };
+pub use grammar::feature_runtime::{
+    GrammarCapture, GrammarMatch, GrammarSearchOptions, NetworkGrammarMatch,
+};
 pub use grammar::interchange::{
     GRAMMAR_LOWERING_FORMATS, GrammarLowering, GrammarLoweringEncoding, GrammarLoweringError,
     GrammarLoweringFailure, GrammarLoweringFailureKind, GrammarLoweringMetadata,
