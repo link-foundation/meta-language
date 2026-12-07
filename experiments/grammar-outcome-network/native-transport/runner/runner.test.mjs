@@ -122,7 +122,7 @@ test('shared JavaScript dependencies accept qualified releases and refuse every 
     document.packages[''].version = '1.1.1';
   });
   verify({...patchManifest, [lockfile]: patchLockfile[lockfile]});
-  for (const version of ['2.0.0', '2.0.1', '2.1.0', '2.1.1', '2.1.2', '2.2.0', '2.2.1', '2.3.0', '2.3.1', '2.3.2', '2.3.3', '1.1.1-rc.0', '1.1.1\n']) {
+  for (const version of ['2.0.0', '2.0.1', '2.1.0', '2.1.1', '2.1.2', '2.2.0', '2.2.1', '2.3.0', '2.3.1', '2.3.2', '2.3.3', '2.4.0', '2.4.1', '1.1.1-rc.0', '1.1.1\n']) {
     assert.throws(() => verify(edit(manifest, document => {document.version = version;})), /uncovered JavaScript package version/u);
   }
   for (const release of [majorRelease, minorRelease, patchRelease, secondMinorRelease, thirdMinorRelease, thirdMinorPatchRelease]) {
@@ -140,6 +140,8 @@ test('shared JavaScript dependencies accept qualified releases and refuse every 
   });
   verifyCheckout();
   checkoutManifest.version = checkoutLock.version = checkoutLock.packages[''].version = '2.3.2';
+  verifyCheckout();
+  checkoutManifest.version = checkoutLock.version = checkoutLock.packages[''].version = '2.4.0';
   verifyCheckout();
   checkoutManifest.scripts['provision:grammars'] = 'node scripts/another-script.mjs';
   assert.throws(verifyCheckout, /uncovered JavaScript package version/u);

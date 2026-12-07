@@ -13,6 +13,7 @@ import {structuredDataToLino,readStructuredDataLino} from '../src/structured-dat
 const root=new URL('../../',import.meta.url);
 const actual=()=>readProjectData(new URL('parity/dependency-inventory.lino',root));
 const declarations=()=>collectDependencies(fileURLToPath(root));
+const flate2Id='crate rust/Cargo.lock flate2@1.1.10';
 
 test('every current dependency declaration remains checked while the complete original inventory is reconstructed',()=>{
   generateDependencyInventoryAppendHistory({check:true});
@@ -22,6 +23,12 @@ test('every current dependency declaration remains checked while the complete or
   assert.equal(original.items.length,745);
   assert.equal(structuredDataToLino(original),history.inventory.source);
   assert.deepEqual(readNodeDependencyInventoryOriginalView(),original);
+  const originalFlate2=original.items.find(row=>row.id===flate2Id);
+  const activeFlate2=declared.find(row=>row.id===flate2Id);
+  assert.ok(originalFlate2.declaredIn.includes('rust/Cargo.lock'));
+  assert.deepEqual(activeFlate2.declaredIn,[...originalFlate2.declaredIn,'rust/Cargo.toml'].sort());
+  assert.equal(activeFlate2.requirement,'1; =1.1.10');
+  assert.equal(activeFlate2.kind,'build, runtime');
   const ids=new Set(original.items.map(row=>row.id));
   const appended=inventory.items.slice(original.items.length);
   assert.deepEqual(appended.map(row=>row.id).sort(),declared.filter(row=>!ids.has(row.id)).map(row=>row.id).sort());
@@ -56,6 +63,18 @@ test('historical inventory selection refuses changed old facts missing declarati
   assert.deepEqual(checkInventory(changedInventory,changedDeclarations),[]);
   assert.throws(()=>verifyDependencyInventoryAppends(changedInventory,changedDeclarations),
     /the Rust workflow is the only added declaration for the pinned action/u);
+  for(const mutate of [
+    row=>row.declaredIn.push('rust/unreviewed/Cargo.toml'),
+    row=>{row.requirement='1; ^1.1.10';},
+  ]){
+    const changedInventory=structuredClone(original),changedDeclarations=structuredClone(declared);
+    for(const items of [changedInventory.items,changedDeclarations]){
+      mutate(items.find(row=>row.id===flate2Id));
+    }
+    assert.deepEqual(checkInventory(changedInventory,changedDeclarations),[]);
+    assert.throws(()=>verifyDependencyInventoryAppends(changedInventory,changedDeclarations),
+      /the pinned flate2 runtime is the only added declaration for this release/u);
+  }
   const reloaded=readStructuredDataLino(structuredDataToLino(history));
   assert.equal(structuredDataToLino(verifyDependencyInventoryAppends(original,declared,reloaded)),history.inventory.source);
 });

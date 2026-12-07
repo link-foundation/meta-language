@@ -1972,6 +1972,39 @@ adapter limits do not replace parser evaluation, recovery or memory budgets,
 or establish generic any/all grammar selection, global concept-sharing proofs
 or full grammar coverage. Native execution remains a CI obligation.
 
+### Document text and source offsets
+
+The Links network exposes the same visible-text projection for HTML, PDF and
+DOCX. JavaScript uses `LinkNetwork.parseDocumentBytes` and `visibleText`.
+Rust uses `LinkNetwork::parse_document_bytes` and `visible_text`.
+Parsing bytes preserves the exact file for reconstruction. The projection
+returns text and an ordered map of half-open UTF-8 output intervals to
+half-open source byte intervals. An interval from a decoded source also
+identifies the stream or part and its local byte range. Compressed text
+points to the complete encoded payload in the original file.
+
+The native HTML tree supplies visible text, with block boundaries and
+WHATWG character references defined in shared Links data. Comments, scripts,
+styles and templates contribute no text. Options control whitespace
+collapsing, character references, nonbreaking spaces, block separators and
+list bullets. Source intervals are monotone in output order.
+
+The PDF concrete tree preserves binary stream data and reports malformed
+syntax on concrete recovery nodes. The projection follows page-tree and
+content-stream order, tracking show-text operators and their fonts. A
+`ToUnicode` CMap takes precedence over simple font encodings and glyph
+differences. An optional decoding step supplies linked content trees for
+Flate, ASCIIHex, ASCII85 and LZW streams. Its links point to the owning
+encoded stream data. Callers can disable the step in the parse configuration.
+
+The DOCX network retains the OPC ZIP file, links its XML parts and records
+their package relationships. It accepts stored and deflated entries and
+projects visible main, header, footer and note text in that order. Unpacked
+WordprocessingML uses the same paragraph, run, text, tab and break rules.
+Both container readers bound decoded data at 16 MiB per payload and 64 MiB
+per document. The projection derives text from source markup and operators.
+Visual layout, glyph geometry and image recognition require other analyses.
+
 ## Language catalog and default parsing
 
 A versioned catalog lists the popular languages with their versions or editions,

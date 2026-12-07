@@ -49,7 +49,7 @@ async function recordNegativeCstObservation(language, assertionId) {
     runtime: 'javascript',
     commit: process.env.ISSUE_195_COMMIT,
     outcome: 'passed',
-    testName: 'every JavaScript grammar inventory frontend retains and diagnoses prohibited NUL input',
+    testName: 'every JavaScript grammar inventory frontend retains and diagnoses malformed input containing NUL',
   }));
 }
 
@@ -207,9 +207,17 @@ test('every JavaScript inventory frontend retains whitespace around the grammar 
   );
 });
 
-test('every JavaScript grammar inventory frontend retains and diagnoses prohibited NUL input', async () => {
+test('every JavaScript grammar inventory frontend retains and diagnoses malformed input containing NUL', async () => {
   for (const fixture of grammarInventory.languages) {
-    const source = `${fixture.source}\0`;
+    let source = `${fixture.source}\0`;
+    if (fixture.name === 'PDF') {
+      // PDF permits NUL as whitespace. Keep the original NUL input and test
+      // recovery with the same bytes after removing the object terminator.
+      const valid = LinkNetwork.parse(source, fixture.name);
+      assert.equal(valid.reconstructText(), source, 'PDF NUL whitespace reconstruction');
+      assert.equal(valid.verifyFullMatch().isClean(), true, 'PDF NUL whitespace is valid');
+      source = source.replace('endobj\n', '');
+    }
     const network = LinkNetwork.parse(source, fixture.name);
     assert.equal(network.reconstructText(), source, `${fixture.name} malformed reconstruction`);
     await recordNegativeCstObservation(fixture.name, 'malformedInputRetained');

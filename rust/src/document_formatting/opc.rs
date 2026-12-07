@@ -6,14 +6,13 @@
 //! requires — into a valid ZIP archive, and reads `word/document.xml` back out
 //! of such an archive.
 //!
-//! # Constrained profile
-//!
-//! To keep the crate dependency-free, packages are written as **stored**
-//! (uncompressed) ZIP entries with a self-implemented CRC-32, and read back the
-//! same way. A package produced by [`render_docx_package`] opens in conformant
-//! word processors; an arbitrary externally-authored `.docx` that uses DEFLATE
-//! compression is out of profile for [`parse_docx_package`] (its
-//! `word/document.xml` is not extracted). See `docs/docx-fidelity.md`.
+//! Packages are written with stored ZIP entries. Reading also accepts
+//! DEFLATE-compressed XML parts and central-directory sizes for streamed ZIPs.
+
+use std::{borrow::Cow, collections::BTreeSet};
+
+use crate::document_deflate::{MAXIMUM_DOCUMENT_BYTES, MAXIMUM_PART_BYTES, inflate};
+use crate::document_markup::{DocumentRelationship, read_document_relationships};
 
 use super::document::FormattingDocument;
 use super::docx::{parse_docx_document, render_docx_document};
@@ -78,23 +77,20 @@ pub fn render_docx_package(document: &FormattingDocument) -> Vec<u8> {
     write_zip(&entries)
 }
 
-/// Parses the `word/document.xml` part of a stored-profile `.docx` package back
-/// into the language-free concept layer.
-///
-/// Returns an empty document when the package has no extractable
-/// `word/document.xml` (for example a DEFLATE-compressed external file), so
-/// out-of-profile packages degrade gracefully rather than panicking.
+/// Parses the main `WordprocessingML` part into the language-free concept layer.
 #[must_use]
 pub fn parse_docx_package(bytes: &[u8]) -> FormattingDocument {
-    read_zip_entry(bytes, DOCUMENT_PART)
-        .and_then(|data| String::from_utf8(data).ok())
-        .map_or_else(FormattingDocument::default, |document_xml| {
-            parse_docx_document(&document_xml)
-        })
+    if let Some(parts) = read_document_package(bytes) {
+        let (_, entries) = package_relationships(&parts);
+        let name = main_part_name(&entries);
+        if let Some(part) = parts.iter().find(|part| part.name == name) {
+            return parse_docx_document(&part.text);
+        }
+    }
+    read_stored_document_part(bytes).map_or_else(FormattingDocument::default, parse_docx_document)
 }
 
-/// Whether `bytes` is a stored-profile `.docx` package carrying at least one
-/// recognized block in its `word/document.xml` part.
+/// Whether the package's main `WordprocessingML` part carries a recognized block.
 #[must_use]
 pub fn docx_package_is_recognized(bytes: &[u8]) -> bool {
     !parse_docx_package(bytes).blocks.is_empty()
@@ -172,32 +168,222 @@ fn write_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
     output
 }
 
-// --- ZIP reader (stored entries) -------------------------------------------
+// --- ZIP reader -----------------------------------------------------------
 
-/// Extracts the stored data of `name` by scanning local file headers.
-fn read_zip_entry(bytes: &[u8], name: &str) -> Option<Vec<u8>> {
-    let mut cursor = 0usize;
-    while cursor + 30 <= bytes.len() {
-        if read_u32(bytes, cursor)? != LOCAL_HEADER_SIGNATURE {
-            break;
+pub struct DocumentPart<'a> {
+    pub name: &'a str,
+    pub text: String,
+    pub start: usize,
+    pub end: usize,
+    pub text_start: Option<usize>,
+}
+
+pub fn package_relationships<'part, 'name>(
+    parts: &'part [DocumentPart<'name>],
+) -> (
+    Option<&'part DocumentPart<'name>>,
+    Vec<DocumentRelationship<'part>>,
+) {
+    let part = parts.iter().find(|part| part.name == "_rels/.rels");
+    let entries = part.map_or_else(Vec::new, |part| read_document_relationships(&part.text, ""));
+    (part, entries)
+}
+
+pub fn main_part_name<'a>(entries: &'a [DocumentRelationship<'_>]) -> &'a str {
+    entries
+        .iter()
+        .find(|entry| entry.kind == "officeDocument")
+        .map_or(DOCUMENT_PART, |entry| entry.target.as_str())
+}
+
+pub fn read_document_package(bytes: &[u8]) -> Option<Vec<DocumentPart<'_>>> {
+    let last = bytes.len().checked_sub(22)?;
+    let end = (last.saturating_sub(65535)..=last).rev().find(|&at| {
+        read_u32(bytes, at) == Some(END_OF_CENTRAL_SIGNATURE)
+            && read_u16(bytes, at + 20)
+                .is_some_and(|size| at + 22 + usize::from(size) == bytes.len())
+    })?;
+    if read_u16(bytes, end + 4)? != 0 || read_u16(bytes, end + 6)? != 0 {
+        return None;
+    }
+    let count = read_u16(bytes, end + 10)?;
+    let start = read_u32(bytes, end + 16)? as usize;
+    if count == u16::MAX
+        || count != read_u16(bytes, end + 8)?
+        || start.checked_add(read_u32(bytes, end + 12)? as usize)? != end
+    {
+        return None;
+    }
+    let mut parts = Vec::new();
+    let mut names = BTreeSet::new();
+    let mut cursor = start;
+    let mut remaining = MAXIMUM_DOCUMENT_BYTES;
+    for _ in 0..count {
+        let entry = read_entry(bytes, cursor, start, end)?;
+        cursor = entry.next;
+        let Ok(name) = std::str::from_utf8(entry.name) else {
+            continue;
+        };
+        let suffix = name.rsplit_once('.').map(|(_, suffix)| suffix);
+        if !suffix.is_some_and(|suffix| {
+            suffix.eq_ignore_ascii_case("xml") || suffix.eq_ignore_ascii_case("rels")
+        }) {
+            continue;
         }
+        if !names.insert(name)
+            || name.contains('\\')
+            || name
+                .split('/')
+                .any(|piece| matches!(piece, "" | "." | ".."))
+            || entry.flags & 0x2041 != 0
+            || entry.size > MAXIMUM_PART_BYTES
+        {
+            return None;
+        }
+        remaining = remaining.checked_sub(entry.size)?;
+        let encoded = &bytes[entry.start..entry.end];
+        let decoded = match entry.method {
+            0 if encoded.len() == entry.size => Cow::Borrowed(encoded),
+            8 => Cow::Owned(inflate(encoded, false, entry.size)?),
+            _ => return None,
+        };
+        if decoded.len() != entry.size || crc32(&decoded) != entry.checksum {
+            return None;
+        }
+        let (text, byte_offset) = decode_xml(&decoded)?;
+        let text_start = if entry.method == 0 {
+            byte_offset.map(|offset| entry.start + offset)
+        } else {
+            None
+        };
+        parts.push(DocumentPart {
+            name,
+            text,
+            start: entry.start,
+            end: entry.end,
+            text_start,
+        });
+    }
+    (cursor == end && names.contains("[Content_Types].xml")).then_some(parts)
+}
+
+// Formatting previously accepted a main part from local headers alone.
+fn read_stored_document_part(bytes: &[u8]) -> Option<&str> {
+    let mut cursor = 0;
+    while read_u32(bytes, cursor)? == LOCAL_HEADER_SIGNATURE {
         let method = read_u16(bytes, cursor + 8)?;
-        let compressed = read_u32(bytes, cursor + 18)? as usize;
-        let name_len = read_u16(bytes, cursor + 26)? as usize;
-        let extra_len = read_u16(bytes, cursor + 28)? as usize;
+        let size = read_u32(bytes, cursor + 18)? as usize;
+        let name_length = usize::from(read_u16(bytes, cursor + 26)?);
+        let extra_length = usize::from(read_u16(bytes, cursor + 28)?);
         let name_start = cursor + 30;
-        let data_start = name_start + name_len + extra_len;
-        let data_end = data_start + compressed;
-        if data_end > bytes.len() {
-            break;
+        let name_end = name_start + name_length;
+        let start = name_end + extra_length;
+        let end = start.checked_add(size)?;
+        let body = bytes.get(start..end)?;
+        if bytes.get(name_start..name_end)? == DOCUMENT_PART.as_bytes() && method == 0 {
+            return std::str::from_utf8(body).ok();
         }
-        let entry_name = bytes.get(name_start..name_start + name_len)?;
-        if entry_name == name.as_bytes() && method == 0 {
-            return Some(bytes[data_start..data_end].to_vec());
-        }
-        cursor = data_end;
+        cursor = end;
     }
     None
+}
+
+struct DirectoryEntry<'a> {
+    name: &'a [u8],
+    next: usize,
+    start: usize,
+    end: usize,
+    size: usize,
+    checksum: u32,
+    flags: u16,
+    method: u16,
+}
+
+fn read_entry(
+    bytes: &[u8],
+    cursor: usize,
+    directory: usize,
+    end: usize,
+) -> Option<DirectoryEntry<'_>> {
+    if cursor + 46 > end
+        || read_u32(bytes, cursor)? != CENTRAL_HEADER_SIGNATURE
+        || read_u16(bytes, cursor + 34)? != 0
+    {
+        return None;
+    }
+    let flags = read_u16(bytes, cursor + 8)?;
+    let method = read_u16(bytes, cursor + 10)?;
+    let checksum = read_u32(bytes, cursor + 16)?;
+    let compressed = read_u32(bytes, cursor + 20)?;
+    let size = read_u32(bytes, cursor + 24)?;
+    let name_length = usize::from(read_u16(bytes, cursor + 28)?);
+    let name_end = cursor + 46 + name_length;
+    let next = name_end
+        + usize::from(read_u16(bytes, cursor + 30)?)
+        + usize::from(read_u16(bytes, cursor + 32)?);
+    let name = bytes.get(cursor + 46..name_end)?;
+    let local = read_u32(bytes, cursor + 42)? as usize;
+    if next > end
+        || local.checked_add(30)? > directory
+        || read_u32(bytes, local)? != LOCAL_HEADER_SIGNATURE
+        || read_u16(bytes, local + 6)? != flags
+        || read_u16(bytes, local + 8)? != method
+        || usize::from(read_u16(bytes, local + 26)?) != name_length
+        || bytes.get(local + 30..local + 30 + name_length)? != name
+    {
+        return None;
+    }
+    if flags & 8 == 0
+        && (read_u32(bytes, local + 14)? != checksum
+            || read_u32(bytes, local + 18)? != compressed
+            || read_u32(bytes, local + 22)? != size)
+    {
+        return None;
+    }
+    let start = local + 30 + name_length + usize::from(read_u16(bytes, local + 28)?);
+    let payload_end = start.checked_add(compressed as usize)?;
+    (payload_end <= directory).then_some(DirectoryEntry {
+        name,
+        next,
+        start,
+        end: payload_end,
+        size: size as usize,
+        checksum,
+        flags,
+        method,
+    })
+}
+
+fn decode_xml(bytes: &[u8]) -> Option<(String, Option<usize>)> {
+    let (little_endian, body) = match bytes {
+        [0xFF, 0xFE, body @ ..] => (true, body),
+        [0xFE, 0xFF, body @ ..] => (false, body),
+        [b'<', 0, ..] => (true, bytes),
+        [0, b'<', ..] => (false, bytes),
+        _ => {
+            let (body, byte_offset) = bytes
+                .strip_prefix(&[0xEF, 0xBB, 0xBF])
+                .map_or((bytes, 0), |body| (body, 3));
+            return Some((
+                std::str::from_utf8(body).ok()?.to_owned(),
+                Some(byte_offset),
+            ));
+        }
+    };
+    let (pairs, remainder) = body.as_chunks::<2>();
+    if !remainder.is_empty() {
+        return None;
+    }
+    let units = pairs.iter().map(|&pair| {
+        if little_endian {
+            u16::from_le_bytes(pair)
+        } else {
+            u16::from_be_bytes(pair)
+        }
+    });
+    String::from_utf16(&units.collect::<Vec<_>>())
+        .ok()
+        .map(|text| (text, None))
 }
 
 // --- little-endian helpers -------------------------------------------------

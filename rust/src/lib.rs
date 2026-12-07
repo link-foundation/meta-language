@@ -11,7 +11,11 @@ mod controlled_language;
 pub mod decorators;
 mod discovered_concept_links;
 mod discovered_concept_rules;
+mod document_character_rules;
+mod document_deflate;
 pub mod document_formatting;
+mod document_markup;
+mod document_projection;
 mod docx_parser;
 mod embedded_region_parser;
 mod formal_concept_definition;
@@ -47,8 +51,11 @@ mod network_projection;
 pub mod parity;
 mod parity_fixtures;
 pub mod parser_registry;
+mod pdf_document_text;
 mod pdf_grammar;
 mod pdf_parser;
+mod pdf_stream_filters;
+mod pdf_text_encoding;
 pub mod program_representation;
 pub mod program_translation;
 pub mod project_data;
@@ -130,6 +137,9 @@ pub use document_formatting::{
     docx_profile_is_recognized, parse_docx_document, parse_docx_package, parse_markup_document,
     parse_pdf_document, pdf_profile_is_recognized, render_docx_document, render_docx_package,
     render_pdf_document,
+};
+pub use document_projection::{
+    DocumentText, DocumentTextMapping, DocumentTextOptions, DocumentTextOrigin,
 };
 pub use formal_concept_definition::{
     FormalConceptArchive, FormalConceptDefinitionInput, FormalConceptDefinitionOptions,

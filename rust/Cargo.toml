@@ -20,6 +20,8 @@ include = [
     "src/**/*.rs",
     "tests/unit/self_translation_recursive_declaration_groups/ownership_metadata.rs",
     "src/data/semantic-lexicon.lino",
+    "src/data/document-markup-rules.lino",
+    "src/data/pdf-font-encodings.lino",
     "src/data/self-description.lino",
     "src/data/link-network-vocabulary.lino",
     "src/data/grammar-lock.lino",
@@ -132,6 +134,7 @@ harness = false
 [dependencies]
 clap = { version = "4.4", features = ["derive", "env"] }
 doublets = { version = "0.5.0", optional = true }
+flate2 = "=1.1.10"
 indexmap = "=2.14.2"
 lindera = { version = "6.2.0", default-features = false, features = ["embed-jieba"], optional = true }
 lingua = { version = "1.8.0", default-features = false, features = [
