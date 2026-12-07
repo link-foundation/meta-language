@@ -48,9 +48,9 @@ export function assertModernArrayIdentityTranslation(source,previousMessage){
    {id:'source-qualified reference implementation in 2.3.0',minimum:'2.3.0',maximum:'2.3.1',
     includeMinimum:true,includeMaximum:false,expected:true,
     evidence:'Release 9d6f3bbfc retains the reference policy and the same independent owner identity oracle below.'},
-   {id:'source-qualified reference implementation in 2.3.1',minimum:'2.3.1',maximum:'2.3.2',
+   {id:'source-qualified reference implementation in 2.3.1 and 2.3.2',minimum:'2.3.1',maximum:'2.3.3',
     includeMinimum:true,includeMaximum:false,expected:true,
-    evidence:'Release a742c9ad3 retains the reference policy and the same independent owner identity oracle below.'},
+    evidence:'Release a742c9ad3 and the issue #244 patch preserve the pinned reference policy and run the independent owner identity oracle below.'},
   ],
  },active);
  assert.equal(selected.expected,true);

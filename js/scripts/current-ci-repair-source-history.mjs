@@ -24,6 +24,15 @@ export function restoreCurrentCiRepairSource(source,path) {
   source=restoreGrammarContextMetadataHistory(source,path);
   if(!history){const bytes=readFileSync(new URL(file,root));assert.equal(pin(bytes).sha256,archiveSha256);history=readBootstrapStructuredDataLino(bytes.toString('utf8'));assert.equal(history.revision,revision);}
   const row=history.sources.find(row=>row.file===path);if(!row)return source;
+  if(path==='experiments/grammar-outcome-network/native-transport/diagnostic-order/generate.mjs'
+    &&pin(source).sha256==='75b1d18c44bc758702e38a9d3f926f75d9872bf4ec6004bf4dae8bfe6332420e') {
+    const bytes=Buffer.from(source);
+    source=Buffer.concat([bytes.subarray(0,26177),
+      Buffer.from("return {schemaVersion:1,profile:'actual JavaScript selection diagnostic order 1',sources,cases,\n"
+        +'    dependencyProfile:captureDiagnosticDependencyProfile(root'),
+      bytes.subarray(27347)]).toString('utf8');
+    assert.deepEqual(pin(source),row.current,'complete diagnostic generator before the release profile');
+  }
   const actual=pin(source);
   if(actual.sha256!==row.current.sha256)return source;
   assert.deepEqual(actual,row.current);

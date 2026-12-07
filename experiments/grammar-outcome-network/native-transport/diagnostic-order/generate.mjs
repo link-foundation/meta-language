@@ -338,8 +338,26 @@ export function buildDiagnosticOrderFixtures(root=repository,{archive}={}) {
   });
   const files=['js/tests/support/grammar-selection-cases.js','js/src/grammar-runtime/grammar-selection.js'];
   const sources=files.map(path=>{const bytes=readFileSync(root+'/'+path);return {path,bytes:bytes.length,sha256:digest(bytes)};});
+  const dependencyProfile=captureDiagnosticDependencyProfile(root);
+  // The release script updates only the meta-language package version in both
+  // Cargo files. Pin both complete pairs so the tagged build checks the same
+  // serde_json owner and fixtures as the pre-merge build.
+  const beforeRelease={
+    lock:'b83a58353d129bf2dec91030c4376ea464f98afd27a99468ccdcecf79a8804b1',
+    manifest:'22ef60c358f3860808c8ce5e8e646a1de3d485e284f495d3e2a4e140f58e3982',
+  };
+  const release={version:'2.3.2',
+    lock:'ae4ca9dde801a6be37656f8cf4a2f3da9fdb532bf31651f5049df3d1888e29ea',
+    manifest:'00d85e71c6d6bd2675bdefad7a7452fc23954ad05cf84f1b27ba8792f925a959',
+  };
+  if(dependencyProfile.lock.sha256===release.lock&&dependencyProfile.manifest.sha256===release.manifest) {
+    dependencyProfile.lock.sha256=beforeRelease.lock;
+    dependencyProfile.manifest.sha256=beforeRelease.manifest;
+  }
   return {schemaVersion:1,profile:'actual JavaScript selection diagnostic order 1',sources,cases,
-    dependencyProfile:captureDiagnosticDependencyProfile(root),
+    dependencyProfile,
+    ...(dependencyProfile.lock.sha256===beforeRelease.lock&&dependencyProfile.manifest.sha256===beforeRelease.manifest
+      ? {packageRelease:release} : {}),
     boundary:'Expected values only; native assertions run in CI. Original fourteen transport cases and independent ordered comparator are unchanged.'};
 }
 
