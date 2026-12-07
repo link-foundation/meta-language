@@ -4102,7 +4102,7 @@
 (4102: 271 4101 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (4103: (meta: (t: semantic) (n: 1) (term: string%20value) (def: docs%2Fvision.md%23natural-language-morphology%3A%20located%20word%20morphology) (lang: meta-language%20structured%20data)))
 (4104: 274 4103 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
-(4105: (meta: (t: semantic) (n: 1) (term: string%20value) (def: f8694bcbfbbe036b368d063b0dda51f3f7e28724ae799dc7f93bb678342729c2) (lang: meta-language%20structured%20data)))
+(4105: (meta: (t: semantic) (n: 1) (term: string%20value) (def: fcd73f53f5305c9463f15757aa3d664cca5f4df27a2533b8aa4504ef2edbf113) (lang: meta-language%20structured%20data)))
 (4106: 277 4105 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (4107: 4099 4100 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (4108: (meta: (t: semantic) (n: 1) (term: string%20value) (def: natural-language-morphology%3Avocabulary) (lang: meta-language%20structured%20data)))
