@@ -112,6 +112,14 @@ fn grammar_search_uses_shared_source_and_network_fixtures() {
                 };
                 let _ = network.insert_source_token("HTML", "(от)");
                 let (selected, query) = if options.capture.is_some() {
+                    let document = network.insert_link(
+                        [],
+                        LinkMetadata::new()
+                            .with_link_type(LinkType::Document)
+                            .with_named(true)
+                            .with_term("document")
+                            .with_language("Markdown"),
+                    );
                     let mut metadata = LinkMetadata::new()
                         .with_link_type(LinkType::Syntax)
                         .with_named(true)
@@ -120,12 +128,14 @@ fn grammar_search_uses_shared_source_and_network_fixtures() {
                     if let Some(span) = span {
                         metadata = metadata.with_span(span);
                     }
-                    let mut children = vec![token];
+                    // Parsed Rust links refer to their parent first. The
+                    // unspanned node also lists its renderable token links.
+                    let mut references = vec![document, token];
                     if case.repeated_token {
-                        children.push(token);
+                        references.push(token);
                     }
                     if let Some(suffix) = case.missing_suffix {
-                        children.push(
+                        references.push(
                             network.insert_link(
                                 [],
                                 LinkMetadata::new()
@@ -137,13 +147,12 @@ fn grammar_search_uses_shared_source_and_network_fixtures() {
                         );
                     }
                     if let Some(suffix) = case.foreign_suffix {
-                        children.push(network.insert_source_token("HTML", &suffix));
+                        references.push(network.insert_source_token("HTML", &suffix));
                     }
-                    let paragraph = network.insert_dynamic_link(&children, metadata);
+                    let paragraph = network.insert_dynamic_link(&references, metadata);
                     if span.is_some() {
                         let _ = network.insert_field(paragraph, "body", token);
                     }
-                    let _ = network.insert_syntax_node("Markdown", "document", [paragraph]);
                     let query = LinkQuery::from_sexpression("(document (paragraph) @body)")
                         .expect("document paragraph query");
                     (paragraph, query)
@@ -156,7 +165,9 @@ fn grammar_search_uses_shared_source_and_network_fixtures() {
                     .expect("network search");
                 assert_eq!(
                     hits.iter().map(|hit| hit.link_id).collect::<Vec<_>>(),
-                    vec![selected; case.expected.len()]
+                    vec![selected; case.expected.len()],
+                    "network case for {:?}",
+                    case.source
                 );
                 hits.into_iter().map(|hit| hit.matched).collect()
             } else {
