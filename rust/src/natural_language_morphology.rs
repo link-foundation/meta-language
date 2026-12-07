@@ -341,11 +341,11 @@ pub fn agree_with_number(lemma: &str, quantity: f64, language: &str) -> Option<S
     )
 }
 
-pub(crate) struct MorphologyToken<'a> {
-    pub(crate) text: &'a str,
-    pub(crate) start: usize,
-    pub(crate) end: usize,
-    pub(crate) upos: Option<&'static str>,
+pub struct MorphologyToken<'a> {
+    pub text: &'a str,
+    pub start: usize,
+    pub end: usize,
+    pub upos: Option<&'static str>,
 }
 
 fn segment_han<'a>(text: &'a str, surfaces: &Index) -> Vec<&'a str> {
@@ -367,7 +367,7 @@ fn segment_han<'a>(text: &'a str, surfaces: &Index) -> Vec<&'a str> {
     segments
 }
 
-pub(crate) fn morphology_tokens<'a>(text: &'a str, language: &str) -> Vec<MorphologyToken<'a>> {
+pub fn morphology_tokens<'a>(text: &'a str, language: &str) -> Vec<MorphologyToken<'a>> {
     let mut tokens = Vec::new();
     for token in TOKEN.find_iter(text) {
         let mut start = token.start();
