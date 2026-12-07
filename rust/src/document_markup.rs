@@ -7,6 +7,7 @@ use crate::ByteRange;
 use crate::document_character_rules::{character_map, read_rules, word};
 use crate::document_projection::{DocumentTextOptions, TextSegment};
 use crate::native_grammar_parser::{NativeNode, parse_native};
+use crate::tree_sitter_adapter::trim_gap_whitespace;
 
 struct MarkupRules {
     hidden: BTreeSet<String>,
@@ -144,9 +145,37 @@ impl HtmlProjection<'_, '_> {
     }
 
     fn children(&mut self, node: &NativeNode) {
-        for (child, _) in &node.children {
-            self.visit(child);
+        if node.children.is_empty() {
+            return;
         }
+        // The native tree omits whitespace trivia that the JavaScript tree
+        // exposes as children. Retain its ranges between visible nodes.
+        let mut covered_until = node.start;
+        for (child, _) in &node.children {
+            self.emit_gap_whitespace(covered_until, child.start);
+            self.visit(child);
+            covered_until = covered_until.max(child.end);
+        }
+        self.emit_gap_whitespace(covered_until, node.end);
+    }
+
+    fn emit_gap_whitespace(&mut self, start: usize, end: usize) {
+        if start >= end {
+            return;
+        }
+        let gap = &self.source[start..end];
+        let (leading_end, trailing_start) = trim_gap_whitespace(gap);
+        let collapse = self.options.collapse_whitespace;
+        self.emit(
+            &gap[..leading_end],
+            ByteRange::new(start, start + leading_end),
+            collapse,
+        );
+        self.emit(
+            &gap[trailing_start..],
+            ByteRange::new(start + trailing_start, end),
+            collapse,
+        );
     }
 
     fn text(&mut self, node: &NativeNode) {

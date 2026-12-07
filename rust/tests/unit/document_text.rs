@@ -86,6 +86,18 @@ fn html_visible_text_decodes_entities_and_maps_original_bytes() {
                 .unwrap();
             assert_eq!(&source[span.source_start..span.source_end], spelling);
         }
+        let gap_start = source.find(" &mdash;").unwrap();
+        let text_start = "Привет".len();
+        let gap = projection
+            .map
+            .iter()
+            .find(|span| span.text_start == text_start)
+            .unwrap();
+        assert_eq!(gap.text_end, text_start + 1);
+        assert_eq!(
+            (gap.source_start, gap.source_end),
+            (gap_start, gap_start + 1)
+        );
     }
     let network = LinkNetwork::parse(
         "<p> a   b &amp; </p>",

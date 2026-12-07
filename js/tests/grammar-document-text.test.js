@@ -52,6 +52,10 @@ test('HTML visible text decodes references, excludes hidden markup, and anchors 
       const span = projection.map.find(({ textStart }) => textStart === start);
       assert.equal(Buffer.from(bytes.slice(span.sourceStart, span.sourceEnd)).toString(), spelling);
     }
+    const gapStart = utf8(source.slice(0, source.indexOf(' &mdash;'))).length;
+    const textStart = utf8('Привет').length;
+    const gap = projection.map.find((span) => span.textStart === textStart);
+    assert.deepEqual([gap.textEnd, gap.sourceStart, gap.sourceEnd], [textStart + 1, gapStart, gapStart + 1]);
   }
   assert.equal(LinkNetwork.parse('<p> a   b &amp; </p>', 'HTML').visibleText({
     collapseWhitespace: false, decodeEntities: false,
