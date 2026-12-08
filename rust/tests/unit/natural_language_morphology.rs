@@ -120,7 +120,7 @@ fn words_carry_located_morphology_links() {
                 })
                 .collect();
             let Some(lemma) = lemma else {
-                assert!(actual.is_empty());
+                assert_eq!(actual, [] as [Vec<&str>; 0]);
                 continue;
             };
             let expected = analyze_morphology(&surface, &document.language);
@@ -190,7 +190,7 @@ fn unknown_vocabulary_uses_productive_suffix_evidence() {
     for (surface, lemma, upos, feature, evidence) in fixture().predictions {
         let readings = analyze_morphology(&surface, "ru");
         let Some(upos) = upos else {
-            assert!(readings.is_empty());
+            assert_eq!(readings, [] as [MorphologyReading; 0]);
             continue;
         };
         let evidence = evidence.unwrap();
@@ -209,8 +209,14 @@ fn unknown_vocabulary_uses_productive_suffix_evidence() {
                 .all(|reading| (reading.score == 0) == (evidence == "unknown"))
         );
     }
-    assert!(analyze_morphology("два слова", "ru").is_empty());
-    assert!(analyze_morphology("слово\n", "ru").is_empty());
+    assert_eq!(
+        analyze_morphology("два слова", "ru"),
+        [] as [MorphologyReading; 0]
+    );
+    assert_eq!(
+        analyze_morphology("слово\n", "ru"),
+        [] as [MorphologyReading; 0]
+    );
     observe(
         "suffix",
         "unknownVocabularyUsesProductiveSuffixEvidence",
