@@ -2091,6 +2091,31 @@ export const VISION_REQUIREMENTS = Object.freeze([
     rust: ['rust/src/lib.rs', 'rust/src/language_catalog.rs', 'rust/src/language_identification.rs'],
   })),
   ...[
+    ['links', 'located word morphology', 'Attach each word reading and its complete attributes to the word with exact UTF-8 byte spans, preserving source and punctuation.', 'wordsCarryLocatedMorphologyLinks'],
+    ['vocabulary', 'catalog vocabulary', 'Analyze dictionary words outside the starter sentences for every catalog natural language.', 'catalogWordsHaveDictionaryReadings'],
+    ['alternatives', 'scored morphology alternatives', 'Retain each complete feature bundle with its distinct reading and relative score.', 'ambiguousAnalysesRemainScoredAndSeparate'],
+    ['suffix', 'productive suffix analysis', 'Use suffix support to analyze unattested words and identify words with insufficient evidence.', 'unknownVocabularyUsesProductiveSuffixEvidence'],
+    ['inflection', 'inflection by feature', 'Select an attested or productive form matching the requested features and report absent forms.', 'inflectionUsesRequestedFeatures'],
+    ['agreement', 'agreement with a cardinal quantity', 'Select the cardinal quantity form, including Russian nominative singular and genitive singular and plural.', 'numberAgreementMatchesCardinalQuantity'],
+    ['lazy', 'first-use language data loading', 'Read morphology profiles on the first lexical operation for a language and reuse them across aliases.', 'dataLoadedOnlyOnFirstUseOfSelectedLanguage'],
+    ['data', 'shared attributed morphology profiles', 'Ship the same compressed, attributed Links profiles in both packages and apply lexical evidence from meta-ontology.', 'packagesCarryIdenticalAttributedMorphology'],
+  ].map(([section, construct, expectedBehavior, assertion]) => ({
+    id: `I195-MORPHOLOGY-${section.toUpperCase()}`,
+    sourceKey: section === 'data' ? 'naturalLanguageMorphologyOntology' : 'naturalLanguageMorphologyIssue',
+    area: 'natural-language-morphology',
+    specification: 'natural-language-morphology',
+    fixtureId: `natural-language-morphology:${section}`,
+    fixture: 'parity/fixtures/natural-language-morphology.lino',
+    construct,
+    aliases: ['ar', 'bn', 'en', 'es', 'fr', 'hi', 'pt', 'ru', 'ur', 'zh'],
+    expectedBehavior,
+    assertions: [assertion],
+    javascript: ['js/src/index.js', 'js/src/natural-language-morphology.js', 'js/tests/language-morphology.test.js'],
+    ...(section === 'lazy' ? {} : {
+      rust: ['rust/src/lib.rs', 'rust/src/natural_language_morphology.rs', 'rust/tests/unit/natural_language_morphology.rs'],
+    }),
+  })),
+  ...[
     ['Profile', 'controlled language profiles', 'Expose shared Links profiles with configurable vocabulary, morphology and writing rules from both packages.'],
     ['Vocabulary', 'approved and forbidden vocabulary', 'Use lemma, part of speech and optional meaning to check vocabulary and supply declared replacements, including inflected English and Russian forms.'],
     ['Sentence', 'maximum words per sentence', 'Check the configured inclusive word limit on native sentence boundaries, including abbreviations and decimal numbers.'],
@@ -2201,6 +2226,7 @@ export function visionEvidenceGroup(requirementId) {
 // Sections of docs/vision.md that specify each ledger area.
 export const AREA_SPECIFICATIONS = Object.freeze({
   'natural-language-identification': 'natural-language-identification',
+  'natural-language-morphology': 'natural-language-morphology',
   'controlled-language-checking': 'controlled-language-checking',
   'default-cst': 'concrete-and-abstract-syntax-trees',
   'document-text': 'document-text-and-source-offsets',

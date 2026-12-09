@@ -1,3 +1,4 @@
+export { agreeWithNumber, analyzeMorphology, inflect } from './natural-language-morphology.js';
 import { projectTypeScriptTyping as projectTypeScriptTypingDetails } from './typescript-portable-typing.js';
 
 export * from './access.js';

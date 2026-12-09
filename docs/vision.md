@@ -1639,6 +1639,50 @@ Longer runs such as `Готов` can still have insufficient or ambiguous eviden
 Han and Bengali runs can use script evidence alone, including a single letter.
 Inputs with no letters produce no candidates or spans.
 
+### Natural-language morphology
+
+The JavaScript and Rust package entry points analyze and inflect individual
+words in every catalog natural language. Each word in a natural-language
+parse has a `form:` link referencing its candidate morphology readings.
+Every reading has a lemma, Universal Dependencies part of speech, feature
+bundle, score and evidence source. The feature marker `ufeat:_` identifies an
+empty bundle. Readings and their attributes use the word's original UTF-8
+span. Punctuation and symbols have their own part-of-speech annotations.
+
+Lookup uses NFC and lowercase and accepts Arabic-script words with or without
+the basic vowel marks. Chinese word boundaries use the longest matching
+dictionary word in each Han run. The parser preserves the original
+text, including whitespace, punctuation and typography.
+
+Dictionary readings rank by their relative corpus or paradigm support. When
+a form is absent, a productive suffix models the change from surface form to
+lemma and supplies its associated parts of speech and features. The score
+expresses relative evidence on a scale of zero to 1,000. An unknown word
+with insufficient suffix evidence has its normalized spelling as a lemma,
+part of speech `X`, an empty bundle and a score of zero. Alternative
+readings remain available independently of their ranking.
+
+Inflection looks up the requested feature subset in the lemma's attested
+forms and can apply productive rules learned from other lemmas. It returns an
+absent result when neither method supplies a matching form. The number
+agreement helper selects a form for a cardinal quantity. Russian uses
+genitive singular for fractions, nominative singular for integers ending in
+one, genitive singular for endings two through four, and genitive plural for
+other endings and the teens. Arabic requests the dual form for two. Chinese
+keeps the lemma. The other cases use the singular or plural features
+available in the selected profile.
+
+Both packages ship identical compressed Links profiles and open each profile
+on first use of its language. The data generator records all source
+revisions, hashes, and licenses and derives its tables from Universal
+Dependencies treebanks, UniMorph paradigms, Wiktionary extracts and the
+meta-ontology Russian grammar. The repository retains the Urdu lexical
+extraction so profile generation can replay after the upstream download is
+updated. Run `node js/scripts/build-natural-language-morphology.mjs --check`
+to verify the checked-in profiles. Both runtime operations work offline.
+See the [reproduction example](../examples/natural-language-morphology.mjs)
+and [data generator](../js/scripts/build-natural-language-morphology.mjs).
+
 ### Controlled language checking
 
 The JavaScript and Rust package entry points check generated prose against a

@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { readProjectData } from '../../../../js/scripts/project-data.mjs';
+import { readOutcomeCrateRootSourcePair } from './crate-root-source-view.mjs';
 
 const recipePath = new URL('./grammar-search-source-successors.lino', import.meta.url);
 const recipeSha256 = 'fe36e5a17ca0ffe5ae1a315e6a43236b458f9b0574fb297d0fb2717943887d2e';
 const documentTextRecipePath = new URL('./grammar-search-document-text-source-successor.lino', import.meta.url);
 const documentTextRecipeSha256 = 'eb7dec6b3dc1bbde5591f51bb74c0348987221686acd7a47ab1ca767166772ac';
+const morphologyCrateRoot = { bytes: 21881, sha256: '2cf184100abf1604899fe0245d8500abdde3ce9ef8d75bed50d5c62d2998a3b3' };
 const pin = (source) => ({
   bytes: Buffer.byteLength(source),
   sha256: createHash('sha256').update(source).digest('hex'),
@@ -28,14 +30,26 @@ function searchSourceRecipe(file, sha256) {
   return recipe?.current.sha256 === sha256 ? recipe : null;
 }
 
+function withoutMorphology(source) {
+  return source.replace(/^mod natural_language_morphology;\n/mu, '')
+    .replace(/^pub use natural_language_morphology::\{\n    MorphologyReading, agree_with_number, analyze_morphology, inflect,\n\};\n/mu, '');
+}
+
 export function restoreGrammarSearchSource(file, currentSource) {
   if (!recipes.has(file)) return null;
   const current = pin(currentSource);
-  const recipe = searchSourceRecipe(file, current.sha256);
-  if (!recipe) return null;
-  assert.deepEqual(current, recipe.current);
   let predecessorSource = currentSource;
-  let nextPosition = currentSource.length;
+  const morphologicallyExtended = file === documentTextRecipe.source.file && current.sha256 === morphologyCrateRoot.sha256;
+  if (morphologicallyExtended) {
+    assert.deepEqual(current, morphologyCrateRoot);
+    predecessorSource = withoutMorphology(predecessorSource);
+    assert.deepEqual(pin(predecessorSource), documentTextRecipe.source.current, 'complete pre-morphology crate root restoration');
+  }
+  const searchSource = pin(predecessorSource);
+  const recipe = searchSourceRecipe(file, searchSource.sha256);
+  if (!recipe) return null;
+  assert.deepEqual(searchSource, recipe.current);
+  let nextPosition = predecessorSource.length;
   for (const { position, insertedLength, removed } of [...recipe.edits].reverse()) {
     assert.ok(position >= 0 && insertedLength >= 0 && position + insertedLength <= nextPosition);
     predecessorSource = predecessorSource.slice(0, position)
@@ -43,6 +57,11 @@ export function restoreGrammarSearchSource(file, currentSource) {
     nextPosition = position;
   }
   assert.deepEqual(pin(predecessorSource), recipe.predecessor, 'complete pre-search source restoration');
+  if (morphologicallyExtended) {
+    const extendedPredecessor = readOutcomeCrateRootSourcePair().successor.source;
+    assert.equal(withoutMorphology(extendedPredecessor), predecessorSource, 'the authenticated morphology additions leave the prior complete search inverse intact');
+    predecessorSource = extendedPredecessor;
+  }
   return { file, currentSource, predecessorSource };
 }
 
@@ -66,7 +85,8 @@ export function finalizeGrammarSearchSourceView(predecessorView, successors) {
     grammarSearchSuccessors: structuredClone(successors),
     recipe: { revision, sha256: recipeSha256 },
     ...(currentPins.some(({ file, sha256 }) =>
-      searchSourceRecipe(file, sha256) === documentTextRecipe.source) ? {
+      searchSourceRecipe(file, sha256) === documentTextRecipe.source
+      || (file === documentTextRecipe.source.file && sha256 === morphologyCrateRoot.sha256)) ? {
       crateRootRecipe: { revision: documentTextRecipe.revision, sha256: documentTextRecipeSha256 },
     } : {}),
   };

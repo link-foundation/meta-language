@@ -344,6 +344,21 @@ assert!(txt.contains("The system is ready for launch"));
 assert!(!txt.contains('#'));
 ```
 
+### Analyze and inflect words
+
+```rust
+use meta_language::{agree_with_number, analyze_morphology, inflect};
+
+let readings = analyze_morphology("сервисы", "ru");
+let instrumental = inflect("сервис", &[("Case", "Ins"), ("Number", "Plur")], "ru");
+let quantity = agree_with_number("год", 5.0, "ru");
+assert_eq!(instrumental.as_deref(), Some("сервисами"));
+assert_eq!(quantity.as_deref(), Some("лет"));
+assert_eq!(readings.len(), 2);
+```
+
+Natural-language parses attach the same readings to the original word spans.
+
 ### Recover malformed JSON
 
 ```rust

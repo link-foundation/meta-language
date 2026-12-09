@@ -22,15 +22,21 @@ const controlledLanguageProfile=Object.freeze({
   current:Object.freeze({bytes:21337,sha256:'dbd82eabfe152b68d0ba48106588d72905dd4e8e00df41480b7c26f08815a817'}),
   recipe:'experiments/grammar-outcome-network/native-transport/diagnostic-order/crate-root-controlled-language-source-successor.lino',
 });
-export const OUTCOME_CRATE_ROOT_SOURCE_PROFILE=Object.freeze({
+const documentTextProfile=Object.freeze({
   ...predecessorProfile,
   current:Object.freeze({bytes:21619,sha256:'c8d2f10e82f4d3f767fe3d8f2fb66173bba9e758f933be1af1578d8298b96d2b'}),
   recipe:'experiments/grammar-outcome-network/native-transport/diagnostic-order/crate-root-document-text-source-successor.lino',
 });
-const recipeSha256='7ce726172452b6ac9bf1f4b7e5ceaa5b36da6f06dcc1627c792e549489ff9e18';
+export const OUTCOME_CRATE_ROOT_SOURCE_PROFILE=Object.freeze({
+  ...predecessorProfile,
+  current:Object.freeze({bytes:21765,sha256:'8acb87388c0c544ad0809f4c827ca2e6ea74438a83cde63ebd4cabcff1a26357'}),
+  recipe:'experiments/grammar-outcome-network/native-transport/diagnostic-order/crate-root-morphology-source-successor.lino',
+});
+const recipeSha256='02d0cf2e3dd72e2051a97fa14b7051f6d0bb6a3a30ba1ac1afa7838783f22832';
 const recipeDigests=new Map([
   [predecessorProfile,'c4048cdefd81b07b4ac6130a96476e143b3c40c0426d642dfb8d46c5896c6d13'],
   [controlledLanguageProfile,'bfe76fd9a3f05a479b1ce084855c2f6e8fbcc28e7fe948dd78cb20436f58e260'],
+  [documentTextProfile,'7ce726172452b6ac9bf1f4b7e5ceaa5b36da6f06dcc1627c792e549489ff9e18'],
   [OUTCOME_CRATE_ROOT_SOURCE_PROFILE,recipeSha256],
 ]);
 const root=new URL('../../../../',import.meta.url);

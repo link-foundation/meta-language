@@ -47,6 +47,7 @@ pub mod lino_serialization;
 pub mod mixed_regions;
 mod natural_language;
 mod natural_language_grammar;
+mod natural_language_morphology;
 mod network_projection;
 pub mod parity;
 mod parity_fixtures;
@@ -291,6 +292,9 @@ pub use mixed_regions::{
 };
 pub use natural_language_grammar::{
     NATURAL_LANGUAGE_GRAMMAR_FIXTURES, NaturalLanguageGrammarFixture,
+};
+pub use natural_language_morphology::{
+    MorphologyReading, agree_with_number, analyze_morphology, inflect,
 };
 pub use parity::{
     DATA_FORMAT_TARGETS, GRAMMAR_EMBEDDING_TARGETS, GrammarEmbeddingTarget, LANGUAGE_FIXTURES,

@@ -83,6 +83,7 @@ const certifiedSourceVersions = new Map([
     '30fe30750c88bcf5216426b5adf9a975d1e551b908bcbbadb108006b01bcbe1a',
     '227b1bdcc7a05871e6bfc18ab53667374c536f570058a95df49139feeca82748',
     'fbde3f9342c1c81bc60c4498ccad6f84bdd2f85a7ad4735cf37a9c8e2039fe39',
+    '6875acf51bc0eefaee3221088e8db1819058fdab8274ea0dfd9c3d0e70d41dd8',
   ]],
   ['.github/workflows/ci.yml', [
     '4bfb687df512b7f3e169c97706ea9344dee317694619e058d2dbe80ac991ce54',
@@ -104,6 +105,7 @@ const certifiedSourceVersions = new Map([
   ['js/scripts/test-groups.mjs', [
     '31eb5379bb88c05581d453b4ac9ef15177973cce8858f5c9458274a75516c5f7',
     'd995510ca10ffabd8be756085e620113e0790b8ecf22277399ecdd6a6a9806a6',
+    'ff67062aa9fc400163049daa0dbfc88f0ddbdd0ca2f497de173712e8de8d697e',
   ]],
   ['js/scripts/dependency-inventory-append-history.mjs', [
     'f8346364aa21ab7b1621db9edc3e7bc26916a0de63ce7c82cfcfbee6c5c1fe4d',
@@ -117,6 +119,7 @@ const certifiedSourceVersions = new Map([
   ['js/scripts/tooling-frozen-source-history.mjs', [
     '236f80d90e3c247a84bac474256cb7ce8f5488a8aeb95f1eb1951dc3742d5c8a',
     '991e59a4abbbd8a658f527357ec4457e4361bc99cc8dd8f00e946ea0205abc52',
+    'b7ed04a225f27288357d7a2b93f17516eb2bad98f59624540037b910756c3264',
   ]],
   ['js/tests/issue-195-naming.test.js', [
     'd4ef8b3a3cd9179a9c27c21f4fd2b405a6ec8b6c53bcd587b3271cb5dcb27cda',
@@ -154,6 +157,7 @@ const certifiedSourceVersions = new Map([
     'dd47c6dc13f216fef23a8b9030019875d81c28a0d337034621ee9a9fe00dff60',
     '74ec6f672dba7ff8782db911a82332d2262d69eafba0526f6939698a18720116',
     '0472828afda96380f78534901be8027d7cdec61f24a839e97ea0385523ee04b9',
+    '319b070eb55834a07b60cd6b4314b4bb89d317c403958f9037e11cf3df82b886',
   ]],
   ['rust/tests/unit/translation_arrays.rs', [
     'a26d9c1f298f37138b82a364b989bc2d502f0f968934f99001f640e95c5086f7',
@@ -231,7 +235,15 @@ function restoreDocumentTextBatchSource(source, file) {
   let predecessor;
   let expected;
   switch (file) {
-    case 'js/src/index.d.ts':
+    case 'js/src/index.d.ts': {
+      const preMorphologyPin = {
+        '5fede639992e1fa59125554f03bfbd66b6feb8b1f1298211195f216abf39710a': 'e891609067d0c57ea6687e566e9f2a913d39f6ff3fd68ba62650161b2e8b49d3',
+        '5cba9e9fda3ad7169848114319a645ed6f5b876be35b00f6f912e23ed429b198': '95914a688cf431a048a39c36c3d642c7e6bfd492e55605d43fb2d1534302260c',
+      }[digest(source)];
+      if (preMorphologyPin) {
+        source = source.replace(/export interface MorphologyReading \{[\s\S]*?^export function agreeWithNumber\([^\n]*\n\n/mu, '');
+        assert.equal(digest(source), preMorphologyPin);
+      }
       if (digest(source) === 'e891609067d0c57ea6687e566e9f2a913d39f6ff3fd68ba62650161b2e8b49d3') {
         expected = '1f04f9f64c292fd4fa0d430340092d45868c877ed8f6d8007cced622a4ce7254';
       } else if (digest(source) === 'dbd9033f3c9ce239763b27891faa4e28948c231cc61c15ec360e7b79d3fa7239') {
@@ -245,6 +257,7 @@ function restoreDocumentTextBatchSource(source, file) {
         .replace(/export interface DocumentTextOptions \{[\s\S]*?\nexport class LinkNetwork \{/u, 'export class LinkNetwork {')
         .replace(/^ {2,4}(?:static parseDocumentBytes\(|visibleText\(|(?:readonly )?decodeDocumentStreams(?:\?:|:)|withDocumentStreamDecoding\().*\n/gmu, '');
       break;
+    }
     case 'experiments/grammar-outcome-network/native-transport/runner/plan.mjs':
       if (digest(source) === 'bb14896187311e6ed163201f078ed1d0e777d2c8fdea95c3b2a30817f58206fd') {
         predecessor = source

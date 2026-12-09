@@ -19,20 +19,22 @@ import {readProjectData,writeProjectData} from './project-data.mjs';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const schedulingFile=new URL('../../parity/fixtures/ci-39615628279-workload-costs.lino',import.meta.url);
+const grammarSchedulingFile = new URL('../../parity/fixtures/ci-47973738331-grammar-import-costs.lino', import.meta.url);
 const schedulingRevision='8bc0ef9725388c7927acf1854870bf46f5e365be';
 const schedulingDigest=value=>createHash('sha256').update(value).digest('hex');
 
 /** Largest observed workload first; source changes use a byte-size estimate.
  * Timing samples only choose owners. They never establish test completion. */
-export function partitionMeasuredWorkloads(files,count,{readSource,costs}={}){
+export function partitionMeasuredWorkloads(files,count,{readSource,costs,additionalEntries=[]}={}){
  assert.ok(Number.isSafeInteger(count)&&count>0&&count<=files.length);
  assert.equal(new Set(files).size,files.length,'workload source identities are unique');
  const measured=costs??readProjectData(schedulingFile);
  assert.equal(measured.schemaVersion,1);assert.equal(measured.model,'observed CI workload scheduling costs 1');
  assert.equal(measured.run,39615628279);assert.equal(measured.revision,schedulingRevision);
  assert.ok(Array.isArray(measured.entries)&&measured.entries.length<=2048);
+ assert.ok(Array.isArray(additionalEntries)&&additionalEntries.length<=2048-measured.entries.length);
  const known=new Map();
- for(const row of measured.entries){
+ for(const row of [...measured.entries,...additionalEntries]){
   assert.deepEqual(Object.keys(row).sort(),['bytes','file','milliseconds','sha256']);
   assert.ok(typeof row.file==='string'&&!known.has(row.file));assert.match(row.sha256,/^[a-f0-9]{64}$/u);
   assert.ok(Number.isSafeInteger(row.bytes)&&row.bytes>0&&Number.isSafeInteger(row.milliseconds)&&row.milliseconds>0);
@@ -153,7 +155,12 @@ export function partitionGroupFiles(files, shard = '1/1') {
   }
   // Only the measured general-grammar cohort changes owners. Native and
   // historical modulo cohorts retain their independent exact partition rules.
-  if(count===6&&files.includes('issue-195-interchange-api-cli.test.js'))return partitionMeasuredWorkloads(files.map(file=>'js/tests/'+file),count)[index-1].map(file=>file.slice(9));
+  if (count === 6 && files.includes('issue-195-interchange-api-cli.test.js')) {
+    // Thin test files can import expensive suites. Use their measured times.
+    const { entries } = readProjectData(grammarSchedulingFile);
+    return partitionMeasuredWorkloads(files.map(file => 'js/tests/' + file), count, { additionalEntries: entries })[index - 1]
+      .map(file => file.slice(9));
+  }
   // Keep the four established tooling assignments. The two pause tests fill
   // the next slots without moving the larger source and data replay checks.
   if (count === 4 && files.includes('issue-195-evidence-automated-translation-pause.test.js')) {
