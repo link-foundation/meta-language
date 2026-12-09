@@ -77,6 +77,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+
+## [2.5.0] - 2026-12-09
+
+### Added
+
+- Attach scored lemma, part-of-speech and feature readings to natural-language word links.
+- Analyze and inflect words in all catalog natural languages and select Russian noun forms for cardinal quantities.
+- Load shared, compressed morphology profiles per language on first use.
+
 ## [2.4.0] - 2026-12-07
 
 ### Added
