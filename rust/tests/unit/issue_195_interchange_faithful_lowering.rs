@@ -16,7 +16,7 @@ use meta_language::{
     GrammarLoweringOptions, GrammarLoweringStatus, GrammarLoweringStep, GrammarParser,
     check_grammar_lowering, dropped_grammar_features, grammar_emitter, grammar_importer,
     lower_grammar, parse_grammar_links, parse_lowering_metadata, reconstruct_grammar,
-    render_grammar_links, render_links_expression, render_lowering_metadata,
+    render_flat_grammar_links, render_links_expression, render_lowering_metadata,
 };
 use serde_json::Value;
 
@@ -80,7 +80,7 @@ fn targets() -> Vec<Case> {
     let mut targets = Vec::new();
     for entry in lowering_entries() {
         let grammar = parse_grammar_links(text(&entry, "links")).expect("fixture links parse");
-        assert_eq!(render_grammar_links(&grammar), text(&entry, "links"));
+        assert_eq!(render_flat_grammar_links(&grammar), text(&entry, "links"));
         for target in entry["targets"].as_array().expect("targets") {
             targets.push(Case {
                 label: format!("{} {}", text(&entry, "id"), text(target, "format")),
@@ -289,7 +289,7 @@ fn issue_195_lowering_metadata_explicitly_reconstructs_the_original_grammar() {
         let reconstructed =
             reconstruct_grammar(text(target, "executable"), source, None).expect("reconstructs");
         assert_eq!(
-            render_grammar_links(&reconstructed),
+            render_flat_grammar_links(&reconstructed),
             text(target, "reconstructed"),
             "{label}"
         );

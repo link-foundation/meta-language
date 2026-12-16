@@ -5,7 +5,7 @@ import test from 'node:test';
 import { elmLayoutCandidate } from '../scripts/elm-layout-candidate.mjs';
 import { elmCandidateOutputs } from '../scripts/generate-elm-candidate-fixtures.mjs';
 import { sectionLayoutScanner } from '../scripts/section-layout-scanner.mjs';
-import { compileGrammar, parseGrammarLinks, renderGrammarLinks } from '../src/index.js';
+import { compileGrammar, parseGrammarLinks, renderFlatGrammarLinks } from '../src/index.js';
 import { nativeRows, oracleSnapshot } from '../scripts/native-grammar-rows.mjs';
 
 const read = (file) => readFileSync(resolveProjectDataPath(new URL(`../../${file}`, import.meta.url)), 'utf8');
@@ -22,7 +22,7 @@ test('Elm candidate covers every pinned external through generated shared Links 
   assert.equal(candidate.descriptor.maximumDepth, 256);
   assert.equal(candidate.descriptor.indentationModulo, 256);
   assert.equal(candidate.scanner, sectionLayoutScanner(candidate.descriptor));
-  assert.equal(renderGrammarLinks(parseGrammarLinks(candidate.text)), candidate.text);
+  assert.equal(renderFlatGrammarLinks(parseGrammarLinks(candidate.text)), candidate.text);
   for (const [file, generated] of elmCandidateOutputs()) assert.equal(read(file), generated, file);
 });
 

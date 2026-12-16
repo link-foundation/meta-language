@@ -1555,6 +1555,13 @@ delivery. An upstream ticket or a feature declaration alone does not count.
 
 ## Native merged grammars
 
+Both engines write grammar interchange as one named `grammar-document:` with
+two spaces per level. Each record keeps its words and any intervening groups
+inline. Only trailing child links move to indented lines, in order. Singleton
+links retain parentheses. Both readers also accept the legacy flat records
+and apply the same validation after unwrapping a sole document root. Explicit
+flat writers preserve the bytes of pinned grammar files and reverse reports.
+
 The shipped canonical grammar of every language is a **native Links Notation
 grammar**. It is synthesized by carefully merging every applicable inventoried
 source: official grammars and specifications,

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { compileGrammar, parseGrammarLinks, renderGrammarLinks } from '../src/index.js';
+import { compileGrammar, parseGrammarLinks, renderFlatGrammarLinks } from '../src/index.js';
 import {
   NATIVE_GRAMMARS,
   buildNativeGrammarFixture,
@@ -51,7 +51,7 @@ function placed(tree, parent = null) {
 
 test('the native Solidity grammar is a canonical Links Notation grammar', (context) => {
   const grammar = parseGrammarLinks(links);
-  assert.equal(renderGrammarLinks(grammar), links);
+  assert.equal(renderFlatGrammarLinks(grammar), links);
   assert.equal(grammar.start, 'source_file');
   for (const rule of [
     'source_file', 'pragma_directive', 'import_directive', 'contract_declaration', 'interface_declaration', 'library_declaration',

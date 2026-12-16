@@ -29,7 +29,7 @@ import {
   nativeGrammarRuleConcepts,
   nativeGrammarSource,
   parseGrammarLinks,
-  renderGrammarLinks,
+  renderFlatGrammarLinks,
   translateNativeConstruct,
   translateNativeConstructTree,
 } from '../src/index.js';
@@ -249,7 +249,7 @@ test('native rule names are readable English and keep their tree-sitter names as
   for (const grammar of nativeGrammarIds()) {
     const text = nativeGrammarText(grammar);
     const parsed = parseGrammarLinks(text);
-    assert.equal(renderGrammarLinks(parsed), text, `${grammar} round-trips its concepts and source names`);
+    assert.equal(renderFlatGrammarLinks(parsed), text, `${grammar} round-trips its concepts and source names`);
     const { oracleKinds } = LANGUAGE_CATALOG.nativeGrammars[grammar];
     const named = [...parsed.rules, ...parsed.kinds.map((kind) => [kind.name, kind])];
     for (const [name, { sourceNames }] of named) {

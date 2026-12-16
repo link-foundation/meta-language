@@ -236,6 +236,13 @@ function restoreDocumentTextBatchSource(source, file) {
   let expected;
   switch (file) {
     case 'js/src/index.d.ts': {
+      if (digest(source) === 'd423befec4db3689a6fbf6ced448c2ccdef4b801f708601413df44bf8f5b0b52') {
+        source = source.replace(
+          'export function renderGrammarLinks(grammar: Grammar, options?: { flat?: boolean }): string;\nexport function renderFlatGrammarLinks(grammar: Grammar): string;',
+          'export function renderGrammarLinks(grammar: Grammar): string;',
+        );
+        assert.equal(digest(source), '5cba9e9fda3ad7169848114319a645ed6f5b876be35b00f6f912e23ed429b198');
+      }
       const preMorphologyPin = {
         '5fede639992e1fa59125554f03bfbd66b6feb8b1f1298211195f216abf39710a': 'e891609067d0c57ea6687e566e9f2a913d39f6ff3fd68ba62650161b2e8b49d3',
         '5cba9e9fda3ad7169848114319a645ed6f5b876be35b00f6f912e23ed429b198': '95914a688cf431a048a39c36c3d642c7e6bfd492e55605d43fb2d1534302260c',

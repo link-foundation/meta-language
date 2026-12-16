@@ -13,7 +13,7 @@ import {
   compileGrammar,
   parseGrammarLinks,
   percentDecodeLinksText,
-  renderGrammarLinks,
+  renderFlatGrammarLinks,
 } from '../src/index.js';
 import {
   NATIVE_GRAMMARS,
@@ -48,7 +48,7 @@ function leaves(tree) {
 
 test('the native JSON grammar is a canonical Links Notation grammar', (context) => {
   const grammar = parseGrammarLinks(links);
-  assert.equal(renderGrammarLinks(grammar), links);
+  assert.equal(renderFlatGrammarLinks(grammar), links);
   assert.equal(grammar.start, 'document');
   for (const rule of ['document', 'object', 'pair', 'array', 'string', 'number', 'true', 'false', 'null', 'comment']) {
     assert.ok(grammar.rules.has(rule), rule);

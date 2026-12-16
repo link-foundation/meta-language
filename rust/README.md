@@ -428,9 +428,13 @@ a problem was found (a validation error, an unresolved required merge
 equivalence or a broken round trip) and 2 on a usage or input error.
 `grammar help` lists every option.
 
+`render_grammar_links` writes indented Links under one `grammar-document:` root.
+`parse_grammar_links` accepts both that document and flat records. For older
+readers, use `render_flat_grammar_links`.
+
 `check_grammar_reverse_conversion` checks the cycle source grammar -> native
 links -> exported grammar -> native links. The emitter only sees the grammar
-read back from `render_grammar_links`, and the re-imported export must keep
+read back from `render_flat_grammar_links`, and the re-imported export must keep
 every rule, kind, definition and documentation comment and give the same answers
 on the accept and reject samples. For an exact copy of the source,
 `import_grammar_lossless` also returns a `GrammarLayout` (definition texts,

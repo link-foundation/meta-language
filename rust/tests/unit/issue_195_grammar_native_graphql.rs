@@ -11,7 +11,7 @@
 
 use meta_language::{
     FeatureGrammarParser, FeatureParseOptions, SyntaxTree, parse_grammar_links,
-    render_grammar_links,
+    render_flat_grammar_links,
 };
 use serde_json::Value;
 
@@ -77,7 +77,7 @@ fn commas_of(parser: &FeatureGrammarParser, text: &str) -> Vec<(String, bool)> {
 #[test]
 fn native_graphql_grammar_is_canonical_links_notation() {
     let grammar = parse_grammar_links(GRAMMAR).expect("the native GraphQL grammar reads");
-    assert_eq!(render_grammar_links(&grammar), GRAMMAR);
+    assert_eq!(render_flat_grammar_links(&grammar), GRAMMAR);
     assert_eq!(grammar.start(), Some("source_file"));
     for rule in [
         "document",
