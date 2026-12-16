@@ -131,6 +131,12 @@ test('shared JavaScript dependencies accept qualified releases and refuse every 
       assert.throws(() => verify({...release, [file]: altered}), /uncovered JavaScript package version/u);
     }
   }
+  const morphologyRelease = readRelease('bf0b8463ce1140aafd26ada3962afd6bd2df6861');
+  verify(morphologyRelease);
+  for (const file of [manifest, lockfile]) {
+    const altered = Buffer.concat([morphologyRelease[file], Buffer.from('\n')]);
+    assert.throws(() => verify({...morphologyRelease, [file]: altered}), /uncovered JavaScript package version/u);
+  }
   const checkoutManifest = JSON.parse(thirdMinorPatchRelease[manifest]);
   checkoutManifest.scripts = {'provision:grammars':'node scripts/provision-runtime-grammars.mjs', ...checkoutManifest.scripts};
   const checkoutLock = JSON.parse(thirdMinorPatchRelease[lockfile]);

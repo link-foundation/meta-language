@@ -54,6 +54,9 @@ export function assertModernArrayIdentityTranslation(source,previousMessage){
    {id:'source-qualified reference implementation in 2.4.0',minimum:'2.4.0',maximum:'2.4.1',
     includeMinimum:true,includeMaximum:false,expected:true,
     evidence:'The document text release preserves the pinned reference policy and runs the independent owner identity oracle below.'},
+   {id:'source-qualified reference implementation in 2.5.0',minimum:'2.5.0',maximum:'2.5.1',
+    includeMinimum:true,includeMaximum:false,expected:true,
+    evidence:'Release bf0b8463c retains the checked reference identity rules and the independent Node owner identity oracle below.'},
   ],
  },active);
  assert.equal(selected.expected,true);

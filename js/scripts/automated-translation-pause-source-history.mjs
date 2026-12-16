@@ -138,6 +138,7 @@ const certifiedSourceVersions = new Map([
     '071518080c65114d4ef07404d177f2fa4079a7d636f9475d581816e902d9078f',
     'b33c456d8d356356f3ad9d0030d697ec43aa531bdb5c3aac214e95f36b93c4f6',
     '0cf067a2da71ac409d0e1ec7ad75a7cb22adb4e4a81532f28c7e8c04d7d181fe',
+    '6150089dbbc8b5227ea4521bc37f8df0670165e06ed8d5b086a0d1d2390dfb52',
   ]],
   ['parity/fixtures/grammar-selection-diagnostic-order.lino', [
     '88f63f235958da792e4be01fd583c73fdcb372e2f22cd183958f4d3a2d25d38a',
@@ -266,6 +267,11 @@ function restoreDocumentTextBatchSource(source, file) {
       break;
     }
     case 'experiments/grammar-outcome-network/native-transport/runner/plan.mjs':
+      if (digest(source) === '054efe7705adf059306bbb8dc2742c80ef46050baf9251ce8be2ac75cf6ca046') {
+        source = source.replace(/^    \['2\.5\.0',.*\n/mu, '')
+          .replaceAll('2.3.2, 2.4.0 and 2.5.0', '2.3.2 and 2.4.0');
+        assert.equal(digest(source), 'bb14896187311e6ed163201f078ed1d0e777d2c8fdea95c3b2a30817f58206fd');
+      }
       if (digest(source) === 'bb14896187311e6ed163201f078ed1d0e777d2c8fdea95c3b2a30817f58206fd') {
         predecessor = source
           .replace('The 2.3.2 and 2.4.0 pairs change only the npm root version.',
@@ -284,6 +290,10 @@ function restoreDocumentTextBatchSource(source, file) {
       expected = 'a27cef358bbb8c207f271da608f618e3294708953f643bb799bc69b213e3d8c1';
       break;
     case 'experiments/grammar-outcome-network/native-transport/runner/runner.test.mjs':
+      if (digest(source) === 'cf8c01e30fd244b6b2b916792649ca2d282a7051e29fd8a43ee2566d52e18f49') {
+        source = source.replace(/^  const morphologyRelease = [\s\S]*?(?=^  const checkoutManifest =)/mu, '');
+        assert.equal(digest(source), '0c617d036814d52576d2d57e9694b5d250064d2aa5a7668f885b7181d6c140be');
+      }
       if (digest(source) === '0c617d036814d52576d2d57e9694b5d250064d2aa5a7668f885b7181d6c140be') {
         predecessor = source
           .replace("'2.3.2', '2.3.3', '2.4.0', '2.4.1',", "'2.3.2', '2.3.3',")
