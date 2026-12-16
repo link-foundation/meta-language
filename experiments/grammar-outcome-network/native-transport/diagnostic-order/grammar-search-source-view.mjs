@@ -8,6 +8,7 @@ const recipePath = new URL('./grammar-search-source-successors.lino', import.met
 const recipeSha256 = 'fe36e5a17ca0ffe5ae1a315e6a43236b458f9b0574fb297d0fb2717943887d2e';
 const documentTextRecipePath = new URL('./grammar-search-document-text-source-successor.lino', import.meta.url);
 const documentTextRecipeSha256 = 'eb7dec6b3dc1bbde5591f51bb74c0348987221686acd7a47ab1ca767166772ac';
+const grammarDocumentCrateRoot = { bytes: 21908, sha256: 'bb5629c33eff04c5f8dcac750c6d1ad02917c85836ae1fd7b5e8dc681793cb36' };
 const morphologyCrateRoot = { bytes: 21881, sha256: '2cf184100abf1604899fe0245d8500abdde3ce9ef8d75bed50d5c62d2998a3b3' };
 const pin = (source) => ({
   bytes: Buffer.byteLength(source),
@@ -39,9 +40,17 @@ export function restoreGrammarSearchSource(file, currentSource) {
   if (!recipes.has(file)) return null;
   const current = pin(currentSource);
   let predecessorSource = currentSource;
-  const morphologicallyExtended = file === documentTextRecipe.source.file && current.sha256 === morphologyCrateRoot.sha256;
+  if (file === documentTextRecipe.source.file && current.sha256 === grammarDocumentCrateRoot.sha256) {
+    assert.deepEqual(current, grammarDocumentCrateRoot);
+    predecessorSource = predecessorSource.replace(
+      'render_flat_grammar_links, render_grammar_layout_links,\n    render_grammar_links, render_links_expression,',
+      'render_grammar_layout_links, render_grammar_links,\n    render_links_expression,',
+    );
+    assert.deepEqual(pin(predecessorSource), morphologyCrateRoot, 'complete crate root before the flat grammar writer export');
+  }
+  const morphologicallyExtended = file === documentTextRecipe.source.file && pin(predecessorSource).sha256 === morphologyCrateRoot.sha256;
   if (morphologicallyExtended) {
-    assert.deepEqual(current, morphologyCrateRoot);
+    assert.deepEqual(pin(predecessorSource), morphologyCrateRoot);
     predecessorSource = withoutMorphology(predecessorSource);
     assert.deepEqual(pin(predecessorSource), documentTextRecipe.source.current, 'complete pre-morphology crate root restoration');
   }
@@ -86,7 +95,7 @@ export function finalizeGrammarSearchSourceView(predecessorView, successors) {
     recipe: { revision, sha256: recipeSha256 },
     ...(currentPins.some(({ file, sha256 }) =>
       searchSourceRecipe(file, sha256) === documentTextRecipe.source
-      || (file === documentTextRecipe.source.file && sha256 === morphologyCrateRoot.sha256)) ? {
+      || (file === documentTextRecipe.source.file && [morphologyCrateRoot.sha256, grammarDocumentCrateRoot.sha256].includes(sha256))) ? {
       crateRootRecipe: { revision: documentTextRecipe.revision, sha256: documentTextRecipeSha256 },
     } : {}),
   };
