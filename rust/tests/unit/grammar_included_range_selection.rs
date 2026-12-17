@@ -880,10 +880,11 @@ const fn included_range_shorten(tree: &mut SyntaxTree) {
 #[test]
 fn included_range_archived_parameters_retain_signed_zero_without_changing_grammar_integer_zero() {
     let host = included_range_grammar("xy!", &[[0, 1]], &["Letter"], "any-grammar", "", "");
-    let listing = render_grammar_links(&host).replace("(source-range 0 1)", "(source-range -0 1)");
+    let listing = meta_language::render_flat_grammar_links(&host)
+        .replace("(source-range 0 1)", "(source-range -0 1)");
     assert!(listing.contains("(source-range -0 1)"));
     let host = parse_grammar_links(&listing).unwrap();
-    assert!(render_grammar_links(&host).contains("(source-range 0 1)"));
+    assert!(meta_language::render_flat_grammar_links(&host).contains("(source-range 0 1)"));
     let outcome = included_range_parse(
         &host,
         &HashMap::from([("Letter".to_owned(), included_range_literal("x"))]),

@@ -7,7 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readProjectData, readProjectFileBytes, serializeProjectData } from './project-data.mjs';
 import { Grammar, GrammarBuilder as expression } from '../src/grammar.js';
-import { renderGrammarLinks } from '../src/grammar-links.js';
+import { renderFlatGrammarLinks } from '../src/grammar-links.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const NATIVE_TEXT_SPECIFICATION = 'parity/grammars/native-text-specification.json';
@@ -137,7 +137,7 @@ export function buildNativeTextGrammar(specification) {
 export async function generateNativeTextGrammars({ check = false } = {}) {
   const specificationBytes = readProjectFileBytes(join(root, NATIVE_TEXT_SPECIFICATION));
   const specification = readProjectData(join(root, NATIVE_TEXT_SPECIFICATION));
-  const grammar = renderGrammarLinks(buildNativeTextGrammar(specification));
+  const grammar = renderFlatGrammarLinks(buildNativeTextGrammar(specification));
   const naturalStarts = {};
   const projection = { ...specification.projection };
   for (const { language, document, sentence } of sentenceProfiles(specification)) {

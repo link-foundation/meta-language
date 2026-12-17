@@ -218,8 +218,8 @@ pub use grammar::{
     deserialize_grammar, emit_grammar_lossless, grammar_emitter, grammar_importer,
     import_grammar_lossless, parse_grammar_layout_links, parse_grammar_links,
     parse_links_expression, parse_native_grammar, percent_decode_links_text,
-    percent_encode_links_text, render_grammar_layout_links, render_grammar_links,
-    render_links_expression, render_native_expression, render_native_feature,
+    percent_encode_links_text, render_flat_grammar_links, render_grammar_layout_links,
+    render_grammar_links, render_links_expression, render_native_expression, render_native_feature,
     render_native_grammar, render_rule_link, run_grammar_command, serialize_grammar,
     split_grammar_source,
 };

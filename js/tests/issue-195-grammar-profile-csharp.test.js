@@ -2,7 +2,7 @@ import { readProjectData, resolveProjectDataPath } from '../scripts/project-data
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { compileGrammar, parseGrammarLinks, renderGrammarLinks } from '../src/index.js';
+import { compileGrammar, parseGrammarLinks, renderFlatGrammarLinks } from '../src/index.js';
 import { nativeRows, oracleSnapshot, nativeCorpusFailure } from '../scripts/native-grammar-rows.mjs';
 import { nativeScannerProfileFixture, nativeScannerProfileCorpus } from '../scripts/generate-native-scanner-profile-fixtures.mjs';
 
@@ -14,7 +14,7 @@ const parser = compileGrammar(parseGrammarLinks(grammar));
 const text = tree => tree.type === 'node' ? tree.children.map(text).join('') : tree.text;
 
 test('CSharp scanner profile focused fixtures are canonical and independently generated', () => {
-  assert.equal(renderGrammarLinks(parseGrammarLinks(grammar)), grammar);
+  assert.equal(renderFlatGrammarLinks(parseGrammarLinks(grammar)), grammar);
   assert.deepEqual(fixture, nativeScannerProfileFixture('csharp'));
 });
 

@@ -2,7 +2,7 @@
 use super::issue_195_native_grammar_rows::{
     Rows, cases, oracle_agrees, oracle_rows, parse, parser, rebuilt, rebuilt_recovery, source,
 };
-use meta_language::{FeatureParseOptions, parse_grammar_links, render_grammar_links};
+use meta_language::{FeatureParseOptions, parse_grammar_links, render_flat_grammar_links};
 use serde_json::Value;
 
 const GRAMMAR: &str = include_str!("../../../parity/grammars/native/elixir.lino");
@@ -13,7 +13,7 @@ const CORPUS: &str =
 #[test]
 fn elixir_profile_focused_trees_match_the_independent_oracle() {
     assert_eq!(
-        render_grammar_links(&parse_grammar_links(GRAMMAR).unwrap()),
+        render_flat_grammar_links(&parse_grammar_links(GRAMMAR).unwrap()),
         GRAMMAR
     );
     let fixture: Value = super::project_data::read_project_data(FIXTURE).unwrap();

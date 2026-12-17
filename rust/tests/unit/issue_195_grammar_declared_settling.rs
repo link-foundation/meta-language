@@ -10,7 +10,7 @@ use std::path::Path;
 use meta_language::grammar::{SETTLING_STEPS, default_settling};
 use meta_language::{
     FeatureParseOptions, Grammar, compile_feature_grammar, import_antlr, import_pest,
-    parse_grammar_links, parse_native_grammar, render_grammar_links, render_native_grammar,
+    parse_grammar_links, parse_native_grammar, render_flat_grammar_links, render_native_grammar,
 };
 
 use super::issue_195_observations::{Observation, record};
@@ -134,7 +134,7 @@ fn a_grammar_declares_how_its_parses_are_settled_step_by_step() {
         render_native_grammar(&declared)
             .contains("matching longest\nsettling tokens dynamic first\n")
     );
-    let links = render_grammar_links(&declared);
+    let links = render_flat_grammar_links(&declared);
     assert!(links.contains("(matching longest) (settling tokens dynamic first))"));
     assert_eq!(
         parse_grammar_links(&links)
@@ -219,7 +219,7 @@ fn every_importer_settles_through_the_same_declared_steps() {
         unmarked.add_rule(rule.clone());
     }
     assert_eq!(settle(&unmarked, "x"), settle(&antlr, "x"));
-    let restored = parse_grammar_links(&render_grammar_links(&unmarked))
+    let restored = parse_grammar_links(&render_flat_grammar_links(&unmarked))
         .expect("the source-free lexical declarations reload");
     assert_eq!(settle(&restored, "x"), settle(&antlr, "x"));
     let pest = import_pest("s = { a | b }\na = { \"x\" }\nb = { \"x\" }\n")

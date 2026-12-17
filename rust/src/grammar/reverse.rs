@@ -11,7 +11,7 @@
 //! samples. It mirrors `js/src/grammar-reverse.js`.
 
 use super::Grammar;
-use super::interchange::{parse_grammar_links, render_grammar_links};
+use super::interchange::{parse_grammar_links, render_flat_grammar_links};
 use super::round_trip::{
     GrammarEmitFn, GrammarImportFn, GrammarRoundTripError, canonical_rule_definition,
 };
@@ -174,9 +174,9 @@ pub fn check_grammar_reverse_conversion(
         conversion,
     );
 
-    let links = render_grammar_links(&imported);
+    let links = render_flat_grammar_links(&imported);
     let decoded = parse_grammar_links(&links)?;
-    if render_grammar_links(&decoded) != links {
+    if render_flat_grammar_links(&decoded) != links {
         failures.push(failure(
             GrammarReverseFailureKind::LinksNotFaithful,
             GrammarReverseStage::Links,
@@ -194,7 +194,7 @@ pub fn check_grammar_reverse_conversion(
     }
 
     let reimported = (conversion.import)(&exported)?;
-    let reimported_links = render_grammar_links(&reimported);
+    let reimported_links = render_flat_grammar_links(&reimported);
     compare_grammars(&mut failures, &imported, &reimported)?;
     sample_failures(
         &mut failures,

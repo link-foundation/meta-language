@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { compileGrammar, parseGrammarLinks, renderGrammarLinks } from '../src/index.js';
+import { compileGrammar, parseGrammarLinks, renderFlatGrammarLinks } from '../src/index.js';
 import {
   NATIVE_GRAMMARS,
   buildNativeGrammarFixture,
@@ -51,7 +51,7 @@ function placed(tree, parent = null) {
 
 test('the native Protocol Buffers grammar is a canonical Links Notation grammar', (context) => {
   const grammar = parseGrammarLinks(links);
-  assert.equal(renderGrammarLinks(grammar), links);
+  assert.equal(renderFlatGrammarLinks(grammar), links);
   assert.equal(grammar.start, 'source_file');
   for (const rule of [
     'source_file', 'syntax', 'edition', 'import', 'package', 'option', 'option_name', 'enumeration', 'enumeration_body', 'enumeration_field',

@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { emitAntlr } from '../src/grammar-emitters/antlr.js';
 import { importAntlr } from '../src/grammar-importers/antlr.js';
 import { emitGrammarLossless, importGrammarLossless, renderGrammarLayoutLinks } from '../src/grammar-lossless.js';
-import { renderGrammarLinks } from '../src/grammar-links.js';
+import { renderFlatGrammarLinks } from '../src/grammar-links.js';
 import { renameGrammarRule } from '../src/grammar-rename.js';
 import { mutateGrammarStartRule, renderGrammarLexicalOwnerComparison } from '../src/grammar-round-trip.js';
 
@@ -34,8 +34,8 @@ export function deriveAntlrReverseFixtureLinks(fixture) {
       throw new Error('ANTLR lexical refresh must preserve the complete edited lexical context under a checked owner bijection');
     }
   }
-  const result = { links: renderGrammarLinks(grammar), reimportedLinks: renderGrammarLinks(importAntlr(fixture.exported)),
-    mutated: { links: renderGrammarLinks(mutated) }, renamed: { links: renderGrammarLinks(renamed) } };
+  const result = { links: renderFlatGrammarLinks(grammar), reimportedLinks: renderFlatGrammarLinks(importAntlr(fixture.exported)),
+    mutated: { links: renderFlatGrammarLinks(mutated) }, renamed: { links: renderFlatGrammarLinks(renamed) } };
   for (const path of fields) {
     const read = (value) => path.reduce((current, key) => current[key], value);
     if (withoutLexerDeclarations(read(result)) !== withoutLexerDeclarations(read(fixture))) {

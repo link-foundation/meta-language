@@ -683,6 +683,11 @@ const EXPORTS: &[(&str, &str, &str)] = &[
         "function",
     ),
     (
+        "renderFlatGrammarLinks",
+        "render_flat_grammar_links",
+        "function",
+    ),
+    (
         "renderGrammarLayoutLinks",
         "render_grammar_layout_links",
         "function",
