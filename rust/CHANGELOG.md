@@ -78,6 +78,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+
+## [3.0.0] - 2026-12-17
+
+JavaScript and Rust now write indented Links grammar documents by default.
+Both readers continue to accept flat records. Use `renderFlatGrammarLinks`
+or `render_flat_grammar_links` to preserve the previous output bytes.
+
 ## [2.5.0] - 2026-12-09
 
 ### Added
