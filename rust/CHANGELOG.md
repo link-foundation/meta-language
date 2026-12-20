@@ -79,6 +79,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+
+## [3.0.1] - 2026-12-20
+
+### Fixed
+- Reject Rust raw string, raw byte string, and raw C string literals with more than 255 opening hashes in both grammar runtimes.
+
 ## [3.0.0] - 2026-12-17
 
 JavaScript and Rust now write indented Links grammar documents by default.
