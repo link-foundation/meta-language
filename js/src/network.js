@@ -162,10 +162,10 @@ export class LinkNetwork {
     return LinkNetwork._parseWithLinks(text, language, configuration).network;
   }
 
-  /** Parses PDF, DOCX or UTF-8 HTML from file bytes. */
+  /** Parses PDF, DOCX, UTF-8 HTML or Markdown from file bytes. */
   static parseDocumentBytes(bytes, language, configuration = ParseConfiguration.default()) {
     const format = canonicalLanguageName(language);
-    if (format === 'HTML') {
+    if (format === 'HTML' || format === 'Markdown') {
       const network = LinkNetwork.parse(decodeDocumentMarkup(bytes), language, configuration);
       network.insertLink([], new LinkMetadata({ linkType: LinkType.Document, term: 'document text byte source', language }));
       return network;
@@ -178,7 +178,7 @@ export class LinkNetwork {
       network.insertLink([], new LinkMetadata({ linkType: LinkType.Document, term: 'document byte source', language }));
       return network;
     }
-    throw new RangeError('document byte parsing supports PDF, DOCX and HTML');
+    throw new RangeError('document byte parsing supports PDF, DOCX, HTML and Markdown');
   }
 
   /**
@@ -1412,4 +1412,3 @@ function offsetSpan(span, offset) {
     point(span.end),
   );
 }
-

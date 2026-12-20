@@ -437,3 +437,161 @@ fn docx_visible_text_links_stored_and_deflated_parts() {
         name,
     );
 }
+
+#[test]
+fn html_and_markdown_visible_text_preserve_source_spellings() {
+    let fixture = fixture();
+    let visible = &fixture["visible"];
+    for (language, source) in [
+        ("HTML", string(visible, "html")),
+        ("Markdown", string(visible, "markdown")),
+    ] {
+        let network = LinkNetwork::parse(source, language, ParseConfiguration::default());
+        let projection = network.visible_text(DocumentTextOptions {
+            replace_nonbreaking_spaces: true,
+            ..DocumentTextOptions::default()
+        });
+        assert_eq!(projection.text, string(visible, "text"));
+        coverage(&projection, source.len(), true);
+        for (word, spelling) in [
+            ("—", "&mdash;"),
+            ("ежемесячно", "ежемесячно"),
+            (" ", "&nbsp;"),
+            (" ", "&#32;"),
+        ] {
+            let span = projection
+                .map
+                .iter()
+                .find(|span| &source[span.source_start..span.source_end] == spelling)
+                .unwrap();
+            assert_eq!(&projection.text[span.text_start..span.text_end], word);
+        }
+        let original = LinkNetwork::parse_document_bytes(
+            source.as_bytes(),
+            language,
+            ParseConfiguration::default(),
+        )
+        .unwrap();
+        let restored = LinkNetwork::from_lino(&original.to_lino()).unwrap();
+        assert_eq!(restored.reconstruct_bytes(), source.as_bytes());
+        let bullets = restored.visible_text(DocumentTextOptions {
+            block_separator: "|",
+            list_bullet: "• ",
+            ..DocumentTextOptions::default()
+        });
+        assert_eq!(bullets.text, string(visible, "alternate"));
+        coverage(&bullets, source.len(), true);
+    }
+    let rich = string(visible, "rich");
+    let formatted = LinkNetwork::parse(rich, "md", ParseConfiguration::default())
+        .visible_text(DocumentTextOptions::default());
+    assert_eq!(formatted.text, string(visible, "richText"));
+    coverage(&formatted, rich.len(), true);
+    let literal = LinkNetwork::parse("a   b &amp;", "md", ParseConfiguration::default());
+    assert_eq!(
+        literal
+            .visible_text(DocumentTextOptions {
+                decode_entities: false,
+                collapse_whitespace: false,
+                ..DocumentTextOptions::default()
+            })
+            .text,
+        "a   b &amp;"
+    );
+    let name =
+        "pdf_grammar::document_text::html_and_markdown_visible_text_preserve_source_spellings";
+    record(
+        "I195-VISIBLE-TEXT-HTML",
+        "document-text:visible",
+        "htmlInlineText",
+        name,
+    );
+    record(
+        "I195-VISIBLE-TEXT-MARKDOWN",
+        "document-text:visible",
+        "markdownVisibleText",
+        name,
+    );
+    record(
+        "I195-VISIBLE-TEXT-OFFSETS",
+        "document-text:visible",
+        "visibleTextByteRanges",
+        name,
+    );
+}
+
+#[test]
+fn normalized_nonbreaking_spaces_keep_literal_byte_ranges() {
+    let network = LinkNetwork::parse("<p>a\u{a0}b</p>", "HTML", ParseConfiguration::default());
+    for collapse_whitespace in [true, false] {
+        let projection = network.visible_text(DocumentTextOptions {
+            collapse_whitespace,
+            replace_nonbreaking_spaces: true,
+            ..DocumentTextOptions::default()
+        });
+        assert_eq!(projection.text, "a b");
+        let ranges: Vec<_> = projection
+            .map
+            .iter()
+            .map(|span| (span.source_start, span.source_end))
+            .collect();
+        assert_eq!(ranges, [(3, 4), (4, 6), (6, 7)]);
+    }
+}
+
+#[test]
+fn html_decodes_named_table_and_split_numeric_references() {
+    let fixture = fixture();
+    let mut count = 0;
+    for group in fixture["references"].as_array().unwrap() {
+        let source = string(group, "source");
+        let projection = LinkNetwork::parse(source, "HTML", ParseConfiguration::default())
+            .visible_text(DocumentTextOptions {
+                collapse_whitespace: false,
+                ..DocumentTextOptions::default()
+            });
+        assert_eq!(projection.text, string(group, "text"));
+        coverage(&projection, source.len(), true);
+        let names = projection
+            .map
+            .iter()
+            .map(|span| &source[span.source_start..span.source_end])
+            .filter(|&name| name != "|");
+        assert!(names.eq(source.split('|')));
+        count += source.split('|').count();
+    }
+    assert_eq!(count, 2231);
+    let source = "&frac12;&#000000000000065;&#x00001F680;&#0;&#xD800;&#1114112;";
+    let network = LinkNetwork::parse(source, "HTML", ParseConfiguration::default());
+    let projection = network.visible_text(DocumentTextOptions::default());
+    assert_eq!(projection.text, "½A🚀���");
+    let spellings = projection
+        .map
+        .iter()
+        .map(|span| &source[span.source_start..span.source_end]);
+    assert!(spellings.eq(source.split_inclusive(';')));
+    assert_eq!(
+        network
+            .visible_text(DocumentTextOptions {
+                decode_entities: false,
+                ..DocumentTextOptions::default()
+            })
+            .text,
+        source
+    );
+    let separated = LinkNetwork::parse(
+        "&frac<!-- gap -->12;",
+        "HTML",
+        ParseConfiguration::default(),
+    );
+    assert_eq!(
+        separated.visible_text(DocumentTextOptions::default()).text,
+        "&frac12;"
+    );
+    record(
+        "I195-VISIBLE-TEXT-REFERENCES",
+        "document-text:references",
+        "htmlCharacterReferences",
+        "pdf_grammar::document_text::html_decodes_named_table_and_split_numeric_references",
+    );
+}

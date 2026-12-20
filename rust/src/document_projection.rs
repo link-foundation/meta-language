@@ -5,7 +5,7 @@ use crate::document_formatting::opc::{
     main_part_name, package_relationships, read_document_package,
 };
 use crate::document_markup::{
-    project_html, project_wordprocessing_markup, read_document_relationships,
+    project_html, project_markdown, project_wordprocessing_markup, read_document_relationships,
 };
 use crate::language_catalog::language_entry;
 use crate::line_index::LineIndex;
@@ -22,18 +22,18 @@ pub const BINARY_SOURCE: &str = "document byte source";
 pub const UTF8_SOURCE: &str = "document text byte source";
 pub const PACKAGE: &str = "document package";
 
-/// Options for visible HTML text. PDF and DOCX apply their document text rules.
+/// Options for visible HTML and Markdown text. PDF and DOCX apply their document text rules.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct DocumentTextOptions<'a> {
-    /// Collapse whitespace between visible HTML words.
+    /// Collapse whitespace between visible words.
     pub collapse_whitespace: bool,
-    /// Decode visible HTML character references.
+    /// Decode visible character references.
     pub decode_entities: bool,
     /// Replace nonbreaking spaces with regular spaces.
     pub replace_nonbreaking_spaces: bool,
-    /// Text inserted between HTML blocks and at line breaks.
+    /// Text inserted between blocks and at line breaks.
     pub block_separator: &'a str,
-    /// Optional text before each HTML list item.
+    /// Optional text before each list item.
     pub list_bullet: &'a str,
 }
 
@@ -104,9 +104,9 @@ impl TextSegment {
 }
 
 impl LinkNetwork {
-    /// Parses PDF, DOCX or UTF-8 HTML with offsets in the original file bytes.
+    /// Parses PDF, DOCX, UTF-8 HTML or Markdown with offsets in the original file bytes.
     ///
-    /// An unsupported language or invalid UTF-8 in an HTML byte source returns
+    /// An unsupported language or invalid UTF-8 in a markup byte source returns
     /// an error. Syntax errors in supported documents are represented by links.
     pub fn parse_document_bytes(
         bytes: &[u8],
@@ -115,8 +115,11 @@ impl LinkNetwork {
     ) -> Result<Self, &'static str> {
         let format = language_entry(language).map(|entry| entry.name.as_str());
         let (mut network, source) = match format {
-            Some("HTML") => {
-                let text = std::str::from_utf8(bytes).map_err(|_| "HTML bytes must be UTF-8")?;
+            Some("HTML" | "Markdown") => {
+                let text = std::str::from_utf8(bytes).map_err(|_| match format {
+                    Some("HTML") => "HTML bytes must be UTF-8",
+                    _ => "Markdown bytes must be UTF-8",
+                })?;
                 (Self::parse(text, language, configuration), UTF8_SOURCE)
             }
             Some("PDF") => {
@@ -127,7 +130,7 @@ impl LinkNetwork {
                 )
             }
             Some("DOCX") => return Ok(parse_document_package(bytes, language)),
-            _ => return Err("document byte parsing supports PDF, DOCX and HTML"),
+            _ => return Err("document byte parsing supports PDF, DOCX, HTML and Markdown"),
         };
         network.insert_link(
             [],
@@ -139,7 +142,7 @@ impl LinkNetwork {
         Ok(network)
     }
 
-    /// Projects visible PDF, DOCX or HTML text with UTF-8 output offsets.
+    /// Projects visible PDF, DOCX, HTML or Markdown text with UTF-8 output offsets.
     #[must_use]
     pub fn visible_text(&self, options: DocumentTextOptions<'_>) -> DocumentText {
         let mut segments: Vec<_> = self
@@ -177,10 +180,12 @@ impl LinkNetwork {
         if segments.is_empty()
             && let Some((language, _)) = self.parse_grammars().first()
             && let Some(entry) = language_entry(language)
-            && matches!(entry.name.as_str(), "HTML" | "DOCX")
+            && matches!(entry.name.as_str(), "HTML" | "DOCX" | "Markdown")
         {
             let source = self.reconstruct_text();
-            segments = if entry.name == "HTML" {
+            segments = if entry.name == "Markdown" {
+                project_markdown(self, &source, options)
+            } else if entry.name == "HTML" {
                 project_html(&parse_native("native-html", &source), &source, options)
             } else {
                 project_wordprocessing_markup(&parse_native("native-xml", &source), &source)

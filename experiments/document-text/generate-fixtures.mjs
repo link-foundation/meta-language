@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { deflateRawSync, deflateSync } from 'node:zlib';
+import { documentCharacterMap, readDocumentCharacterRules } from '../../js/src/document-character-rules.js';
 import { writeProjectData } from '../../js/scripts/project-data.mjs';
 
 const require = createRequire(new URL('../../js/package.json', import.meta.url));
@@ -195,6 +196,15 @@ function crc32(bytes) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
+// Exercise the entire named table through the public parsers. Keep each
+// input small, and separate references so adjacent names cannot coalesce.
+const rules = readDocumentCharacterRules(new URL('../../js/src/data/document-markup-rules.lino', import.meta.url));
+const names = Object.entries(documentCharacterMap(rules.entities));
+const references = [];
+for (let index = 0; index < names.length; index += 32) {
+  const group = names.slice(index, index + 32);
+  references.push({ source: group.map(([name]) => name).join('|'), text: group.map(([, value]) => value).join('|') });
+}
 const html = '<p>  Привет &mdash; &NotEqualTilde; &#x1F680; &#128; &nbsp; x<br>tail</p><!--gone--><template>hidden</template><style>hidden</style><script>hidden</script><ul><li>one<li>two</ul>';
 const text = 'Café & 🚀\tA\nB\nSecond';
 writeProjectData(new URL('../../parity/fixtures/document-text.lino', import.meta.url), {
@@ -206,4 +216,13 @@ writeProjectData(new URL('../../parity/fixtures/document-text.lino', import.meta
   docx: { stored: zip(0, entries), deflated: zip(8, entries), relocated: zip(8, relatedEntries),
     utf8Bom: zip(0, withMainMarkup(`\ufeff${main}`)), utf16: zip(0, withMainMarkup(Buffer.from(`\ufeff${main}`, 'utf16le'))),
     text: `${text}\nHeader\nFooter\nFootnote`, parts: entries.map(([name]) => name), markup: main, markupText: text },
+  references,
+  visible: {
+    html: '<h2>Условия</h2><p>Оплата от 200&nbsp;000 руб. &mdash; <b>ежемесячно</b>.</p><ul><li>Java&nbsp;17</li><li>Code&#32;review</li></ul>',
+    markdown: '# Условия\n\nОплата от 200&nbsp;000 руб. &mdash; **ежемесячно**.\n\n- Java&nbsp;17\n- Code&#32;review\n',
+    text: 'Условия\nОплата от 200 000 руб. — ежемесячно.\nJava 17\nCode review',
+    alternate: 'Условия|Оплата от 200\u00a0000 руб. — ежемесячно.|• Java\u00a017|• Code review',
+    rich: '> [**Go**](https://example.org) ![alt](img) `&amp;`  \n> next\\!\n\nHere <b>ok</b><script>hidden</script><br>yes\n\n<div>A &amp; B</div>\n\n```\nx < y\n```\n',
+    richText: 'Go alt &amp;\nnext!\nHere ok\nyes\nA & B\nx < y',
+  },
 });

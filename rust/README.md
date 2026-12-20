@@ -319,6 +319,25 @@ assert_eq!(
 );
 ```
 
+Use `visible_text` to search plain text while keeping the original byte ranges.
+
+```rust
+use meta_language::{DocumentTextOptions, LinkNetwork, ParseConfiguration};
+
+let source = "Read **A** &amp; B";
+let network = LinkNetwork::parse(source, "Markdown", ParseConfiguration::default());
+let projection = network.visible_text(DocumentTextOptions::default());
+assert_eq!(projection.text, "Read A & B");
+let amp = projection.map.iter()
+    .find(|span| &projection.text[span.text_start..span.text_end] == "&").unwrap();
+assert_eq!(&source[amp.source_start..amp.source_end], "&amp;");
+```
+
+HTML and Markdown share whitespace, entity, nonbreaking space, separator and
+bullet options. `LinkNetwork::parse_document_bytes` also accepts PDF and DOCX.
+Output ranges use UTF-8 bytes. For compressed content, `origin` gives the
+decoded range within the part or stream.
+
 The same `reconstruct_text_as` entry point translates a document parsed from one
 markup/document format into another over the shared formatting concept layer.
 Same-format targets stay byte-exact; cross-format targets carry the document's

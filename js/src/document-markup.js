@@ -1,5 +1,6 @@
 import { documentCharacterMap, readDocumentCharacterRules } from './document-character-rules.js';
 import { parseProgrammingLanguage } from './programming-language-parser.js';
+import { LinkType } from './primitives.js';
 
 let rules;
 function documentMarkupRules() {
@@ -7,6 +8,9 @@ function documentMarkupRules() {
     const source = readDocumentCharacterRules(new URL('./data/document-markup-rules.lino', import.meta.url));
     rules = {
       hidden: source.hidden.map(({ id }) => id), blocks: source.blocks.map(({ id }) => id),
+      markdownBlocks: source.markdownBlocks.map(({ id }) => id),
+      markdownLabels: source.markdownLabels.map(({ id }) => id),
+      markdownHidden: source.markdownHidden.map(({ id }) => id),
       entities: documentCharacterMap(source.entities),
       numericReplacements: Object.fromEntries(Object.entries(documentCharacterMap(source.numericReplacements))
         .map(([decimal, text]) => [decimal, text.codePointAt(0)])),
@@ -27,20 +31,28 @@ export function markupReader(parsed, source) {
   return { read };
 }
 
-export function projectHtml(parsed, source, options = {}) {
-  const { read } = markupReader(parsed, source);
-  const { hidden, blocks, entities, numericReplacements } = documentMarkupRules();
-  const {
-    collapseWhitespace = true, decodeEntities = true, nbsp = 'keep', blockSeparator = '\n', listBullet = '',
-  } = options;
+function markupProjection({ collapseWhitespace = true, nbsp = 'keep', blockSeparator = '\n' }) {
   const result = [];
   let pending;
-  function boundary(node, separator = blockSeparator) {
-    if (result.length) pending = { text: separator, range: node.span.byteRange };
+  function boundary(range) {
+    if (result.length) pending = { text: blockSeparator, range };
   }
   function emit(text, range, collapse = collapseWhitespace) {
     if (text === '') return;
-    if (nbsp === 'space') text = text.replaceAll('\u00a0', ' ');
+    // Split literal NBSP before replacement changes the byte length. Decoded
+    // entities and injected strings continue to own their complete source.
+    if (nbsp === 'space' && text.includes('\u00a0')) {
+      if (text.length > 1 && utf8.encode(text).length === range.end - range.start) {
+        let start = range.start;
+        for (const part of text.split(/(\u00a0)/u)) {
+          const end = start + utf8.encode(part).length;
+          emit(part, { start, end }, collapse);
+          start = end;
+        }
+        return;
+      }
+      text = text.replaceAll('\u00a0', ' ');
+    }
     if (!collapse) {
       if (pending) result.push(pending);
       result.push({ text, range });
@@ -64,13 +76,20 @@ export function projectHtml(parsed, source, options = {}) {
       byte = end;
     }
   }
-  function readText(node) {
-    const raw = read(node);
+  return { result, boundary, emit };
+}
+
+export function projectHtml(parsed, source, options = {}) {
+  const { read } = markupReader(parsed, source);
+  const { hidden, blocks, entities, numericReplacements } = documentMarkupRules();
+  const { decodeEntities = true, listBullet = '' } = options;
+  const { result, boundary, emit } = markupProjection(options);
+  function readText(raw, range) {
     if (!decodeEntities || !raw.includes('&')) {
-      emit(raw, node.span.byteRange);
+      emit(raw, range);
       return;
     }
-    const base = node.span.byteRange.start;
+    const base = range.start;
     let offset = 0;
     let byte = base;
     // The grammar separates entity leaves when possible. Using the same
@@ -87,12 +106,27 @@ export function projectHtml(parsed, source, options = {}) {
       emit(decoded, { start, end: byte });
       offset = candidate.index + consumed;
     }
-    emit(raw.slice(offset), { start: byte, end: node.span.byteRange.end });
+    emit(raw.slice(offset), { start: byte, end: range.end });
+  }
+  function children({ children: nodes }) {
+    for (let index = 0; index < nodes.length; index += 1) {
+      const node = nodes[index];
+      const next = nodes[index + 1];
+      // The grammar can split long names, names with digits and numeric
+      // references. Never combine across a tag, a comment or a source gap.
+      if (decodeEntities && node.term === 'entity' && next?.term === 'text'
+          && node.span.byteRange.end === next.span.byteRange.start && !read(node).endsWith(';')) {
+        readText(read(node) + read(next), { start: node.span.byteRange.start, end: next.span.byteRange.end });
+        index += 1;
+      } else {
+        visit(node);
+      }
+    }
   }
   function visit(node) {
     switch (node.term) {
       case 'document':
-        node.children.forEach(visit);
+        children(node);
         break;
       case 'element': {
         const start = node.children.find((child) => child.term === 'start_tag' || child.term === 'self_closing_tag');
@@ -100,22 +134,22 @@ export function projectHtml(parsed, source, options = {}) {
         const tag = name ? read(name).toLowerCase() : '';
         if (hidden.includes(tag)) return;
         if (tag === 'br') {
-          boundary(start);
-          node.children.forEach(visit);
+          boundary(start.span.byteRange);
+          children(node);
         } else {
-          if (blocks.includes(tag)) boundary(start);
+          if (blocks.includes(tag)) boundary(start.span.byteRange);
           if (tag === 'li' && listBullet) emit(listBullet, start.span.byteRange, false);
-          node.children.forEach(visit);
+          children(node);
           const end = node.children.find((child) => child.term === 'end_tag');
-          if (blocks.includes(tag) && end) boundary(end);
+          if (blocks.includes(tag) && end) boundary(end.span.byteRange);
           else if (blocks.includes(tag) && result.length) {
-            pending = { text: blockSeparator, range: { start: node.span.byteRange.end, end: node.span.byteRange.end } };
+            boundary({ start: node.span.byteRange.end, end: node.span.byteRange.end });
           }
         }
         break;
       }
       case 'text': case 'whitespace': case 'entity':
-        readText(node);
+        readText(read(node), node.span.byteRange);
         break;
       default:
         break;
@@ -245,5 +279,90 @@ export function projectWordprocessingMarkup(parsed, source) {
     }
   }
   visit(parsed.tree, {});
+  return result;
+}
+
+// Follow only the original block and inline tree. Embedded language trees
+// can cover the same bytes and would duplicate code or raw HTML.
+export function projectMarkdown(network, source, options) {
+  const { markdownBlocks, markdownLabels, markdownHidden, hidden, blocks, entities, numericReplacements } = documentMarkupRules();
+  const { result, boundary, emit } = markupProjection(options);
+  const bytes = utf8.encode(source);
+  const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
+  const root = network.links().find((link) => {
+    const { linkType, term, language } = link.metadata();
+    return linkType === LinkType.Syntax && term === 'document' && /^(?:markdown|md)$/iu.test(language);
+  });
+  const stack = root ? [[root, false]] : [];
+  const seen = new Set();
+  const suppressed = [];
+  let marker;
+  while (stack.length) {
+    const [link, inline] = stack.pop();
+    if (!link || seen.has(link)) continue;
+    seen.add(link);
+    const { linkType, term, span } = link.metadata();
+    if (!span) continue;
+    const range = span.byteRange;
+    const { start, end } = range;
+    const raw = () => decoder.decode(bytes.subarray(start, end));
+    if (linkType === LinkType.Token) {
+      if (inline && !suppressed.length) emit(raw(), range);
+      continue;
+    }
+    if (linkType !== LinkType.Syntax || markdownHidden.includes(term)) continue;
+    if (term === 'html_tag') {
+      const match = /^<(\/?)([a-z][a-z0-9-]*)\b/iu.exec(raw());
+      if (!match) continue;
+      const tag = match[2].toLowerCase();
+      if (hidden.includes(tag)) {
+        if (!match[1]) suppressed.push(tag);
+        else if (suppressed.at(-1) === tag) suppressed.pop();
+      } else if (!suppressed.length && (tag === 'br' || blocks.includes(tag))) boundary(range);
+      continue;
+    }
+    if (term.startsWith('list_marker_')) {
+      marker = range;
+      continue;
+    }
+    const block = markdownBlocks.includes(term);
+    if (block && !suppressed.length) {
+      boundary(marker ?? { start, end: start });
+      if (marker && options.listBullet) emit(options.listBullet, marker, false);
+      marker = undefined;
+    }
+    if (term === 'html_block') {
+      const html = raw();
+      const parts = projectHtml(parseProgrammingLanguage(html, 'HTML'), html, options);
+      if (!suppressed.length) {
+        for (const part of parts) {
+          emit(part.text, { start: start + part.range.start, end: start + part.range.end }, false);
+        }
+      }
+      continue;
+    }
+    if (term === 'hard_line_break') {
+      if (!suppressed.length) boundary(range);
+      continue;
+    }
+    if (term === 'entity_reference' || term === 'numeric_character_reference') {
+      const spelling = raw();
+      const decoded = options.decodeEntities !== false && decodeHtmlReference(spelling, entities, numericReplacements);
+      if (!suppressed.length) emit(decoded && decoded[0] === spelling.length ? decoded[1] : spelling, range);
+      continue;
+    }
+    if (term === 'backslash_escape' || term === 'uri_autolink' || term === 'email_autolink') {
+      const inner = { start: start + 1, end: term === 'backslash_escape' ? end : end - 1 };
+      if (!suppressed.length) emit(decoder.decode(bytes.subarray(inner.start, inner.end)), inner);
+      continue;
+    }
+    const labelsOnly = markdownLabels.includes(term);
+    const children = link.references();
+    for (let index = children.length - 1; index >= 0; index -= 1) {
+      const child = network.link(children[index]);
+      if (labelsOnly && !['link_text', 'image_description'].includes(child?.metadata().term)) continue;
+      stack.push([child, inline || block]);
+    }
+  }
   return result;
 }
