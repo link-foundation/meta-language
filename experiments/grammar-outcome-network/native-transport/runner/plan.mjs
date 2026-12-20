@@ -36,8 +36,8 @@ export function verifySharedJavaScriptDependencies(repository, {readWorking = by
   // Releases 9fa94f324, 8e7d40e39, 9d340618d, 4080b367e and 9d6f3bbfc changed only npm root versions.
   // Release a742c9ad3 also changed only npm root versions. Issue #244 adds one
   // checkout script to that release's manifest without changing dependencies.
-  // The 2.3.2, 2.4.0 and 2.5.0 pairs change only the npm root version.
-  const qualifiedVersionTwo = [
+  // The 2.3.2, 2.4.0, 2.5.0 and 3.0.0 pairs change only the npm root version.
+  const qualifiedRelease = [
     ['2.0.0', '3df852aeafd7bb6155a3be69bd7ae4ef5e098b30732a94f6c9d24f14d96a7ab4', '6979f8485afb013d39cffb7ce4eadd68e56953d33ee06bb94162dd13db71c4bf'],
     ['2.1.0', '150e33b96438a872a4f298bf220cbd8377aa51aeb347f14cb9777c288f299316', '45cf13fa82724f366e0384a8d5b5b491b855b42cf7abfdfb0058fe6cf2c899d6'],
     ['2.1.1', '5382e9ddfa2eebbfac9151444e399b49e618004beb5dea5c5c3be7b8bb3aecd4', 'e93abe46bc70137607d167c3913bf568d6e5e97639ee550950078075d5550388'],
@@ -48,11 +48,12 @@ export function verifySharedJavaScriptDependencies(repository, {readWorking = by
     ['2.3.2', 'd461122261df49f894dba24238c07212fa19c51e1ed6e25695294589e019aef9', '239289fc8c5e47ccc18b105f906ce69be2c0248e4f54aa84237aebf0187c5e3a', true],
     ['2.4.0', 'd0d667fbf6397e5b40c018906d56bdaaeccab2969ff2deb802aa965b3c00efaf', 'c15994525a0f1e1bb6812f41e6efdf352c9c2b61b80449865e201b5b64b73b2c', true],
     ['2.5.0', '79551df9b3f9f81c7e0af079c33ee43a2d30fe60190908f11f864d4504134805', '6bc7a7176adfbb7e36cb62edd71e3b486f28fd5331cf51366f063eb54c3ad830', true],
+    ['3.0.0', '1fc06aaf56145cd2d3941b11ae34371c6076a1c66d3d7b21681ba5091be5d3fb', '2348b4e61adb139b042b36ce3942e51cb3c9e06a1dd9b2ac76355f5bed5b120b', true],
   ].find(([release, manifestHash, lockHash]) =>
     version === release && sha256(currentManifest) === manifestHash && sha256(currentLockfile) === lockHash);
-  assert.ok(stableVersionOne || qualifiedVersionTwo,
-    `uncovered JavaScript package version ${JSON.stringify(version)} (stable >=1.0.0 <2.0.0 or exact 2.0.0, 2.1.0, 2.1.1, 2.2.0, 2.3.0, 2.3.1, 2.3.2, 2.4.0 and 2.5.0 dependency inputs)`);
-  const [, , , includesProvisioningScript] = qualifiedVersionTwo ?? [];
+  assert.ok(stableVersionOne || qualifiedRelease,
+    `uncovered JavaScript package version ${JSON.stringify(version)} (stable >=1.0.0 <2.0.0 or exact 2.0.0, 2.1.0, 2.1.1, 2.2.0, 2.3.0, 2.3.1, 2.3.2, 2.4.0, 2.5.0 and 3.0.0 dependency inputs)`);
+  const [, , , includesProvisioningScript] = qualifiedRelease ?? [];
 
   for (const [file, current] of [[manifest, currentManifest], [lockfile, currentLockfile]]) {
     const frozen = git(repository, ['show', `${policy.baseCommit}:${file}`]);

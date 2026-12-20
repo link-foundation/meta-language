@@ -84,6 +84,7 @@ const certifiedSourceVersions = new Map([
     '227b1bdcc7a05871e6bfc18ab53667374c536f570058a95df49139feeca82748',
     'fbde3f9342c1c81bc60c4498ccad6f84bdd2f85a7ad4735cf37a9c8e2039fe39',
     '6875acf51bc0eefaee3221088e8db1819058fdab8274ea0dfd9c3d0e70d41dd8',
+    '994f2dc23b62c7859d60528e6c7db3707e08b55395a4cb3bbf63b17202ee6dc4',
   ]],
   ['.github/workflows/ci.yml', [
     '4bfb687df512b7f3e169c97706ea9344dee317694619e058d2dbe80ac991ce54',
@@ -139,6 +140,7 @@ const certifiedSourceVersions = new Map([
     'b33c456d8d356356f3ad9d0030d697ec43aa531bdb5c3aac214e95f36b93c4f6',
     '0cf067a2da71ac409d0e1ec7ad75a7cb22adb4e4a81532f28c7e8c04d7d181fe',
     '6150089dbbc8b5227ea4521bc37f8df0670165e06ed8d5b086a0d1d2390dfb52',
+    '5bf426dd8cc219b48a38cd86d0e734d4ce9cceb95fb7b1c50eb3c8f90f2d6f6d',
   ]],
   ['parity/fixtures/grammar-selection-diagnostic-order.lino', [
     '88f63f235958da792e4be01fd583c73fdcb372e2f22cd183958f4d3a2d25d38a',
@@ -159,6 +161,7 @@ const certifiedSourceVersions = new Map([
     '74ec6f672dba7ff8782db911a82332d2262d69eafba0526f6939698a18720116',
     '0472828afda96380f78534901be8027d7cdec61f24a839e97ea0385523ee04b9',
     '319b070eb55834a07b60cd6b4314b4bb89d317c403958f9037e11cf3df82b886',
+    'feda22e91553c527febb3e19e291c1a66afcc635ff2173e78c3ce96ac6af0f0e',
   ]],
   ['rust/tests/unit/translation_arrays.rs', [
     'a26d9c1f298f37138b82a364b989bc2d502f0f968934f99001f640e95c5086f7',
@@ -236,6 +239,17 @@ function restoreDocumentTextBatchSource(source, file) {
   let predecessor;
   let expected;
   switch (file) {
+    case 'js/scripts/grammar-context-metadata-history.mjs':
+      if (digest(source) !== '567b30cba8fc427fd9c5f5b08eab9e6869745add59c98c14b5ef5b8f213dbe00') return source;
+      predecessor = source.replace('0fe187a0143ce090ba6ea0e43ec61b15a3ae7f9d92f2c5aca0cd696986898d04',
+        '1343197e224b4823babac5b8d59c79ba8143a252cf964d3d504b472ac44007bc');
+      expected = 'e6415e34282f4053a51d69eed5ae4982030db4ceff95e58fa6edd6adb63b2b53';
+      break;
+    case 'experiments/grammar-context-source-metadata/generate.mjs':
+      if (digest(source) !== '388cb8535a0e1b79cf6905860dc328c4441b059972b861cb336a6710eb24c30c') return source;
+      predecessor = source.replace(/^    \/\/ Only the opening hash guard[^]*?inverse\.parserGrammarSha256=.*\n/mu, '');
+      expected = '53ddd8e238252f969828eb8e080e0737529b5e9bd334c9638a4bf422403b907e';
+      break;
     case 'js/src/index.d.ts': {
       if (digest(source) === 'd423befec4db3689a6fbf6ced448c2ccdef4b801f708601413df44bf8f5b0b52') {
         source = source.replace(
@@ -267,6 +281,12 @@ function restoreDocumentTextBatchSource(source, file) {
       break;
     }
     case 'experiments/grammar-outcome-network/native-transport/runner/plan.mjs':
+      if (digest(source) === '5851ab836c8c8d7be330a8c52eb617f2859d8a2097fc789b6e6cc948fff7ef74') {
+        source = source.replace(/^    \['3\.0\.0',.*\n/mu, '')
+          .replaceAll('2.4.0, 2.5.0 and 3.0.0', '2.4.0 and 2.5.0')
+          .replaceAll('qualifiedRelease', 'qualifiedVersionTwo');
+        assert.equal(digest(source), '054efe7705adf059306bbb8dc2742c80ef46050baf9251ce8be2ac75cf6ca046');
+      }
       if (digest(source) === '054efe7705adf059306bbb8dc2742c80ef46050baf9251ce8be2ac75cf6ca046') {
         source = source.replace(/^    \['2\.5\.0',.*\n/mu, '')
           .replaceAll('2.3.2, 2.4.0 and 2.5.0', '2.3.2 and 2.4.0');
@@ -290,6 +310,10 @@ function restoreDocumentTextBatchSource(source, file) {
       expected = 'a27cef358bbb8c207f271da608f618e3294708953f643bb799bc69b213e3d8c1';
       break;
     case 'experiments/grammar-outcome-network/native-transport/runner/runner.test.mjs':
+      if (digest(source) === '9b5652d5a8612e59e94e8733b45f10a4bb139fd4dafe8b9516bdb2ce2545cfb4') {
+        source = source.replace(/^  const grammarDocumentRelease = [\s\S]*?(?=^  const checkoutManifest =)/mu, '');
+        assert.equal(digest(source), 'cf8c01e30fd244b6b2b916792649ca2d282a7051e29fd8a43ee2566d52e18f49');
+      }
       if (digest(source) === 'cf8c01e30fd244b6b2b916792649ca2d282a7051e29fd8a43ee2566d52e18f49') {
         source = source.replace(/^  const morphologyRelease = [\s\S]*?(?=^  const checkoutManifest =)/mu, '');
         assert.equal(digest(source), '0c617d036814d52576d2d57e9694b5d250064d2aa5a7668f885b7181d6c140be');
