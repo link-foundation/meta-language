@@ -34,8 +34,30 @@ export function markupReader(parsed, source) {
 function markupProjection({ collapseWhitespace = true, nbsp = 'keep', blockSeparator = '\n' }) {
   const result = [];
   let pending;
-  function boundary(range) {
-    if (result.length) pending = { text: blockSeparator, range };
+  let afterBullet = false;
+  let lineBreak = false;
+  function boundary(range, explicit = false) {
+    if (!result.length || afterBullet) return;
+    if (lineBreak) {
+      if (!explicit) return;
+      result.push(pending);
+    }
+    pending = { text: blockSeparator, range };
+    lineBreak = explicit;
+  }
+  function bullet(text, range) {
+    emit(text, range, false);
+    afterBullet = true;
+  }
+  function endItem() {
+    afterBullet = false;
+  }
+  function append(text, range) {
+    if (pending) result.push(pending);
+    result.push({ text, range });
+    pending = undefined;
+    lineBreak = false;
+    afterBullet = false;
   }
   function emit(text, range, collapse = collapseWhitespace) {
     if (text === '') return;
@@ -54,9 +76,7 @@ function markupProjection({ collapseWhitespace = true, nbsp = 'keep', blockSepar
       text = text.replaceAll('\u00a0', ' ');
     }
     if (!collapse) {
-      if (pending) result.push(pending);
-      result.push({ text, range });
-      pending = undefined;
+      append(text, range);
       return;
     }
     let byte = range.start;
@@ -67,23 +87,21 @@ function markupProjection({ collapseWhitespace = true, nbsp = 'keep', blockSepar
       const end = byte + utf8.encode(match[0]).length;
       const piece = literal ? { start: byte, end } : range;
       if (whitespace.test(match[0])) {
-        if (!pending && result.length) pending = { text: ' ', range: piece };
+        if (!pending && result.length && !afterBullet) pending = { text: ' ', range: piece };
       } else {
-        if (pending) result.push(pending);
-        result.push({ text: match[0], range: piece });
-        pending = undefined;
+        append(match[0], piece);
       }
       byte = end;
     }
   }
-  return { result, boundary, emit };
+  return { result, boundary, emit, bullet, endItem };
 }
 
 export function projectHtml(parsed, source, options = {}) {
   const { read } = markupReader(parsed, source);
   const { hidden, blocks, entities, numericReplacements } = documentMarkupRules();
   const { decodeEntities = true, listBullet = '' } = options;
-  const { result, boundary, emit } = markupProjection(options);
+  const { result, boundary, emit, bullet, endItem } = markupProjection(options);
   function readText(raw, range) {
     if (!decodeEntities || !raw.includes('&')) {
       emit(raw, range);
@@ -134,12 +152,13 @@ export function projectHtml(parsed, source, options = {}) {
         const tag = name ? read(name).toLowerCase() : '';
         if (hidden.includes(tag)) return;
         if (tag === 'br') {
-          boundary(start.span.byteRange);
+          boundary(start.span.byteRange, true);
           children(node);
         } else {
           if (blocks.includes(tag)) boundary(start.span.byteRange);
-          if (tag === 'li' && listBullet) emit(listBullet, start.span.byteRange, false);
+          if (tag === 'li' && listBullet) bullet(listBullet, start.span.byteRange);
           children(node);
+          if (tag === 'li') endItem();
           const end = node.children.find((child) => child.term === 'end_tag');
           if (blocks.includes(tag) && end) boundary(end.span.byteRange);
           else if (blocks.includes(tag) && result.length) {
@@ -297,6 +316,10 @@ export function projectMarkdown(network, source, options) {
   const seen = new Set();
   const suppressed = [];
   let marker;
+  let quoteEnd = 0;
+  let skipSpace = -1;
+  let headingEnd = 0;
+  let closing = 0;
   while (stack.length) {
     const [link, inline] = stack.pop();
     if (!link || seen.has(link)) continue;
@@ -307,10 +330,39 @@ export function projectMarkdown(network, source, options) {
     const { start, end } = range;
     const raw = () => decoder.decode(bytes.subarray(start, end));
     if (linkType === LinkType.Token) {
-      if (inline && !suppressed.length) emit(raw(), range);
+      if (inline && !suppressed.length) {
+        const from = start === skipSpace && [9, 32].includes(bytes[start]) ? start + 1 : start;
+        const to = start < headingEnd ? Math.min(end, closing) : end;
+        if (from < to) emit(decoder.decode(bytes.subarray(from, to)), { start: from, end: to });
+      }
       continue;
     }
     if (linkType !== LinkType.Syntax || markdownHidden.includes(term)) continue;
+    // The inline grammar can leave the first continuation and the closing
+    // heading sequence as ordinary punctuation. Restrict both to their block.
+    if (term === 'block_quote') quoteEnd = Math.max(quoteEnd, end);
+    if (term === '>' && start < quoteEnd) {
+      let before = start;
+      while (before && [9, 32].includes(bytes[before - 1])) before -= 1;
+      if (bytes[before - 1] === 10) {
+        skipSpace = end;
+        continue;
+      }
+    }
+    if (term === 'atx_heading') {
+      headingEnd = end;
+      closing = end;
+    }
+    if (term === 'inline' && start < headingEnd) {
+      let cursor = end;
+      while (cursor > start && [9, 32].includes(bytes[cursor - 1])) cursor -= 1;
+      const last = cursor;
+      while (cursor > start && bytes[cursor - 1] === 35) cursor -= 1;
+      if (cursor < last && (cursor === start || [9, 32].includes(bytes[cursor - 1]))) {
+        while (cursor > start && [9, 32].includes(bytes[cursor - 1])) cursor -= 1;
+        closing = cursor;
+      }
+    }
     if (term === 'html_tag') {
       const match = /^<(\/?)([a-z][a-z0-9-]*)\b/iu.exec(raw());
       if (!match) continue;
@@ -318,7 +370,7 @@ export function projectMarkdown(network, source, options) {
       if (hidden.includes(tag)) {
         if (!match[1]) suppressed.push(tag);
         else if (suppressed.at(-1) === tag) suppressed.pop();
-      } else if (!suppressed.length && (tag === 'br' || blocks.includes(tag))) boundary(range);
+      } else if (!suppressed.length && (tag === 'br' || blocks.includes(tag))) boundary(range, tag === 'br');
       continue;
     }
     if (term.startsWith('list_marker_')) {
@@ -342,7 +394,7 @@ export function projectMarkdown(network, source, options) {
       continue;
     }
     if (term === 'hard_line_break') {
-      if (!suppressed.length) boundary(range);
+      if (!suppressed.length) boundary(range, true);
       continue;
     }
     if (term === 'entity_reference' || term === 'numeric_character_reference') {

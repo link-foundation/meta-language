@@ -595,3 +595,34 @@ fn html_decodes_named_table_and_split_numeric_references() {
         "pdf_grammar::document_text::html_decodes_named_table_and_split_numeric_references",
     );
 }
+
+#[test]
+fn list_bullets_stay_with_text_and_each_break_keeps_its_anchor() {
+    let source = "<ul><li> First</li><li><p>Second</p></li></ul>a<br><br>b";
+    let projection = LinkNetwork::parse(source, "HTML", ParseConfiguration::default())
+        .visible_text(DocumentTextOptions {
+            list_bullet: "• ",
+            ..DocumentTextOptions::default()
+        });
+    assert_eq!(projection.text, "• First\n• Second\na\n\nb");
+    coverage(&projection, source.len(), true);
+    for span in projection.map.iter().rev().skip(1).take(2) {
+        assert_eq!(&source[span.source_start..span.source_end], "<br>");
+    }
+}
+
+#[test]
+fn markdown_omits_heading_and_quote_markers_only_in_context() {
+    let source = "# Café ###\n\n> first\n> second\n\nC# > C ###";
+    let network = LinkNetwork::parse(source, "Markdown", ParseConfiguration::default());
+    assert_eq!(
+        network.visible_text(DocumentTextOptions::default()).text,
+        "Café\nfirst second\nC# > C ###"
+    );
+    let projection = network.visible_text(DocumentTextOptions {
+        collapse_whitespace: false,
+        ..DocumentTextOptions::default()
+    });
+    assert_eq!(projection.text, "Café\nfirst\nsecond\nC# > C ###");
+    coverage(&projection, source.len(), true);
+}

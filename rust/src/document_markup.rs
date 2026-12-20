@@ -49,13 +49,7 @@ pub fn project_html(
     source: &str,
     options: DocumentTextOptions<'_>,
 ) -> Vec<TextSegment> {
-    let mut projection = MarkupProjection {
-        source,
-        options,
-        rules: markup_rules(),
-        result: Vec::new(),
-        pending: None,
-    };
+    let mut projection = MarkupProjection::new(source, options);
     projection.visit(root);
     projection.result
 }
@@ -66,13 +60,42 @@ struct MarkupProjection<'a, 'options> {
     rules: &'static MarkupRules,
     result: Vec<TextSegment>,
     pending: Option<TextSegment>,
+    line_break: bool,
+    after_bullet: bool,
 }
 
-impl MarkupProjection<'_, '_> {
-    fn boundary(&mut self, range: ByteRange) {
-        if !self.result.is_empty() {
-            self.pending = Some(TextSegment::new(self.options.block_separator, range));
+impl<'a, 'options> MarkupProjection<'a, 'options> {
+    fn new(source: &'a str, options: DocumentTextOptions<'options>) -> Self {
+        Self {
+            source,
+            options,
+            rules: markup_rules(),
+            result: Vec::new(),
+            pending: None,
+            line_break: false,
+            after_bullet: false,
         }
+    }
+
+    fn boundary(&mut self, range: ByteRange, explicit: bool) {
+        if self.result.is_empty() || self.after_bullet {
+            return;
+        }
+        if self.line_break {
+            if !explicit {
+                return;
+            }
+            self.result.extend(self.pending.take());
+        }
+        self.pending = Some(TextSegment::new(self.options.block_separator, range));
+        self.line_break = explicit;
+    }
+
+    fn append(&mut self, text: &str, range: ByteRange) {
+        self.result.extend(self.pending.take());
+        self.result.push(TextSegment::new(text, range));
+        self.line_break = false;
+        self.after_bullet = false;
     }
 
     fn emit(&mut self, text: &str, range: ByteRange, collapse: bool) {
@@ -107,8 +130,7 @@ impl MarkupProjection<'_, '_> {
             text
         };
         if !collapse {
-            self.result.extend(self.pending.take());
-            self.result.push(TextSegment::new(text, range));
+            self.append(text, range);
             return;
         }
         let literal = text.len() == range.end() - range.start();
@@ -126,12 +148,11 @@ impl MarkupProjection<'_, '_> {
                 range
             };
             if white {
-                if self.pending.is_none() && !self.result.is_empty() {
+                if self.pending.is_none() && !self.result.is_empty() && !self.after_bullet {
                     self.pending = Some(TextSegment::new(" ", piece));
                 }
             } else {
-                self.result.extend(self.pending.take());
-                self.result.push(TextSegment::new(&text[start..end], piece));
+                self.append(&text[start..end], piece);
             }
             start = end;
         }
@@ -152,16 +173,21 @@ impl MarkupProjection<'_, '_> {
                 }
                 let block = self.rules.blocks.contains(&tag);
                 if tag == "br" || block {
-                    self.boundary(range(start));
+                    self.boundary(range(start), tag == "br");
                 }
                 if tag == "li" && !self.options.list_bullet.is_empty() {
                     self.emit(self.options.list_bullet, range(start), false);
+                    self.after_bullet = true;
                 }
                 self.children(node);
+                if tag == "li" {
+                    self.after_bullet = false;
+                }
                 if block {
                     self.boundary(
                         child(node, &["end_tag"])
                             .map_or_else(|| ByteRange::new(node.end, node.end), range),
+                        false,
                     );
                 }
             }
@@ -603,17 +629,15 @@ pub fn project_markdown(
     source: &str,
     options: DocumentTextOptions<'_>,
 ) -> Vec<TextSegment> {
-    let rules = markup_rules();
-    let mut projection = MarkupProjection {
-        source,
-        options,
-        rules,
-        result: Vec::new(),
-        pending: None,
-    };
+    let mut projection = MarkupProjection::new(source, options);
+    let rules = projection.rules;
     let mut parents = BTreeMap::new();
     let mut suppressed = Vec::new();
     let mut marker = None;
+    let mut quote_end = 0;
+    let mut skip_space = None;
+    let mut heading_end = 0;
+    let mut closing = 0;
     for link in network.links() {
         let metadata = link.metadata();
         let Some(span) = metadata.span() else {
@@ -645,12 +669,48 @@ pub fn project_markdown(
         let collapse = options.collapse_whitespace;
         if metadata.link_type() == Some(LinkType::Token) {
             if inline && suppressed.is_empty() {
-                projection.emit(raw, range, collapse);
+                let from =
+                    start + usize::from(skip_space == Some(start) && raw.starts_with([' ', '\t']));
+                let to = if start < heading_end {
+                    range.end().min(closing)
+                } else {
+                    range.end()
+                };
+                if from < to {
+                    projection.emit(&source[from..to], ByteRange::new(from, to), collapse);
+                }
             }
             continue;
         }
         if metadata.link_type() != Some(LinkType::Syntax) || rules.markdown_hidden.contains(term) {
             continue;
+        }
+        // Inline parsing can leave a quote continuation or closing heading
+        // sequence as ordinary punctuation. Restrict both to their block.
+        match term {
+            "block_quote" => quote_end = quote_end.max(range.end()),
+            ">" if start < quote_end
+                && source[..start]
+                    .trim_end_matches([' ', '\t'])
+                    .ends_with('\n') =>
+            {
+                skip_space = Some(range.end());
+                continue;
+            }
+            "atx_heading" => {
+                heading_end = range.end();
+                closing = heading_end;
+            }
+            "inline" if start < heading_end => {
+                let trimmed = raw.trim_end_matches([' ', '\t']);
+                let prefix = trimmed.trim_end_matches('#');
+                if prefix.len() < trimmed.len()
+                    && (prefix.is_empty() || prefix.ends_with([' ', '\t']))
+                {
+                    closing = start + prefix.trim_end_matches([' ', '\t']).len();
+                }
+            }
+            _ => {}
         }
         if term == "html_tag" {
             let tag = raw.trim_start_matches('<');
@@ -667,7 +727,7 @@ pub fn project_markdown(
                     suppressed.pop();
                 }
             } else if suppressed.is_empty() && (name == "br" || rules.blocks.contains(&name)) {
-                projection.boundary(range);
+                projection.boundary(range, name == "br");
             }
             continue;
         }
@@ -677,7 +737,10 @@ pub fn project_markdown(
         }
         let block = rules.markdown_blocks.contains(term);
         if block && suppressed.is_empty() {
-            projection.boundary(marker.unwrap_or_else(|| ByteRange::new(start, start)));
+            projection.boundary(
+                marker.unwrap_or_else(|| ByteRange::new(start, start)),
+                false,
+            );
             if let Some(bullet) = marker.take() {
                 projection.emit(options.list_bullet, bullet, false);
             }
@@ -690,7 +753,7 @@ pub fn project_markdown(
                     projection.emit(&part.text, original, false);
                 }
             }
-            "hard_line_break" if suppressed.is_empty() => projection.boundary(range),
+            "hard_line_break" if suppressed.is_empty() => projection.boundary(range, true),
             "entity_reference" | "numeric_character_reference" if suppressed.is_empty() => {
                 let decoded = options
                     .decode_entities

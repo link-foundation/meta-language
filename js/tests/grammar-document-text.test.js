@@ -213,3 +213,21 @@ test('HTML decodes the complete named table and split numeric references', (cont
   assert.equal(LinkNetwork.parse('&frac<!-- gap -->12;', 'HTML').visibleText().text, '&frac12;');
   record('I195-VISIBLE-TEXT-REFERENCES', 'references', 'htmlCharacterReferences', context.name);
 });
+
+test('list bullets stay with their text and repeated breaks keep their own anchors', () => {
+  const source = '<ul><li> First</li><li><p>Second</p></li></ul>a<br><br>b';
+  const projection = LinkNetwork.parse(source, 'HTML').visibleText({ listBullet: '• ' });
+  assert.equal(projection.text, '• First\n• Second\na\n\nb');
+  assertCoverage(projection, source.length, true);
+  assert.deepEqual(projection.map.slice(-3, -1).map(({ sourceStart, sourceEnd }) =>
+    source.slice(sourceStart, sourceEnd)), ['<br>', '<br>']);
+});
+
+test('Markdown omits closing heading and continued quote markers only in context', () => {
+  const source = '# Café ###\n\n> first\n> second\n\nC# > C ###';
+  const network = LinkNetwork.parse(source, 'Markdown');
+  assert.equal(network.visibleText().text, 'Café\nfirst second\nC# > C ###');
+  const projection = network.visibleText({ collapseWhitespace: false });
+  assert.equal(projection.text, 'Café\nfirst\nsecond\nC# > C ###');
+  assertCoverage(projection, utf8(source).length, true);
+});
