@@ -79,6 +79,12 @@ export function checkGrammarContextMetadataPredecessor(file,current,previous) {
       Object.assign(row,previous.inputs[index]);
     }
   }else{
+    // Only the opening hash guard distinguishes this parser from the certified one.
+    const grammar=readFileSync(new URL('js/src/data/native-grammars/rust.lino',root),'utf8');
+    const guard='(if (equal (depth hashes) (integer 255)) (then fail)) ';
+    assert.equal(grammar.split(guard).length,2);
+    assert.equal(current.parserGrammarSha256,pin(grammar).sha256);
+    inverse.parserGrammarSha256=pin(grammar.replace(guard,'')).sha256;
     for(const [index,row]of inverse.inputs.entries()){
       assert.equal(row.file,previous.inputs[index].file);
       if(row.file==='rust/src/grammar/feature_runtime/program.rs'){

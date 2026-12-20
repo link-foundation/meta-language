@@ -29,8 +29,8 @@ export const projectDataToolingContract = Object.freeze({
   currentFreshnessChecks: [
     { logicalPaths: ['parity/fixtures/native-default-cst-expected.json'],
       providerReceiptRefresh: [{ language: 'R', provider: 'native-r' }, { language: 'Python', provider: 'native-python' },
-        { language: 'Agda', provider: 'native-agda' }],
-      command: ['node', 'js/scripts/generate-native-grammar-fixtures.mjs', '--language', 'r', '--refresh-provenance', '--check', '--language', 'python', '--language', 'agda'] },
+        { language: 'Agda', provider: 'native-agda' }, { language: 'Rust', provider: 'native-rust' }],
+      command: ['node', 'js/scripts/generate-native-grammar-fixtures.mjs', '--language', 'r', '--refresh-provenance', '--check', '--language', 'python', '--language', 'agda', '--language', 'rust'] },
     { logicalPaths: ['parity/fixtures/native-grammar-concept-reuse.json'],
       command: ['node', 'js/scripts/build-native-grammar-concept-reuse.mjs', '--check'] },
     { logicalPaths: ['parity/fixtures/translation-stages.json'],
