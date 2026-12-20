@@ -60,6 +60,9 @@ export function assertModernArrayIdentityTranslation(source,previousMessage){
    {id:'source-qualified reference implementation in 3.0.0',minimum:'3.0.0',maximum:'3.0.1',
     includeMinimum:true,includeMaximum:false,expected:true,
     evidence:'Release 1510a7511 changes package versions and retains the reference policy and independent Node owner identity oracle below.'},
+   {id:'source-qualified reference implementation in 3.0.1',minimum:'3.0.1',maximum:'3.0.2',
+    includeMinimum:true,includeMaximum:false,expected:true,
+    evidence:'Release 741869590 retains the 3.0.0 reference rules and the independent Node owner identity oracle below.'},
   ],
  },active);
  assert.equal(selected.expected,true);
