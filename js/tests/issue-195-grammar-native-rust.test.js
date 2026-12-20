@@ -150,3 +150,12 @@ test('native Rust trees keep every byte of the source, comments and white space 
 test('the native Rust fixture is current', () => {
   assert.equal(renderFixture(buildNativeGrammarFixture(entry)), read(fixturePath(entry)));
 });
+
+test('Rust raw literals allow at most 255 hashes and require a matching closer', () => {
+  for (const prefix of ['r', 'br', 'cr']) {
+    for (const [opening, closing, expected] of [[255, 255, true], [256, 256, false], [255, 254, false], [256, 255, false]]) {
+      const literal = `${prefix}${'#'.repeat(opening)}"abc"${'#'.repeat(closing)}`;
+      assert.equal(parser.parseTree(`fn f(){let s=${literal};}`).ok, expected, `${prefix} ${opening}/${closing}`);
+    }
+  }
+});

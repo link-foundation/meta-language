@@ -2533,7 +2533,7 @@
 (2533: 271 2532 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (2534: (meta: (t: semantic) (n: 1) (term: string%20value) (def: docs%2Fvision.md%23temporary-external-grammar-inputs%3A%20external%20grammar%20download%20folders%20explicitly%20ignored%20by%20Git) (lang: meta-language%20structured%20data)))
 (2535: 274 2534 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
-(2536: (meta: (t: semantic) (n: 1) (term: string%20value) (def: d9fdbefd6e21aa32e65e1c429afc287b75139528432ccc90b5a26c252ffff2ce) (lang: meta-language%20structured%20data)))
+(2536: (meta: (t: semantic) (n: 1) (term: string%20value) (def: 75e1d792ae91541920dd1eb3b29c09b0bfc703b59d241f175de041a9acfbe9c9) (lang: meta-language%20structured%20data)))
 (2537: 277 2536 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (2538: 2530 2531 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (2539: (meta: (t: semantic) (n: 1) (term: string%20value) (def: structured-data-migration-baselines) (lang: meta-language%20structured%20data)))

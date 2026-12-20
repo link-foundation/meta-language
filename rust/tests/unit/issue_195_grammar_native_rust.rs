@@ -344,3 +344,28 @@ fn source_prefixes_retain_their_own_precedence_and_oracle_fields() {
         assert_eq!(rebuilt(&tree), source);
     }
 }
+
+#[test]
+fn raw_literals_allow_at_most_255_hashes_and_require_a_matching_closer() {
+    let parser = parser();
+    for prefix in ["r", "br", "cr"] {
+        for (opening, closing, expected) in [
+            (255, 255, true),
+            (256, 256, false),
+            (255, 254, false),
+            (256, 255, false),
+        ] {
+            let literal = format!(
+                "{prefix}{}\"abc\"{}",
+                "#".repeat(opening),
+                "#".repeat(closing)
+            );
+            let source = format!("fn f(){{let s={literal};}}");
+            assert_eq!(
+                parse(&parser, &source).is_some(),
+                expected,
+                "{prefix} {opening}/{closing}"
+            );
+        }
+    }
+}
