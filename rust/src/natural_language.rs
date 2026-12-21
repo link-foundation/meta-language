@@ -125,6 +125,18 @@ pub fn annotate_natural_language(
         detected_language,
         document_span,
     );
+    for (start, end, term) in
+        crate::natural_language_values::extract_natural_language_values(text, declared_language)
+    {
+        insert_semantic_annotation(
+            network,
+            region,
+            language_link,
+            term,
+            declared_language,
+            span_for_range(&lines, start, end),
+        );
+    }
     insert_worked_example_annotations(network, region, text, declared_language, document_span);
 }
 

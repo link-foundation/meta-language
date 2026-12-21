@@ -421,6 +421,14 @@ const nativeRuleConcepts = (text) => [...text.matchAll(/^\(rule ([a-z0-9_]+) [^\
  */
 const BASE_NAME_INVENTORIES = Object.freeze([
   {
+    inventory: 'natural language values',
+    files: ['js/src/natural-language-values.js', 'rust/src/natural_language_values.rs'],
+    extract: (text) => captures(text,
+      /^(?:export function\*|pub\(super\) fn) (extractNaturalLanguageValues|extract_natural_language_values)\b/gmu)
+      .map((name) => name.replace(/([a-z])([A-Z])/gu, '$1-$2').replaceAll('_', '-').toLowerCase()),
+    recordOf: (name) => 'values.' + name,
+  },
+  {
     inventory: 'natural language morphology',
     files: ['js/src/natural-language-morphology.js', 'js/src/index.d.ts', 'rust/src/natural_language_morphology.rs'],
     extract: (text) => captures(text,

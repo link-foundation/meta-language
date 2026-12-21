@@ -203,6 +203,7 @@ test('source discovery includes every original and follow-up discussion endpoint
     'issues/238', 'issues/238/comments?per_page=100',
     'issues/239', 'issues/239/comments?per_page=100',
     'issues/241', 'issues/241/comments?per_page=100',
+    'issues/242', 'issues/242/comments?per_page=100',
     'issues/244', 'issues/244/comments?per_page=100',
     'issues/248', 'issues/248/comments?per_page=100',
     'issues/256', 'issues/256/comments?per_page=100',
@@ -217,7 +218,7 @@ test('source discovery includes every original and follow-up discussion endpoint
     'issues/258/comments?per_page=100', 'pulls/258/comments?per_page=100', 'pulls/258/reviews?per_page=100',
   ].map((endpoint) => `repos/link-foundation/meta-language/${endpoint}`).sort());
   assert.equal(discussion.issue.number, 195);
-  assert.deepEqual(discussion.issues.map(({ number }) => number), [199, 224, 232, 233, 234, 235, 236, 237, 238, 239, 241, 244, 248, 256, 257]);
+  assert.deepEqual(discussion.issues.map(({ number }) => number), [199, 224, 232, 233, 234, 235, 236, 237, 238, 239, 241, 242, 244, 248, 256, 257]);
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/199/comments')));
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/201/comments')));
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/226/comments')));

@@ -48,6 +48,7 @@ pub mod mixed_regions;
 mod natural_language;
 mod natural_language_grammar;
 mod natural_language_morphology;
+mod natural_language_values;
 mod network_projection;
 pub mod parity;
 mod parity_fixtures;
