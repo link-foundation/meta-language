@@ -67,11 +67,10 @@ fn calendar(year: &str, month: usize, day: Option<usize>) -> String {
     if !(1..=12).contains(&month) || day.is_some_and(|d| d == 0 || d > limits[month]) {
         return String::new();
     }
-    if let Some(day) = day {
-        format!("{year}-{month:02}-{day:02}")
-    } else {
-        format!("{year}-{month:02}")
-    }
+    day.map_or_else(
+        || format!("{year}-{month:02}"),
+        |day| format!("{year}-{month:02}-{day:02}"),
+    )
 }
 
 fn numeric(surface: &str, language: &str) -> (char, String) {
