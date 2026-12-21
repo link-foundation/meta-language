@@ -80,6 +80,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+
+## [3.1.0] - 2026-12-21
+
+### Added
+- Read Markdown through the document text API in JavaScript and Rust, with UTF-8 source ranges and the same projection options as HTML.
+
+### Fixed
+- Decode HTML references split across grammar nodes, including `&frac12;` and long numeric spellings.
+- Keep the original byte ranges of literal nonbreaking spaces and adjacent text when normalizing spaces in HTML.
+
 ## [3.0.1] - 2026-12-20
 
 ### Fixed
