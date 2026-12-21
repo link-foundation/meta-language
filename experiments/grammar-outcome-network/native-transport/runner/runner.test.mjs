@@ -149,6 +149,12 @@ test('shared JavaScript dependencies accept qualified releases and refuse every 
     const altered = Buffer.concat([rawStringRelease[file], Buffer.from('\n')]);
     assert.throws(() => verify({...rawStringRelease, [file]: altered}), /uncovered JavaScript package version/u);
   }
+  const visibleTextRelease = readRelease('a35ef2b87bc3e9b0315337130113948b18f2f359');
+  verify(visibleTextRelease);
+  for (const file of [manifest, lockfile]) {
+    const altered = Buffer.concat([visibleTextRelease[file], Buffer.from('\n')]);
+    assert.throws(() => verify({...visibleTextRelease, [file]: altered}), /uncovered JavaScript package version/u);
+  }
   const checkoutManifest = JSON.parse(thirdMinorPatchRelease[manifest]);
   checkoutManifest.scripts = {'provision:grammars':'node scripts/provision-runtime-grammars.mjs', ...checkoutManifest.scripts};
   const checkoutLock = JSON.parse(thirdMinorPatchRelease[lockfile]);

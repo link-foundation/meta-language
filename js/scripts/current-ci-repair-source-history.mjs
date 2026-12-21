@@ -33,6 +33,7 @@ export function restoreCurrentCiRepairSource(source,path) {
       'c23bc75c0d15ef169a23461c6b12adc0975b06cddc967b83dd9a16ab5b6b70bd':29106,
       'e459b64523de34bce703ecfe3c8c413a9d9650239a8aaa470da99a92de6a8d78':29482,
       '68aed3984d4a533f34091d71836a17761081eaa317067408c1647e241c579315':29858,
+      '9120669b45f3b3cd26e344e72f63588b4ff7cfa5b53f9c44e88de2284cd7ac21':30234,
     }[pin(source).sha256];
     if(releaseProfileSuffix!==undefined) {
       const bytes=Buffer.from(source);
