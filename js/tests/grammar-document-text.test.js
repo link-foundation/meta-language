@@ -152,3 +152,82 @@ test('stored and deflated DOCX packages expose related parts and preserve binary
   record('I195-DOCUMENT-DOCX-TEXT', 'docx', 'docxWordprocessingText', context.name);
   record('I195-DOCUMENT-TEXT-OFFSETS-DOCX', 'docx', 'documentTextByteOffsets', context.name);
 });
+
+test('HTML and Markdown map the same visible sentence back to the original spellings', (context) => {
+  const { html, markdown, text, alternate, rich, richText } = fixture.visible;
+  for (const [language, source] of [['HTML', html], ['Markdown', markdown]]) {
+    const network = LinkNetwork.parse(source, language, ParseConfiguration.default());
+    const bytes = Buffer.from(source);
+    const projection = network.visibleText({ nbsp: 'space' });
+    assert.equal(projection.text, text);
+    assertCoverage(projection, bytes.length, true);
+    for (const [word, spelling] of [['—', '&mdash;'], ['ежемесячно', 'ежемесячно'], [' ', '&nbsp;'], [' ', '&#32;']]) {
+      const span = projection.map.find(({ sourceStart, sourceEnd }) =>
+        bytes.subarray(sourceStart, sourceEnd).toString() === spelling);
+      assert.equal(Buffer.from(text).subarray(span.textStart, span.textEnd).toString(), word);
+    }
+    const original = LinkNetwork.parseDocumentBytes(bytes, language);
+    const restored = LinkNetwork.fromLino(original.toLino());
+    assert.deepEqual(restored.reconstructBytes(), utf8(source));
+    const bullets = restored.visibleText({ blockSeparator: '|', listBullet: '• ', nbsp: 'keep' });
+    assert.equal(bullets.text, alternate);
+    assertCoverage(bullets, bytes.length, true);
+  }
+  const formatted = LinkNetwork.parse(rich, 'md').visibleText();
+  assert.equal(formatted.text, richText);
+  assertCoverage(formatted, utf8(rich).length, true);
+  assert.equal(LinkNetwork.parse('a   b &amp;', 'md').visibleText({
+    decodeEntities: false, collapseWhitespace: false,
+  }).text, 'a   b &amp;');
+  record('I195-VISIBLE-TEXT-HTML', 'visible', 'htmlInlineText', context.name);
+  record('I195-VISIBLE-TEXT-MARKDOWN', 'visible', 'markdownVisibleText', context.name);
+  record('I195-VISIBLE-TEXT-OFFSETS', 'visible', 'visibleTextByteRanges', context.name);
+});
+
+test('literal nonbreaking spaces retain exact source bytes when normalized', () => {
+  for (const collapseWhitespace of [true, false]) {
+    const { text, map } = LinkNetwork.parse('<p>a\u00a0b</p>', 'HTML').visibleText({ nbsp: 'space', collapseWhitespace });
+    assert.equal(text, 'a b');
+    assert.deepEqual(map.map(({ sourceStart, sourceEnd }) => [sourceStart, sourceEnd]), [[3, 4], [4, 6], [6, 7]]);
+  }
+});
+
+test('HTML decodes the complete named table and split numeric references', (context) => {
+  let count = 0;
+  for (const { source, text } of fixture.references) {
+    const projection = LinkNetwork.parse(source, 'HTML').visibleText({ collapseWhitespace: false });
+    assert.equal(projection.text, text);
+    assertCoverage(projection, source.length, true);
+    assert.deepEqual(projection.map.map(({ sourceStart, sourceEnd }) => source.slice(sourceStart, sourceEnd))
+      .filter((name) => name !== '|'), source.split('|'));
+    count += source.split('|').length;
+  }
+  assert.equal(count, 2231);
+  const source = '&frac12;&#000000000000065;&#x00001F680;&#0;&#xD800;&#1114112;';
+  const network = LinkNetwork.parse(source, 'HTML');
+  const projection = network.visibleText();
+  assert.equal(projection.text, '½A🚀���');
+  assert.deepEqual(projection.map.map(({ sourceStart, sourceEnd }) => source.slice(sourceStart, sourceEnd)),
+    source.match(/&[^;]+;/gu));
+  assert.equal(network.visibleText({ decodeEntities: false }).text, source);
+  assert.equal(LinkNetwork.parse('&frac<!-- gap -->12;', 'HTML').visibleText().text, '&frac12;');
+  record('I195-VISIBLE-TEXT-REFERENCES', 'references', 'htmlCharacterReferences', context.name);
+});
+
+test('list bullets stay with their text and repeated breaks keep their own anchors', () => {
+  const source = '<ul><li> First</li><li><p>Second</p></li></ul>a<br><br>b';
+  const projection = LinkNetwork.parse(source, 'HTML').visibleText({ listBullet: '• ' });
+  assert.equal(projection.text, '• First\n• Second\na\n\nb');
+  assertCoverage(projection, source.length, true);
+  assert.deepEqual(projection.map.slice(-3, -1).map(({ sourceStart, sourceEnd }) =>
+    source.slice(sourceStart, sourceEnd)), ['<br>', '<br>']);
+});
+
+test('Markdown omits closing heading and continued quote markers only in context', () => {
+  const source = '# Café ###\n\n> first\n> second\n\nC# > C ###';
+  const network = LinkNetwork.parse(source, 'Markdown');
+  assert.equal(network.visibleText().text, 'Café\nfirst second\nC# > C ###');
+  const projection = network.visibleText({ collapseWhitespace: false });
+  assert.equal(projection.text, 'Café\nfirst\nsecond\nC# > C ###');
+  assertCoverage(projection, utf8(source).length, true);
+});

@@ -3,15 +3,18 @@ use std::{
     sync::OnceLock,
 };
 
-use crate::ByteRange;
 use crate::document_character_rules::{character_map, read_rules, word};
 use crate::document_projection::{DocumentTextOptions, TextSegment};
 use crate::native_grammar_parser::{NativeNode, parse_native};
 use crate::tree_sitter_adapter::trim_gap_whitespace;
+use crate::{ByteRange, LinkNetwork, LinkType};
 
 struct MarkupRules {
     hidden: BTreeSet<String>,
     blocks: BTreeSet<String>,
+    markdown_blocks: BTreeSet<String>,
+    markdown_labels: BTreeSet<String>,
+    markdown_hidden: BTreeSet<String>,
     entities: BTreeMap<String, String>,
     replacements: BTreeMap<u32, char>,
 }
@@ -24,6 +27,9 @@ fn markup_rules() -> &'static MarkupRules {
         MarkupRules {
             hidden: names("hidden"),
             blocks: names("blocks"),
+            markdown_blocks: names("markdownBlocks"),
+            markdown_labels: names("markdownLabels"),
+            markdown_hidden: names("markdownHidden"),
             entities: character_map(&data["entities"]),
             replacements: character_map(&data["numericReplacements"])
                 .into_iter()
@@ -43,30 +49,53 @@ pub fn project_html(
     source: &str,
     options: DocumentTextOptions<'_>,
 ) -> Vec<TextSegment> {
-    let mut projection = HtmlProjection {
-        source,
-        options,
-        rules: markup_rules(),
-        result: Vec::new(),
-        pending: None,
-    };
+    let mut projection = MarkupProjection::new(source, options);
     projection.visit(root);
     projection.result
 }
 
-struct HtmlProjection<'a, 'options> {
+struct MarkupProjection<'a, 'options> {
     source: &'a str,
     options: DocumentTextOptions<'options>,
     rules: &'static MarkupRules,
     result: Vec<TextSegment>,
     pending: Option<TextSegment>,
+    line_break: bool,
+    after_bullet: bool,
 }
 
-impl HtmlProjection<'_, '_> {
-    fn boundary(&mut self, range: ByteRange) {
-        if !self.result.is_empty() {
-            self.pending = Some(TextSegment::new(self.options.block_separator, range));
+impl<'a, 'options> MarkupProjection<'a, 'options> {
+    fn new(source: &'a str, options: DocumentTextOptions<'options>) -> Self {
+        Self {
+            source,
+            options,
+            rules: markup_rules(),
+            result: Vec::new(),
+            pending: None,
+            line_break: false,
+            after_bullet: false,
         }
+    }
+
+    fn boundary(&mut self, range: ByteRange, explicit: bool) {
+        if self.result.is_empty() || self.after_bullet {
+            return;
+        }
+        if self.line_break {
+            if !explicit {
+                return;
+            }
+            self.result.extend(self.pending.take());
+        }
+        self.pending = Some(TextSegment::new(self.options.block_separator, range));
+        self.line_break = explicit;
+    }
+
+    fn append(&mut self, text: &str, range: ByteRange) {
+        self.result.extend(self.pending.take());
+        self.result.push(TextSegment::new(text, range));
+        self.line_break = false;
+        self.after_bullet = false;
     }
 
     fn emit(&mut self, text: &str, range: ByteRange, collapse: bool) {
@@ -75,14 +104,33 @@ impl HtmlProjection<'_, '_> {
         }
         let replaced;
         let text = if self.options.replace_nonbreaking_spaces && text.contains('\u{a0}') {
+            // Account for literal byte ranges before normalizing the space.
+            if text.len() > 2 && text.len() == range.end() - range.start() {
+                let mut offset = 0;
+                for (index, space) in text.match_indices('\u{a0}') {
+                    let start = range.start() + index;
+                    self.emit(
+                        &text[offset..index],
+                        ByteRange::new(range.start() + offset, start),
+                        collapse,
+                    );
+                    self.emit(" ", ByteRange::new(start, start + space.len()), collapse);
+                    offset = index + space.len();
+                }
+                self.emit(
+                    &text[offset..],
+                    ByteRange::new(range.start() + offset, range.end()),
+                    collapse,
+                );
+                return;
+            }
             replaced = text.replace('\u{a0}', " ");
             &replaced
         } else {
             text
         };
         if !collapse {
-            self.result.extend(self.pending.take());
-            self.result.push(TextSegment::new(text, range));
+            self.append(text, range);
             return;
         }
         let literal = text.len() == range.end() - range.start();
@@ -100,12 +148,11 @@ impl HtmlProjection<'_, '_> {
                 range
             };
             if white {
-                if self.pending.is_none() && !self.result.is_empty() {
+                if self.pending.is_none() && !self.result.is_empty() && !self.after_bullet {
                     self.pending = Some(TextSegment::new(" ", piece));
                 }
             } else {
-                self.result.extend(self.pending.take());
-                self.result.push(TextSegment::new(&text[start..end], piece));
+                self.append(&text[start..end], piece);
             }
             start = end;
         }
@@ -126,20 +173,25 @@ impl HtmlProjection<'_, '_> {
                 }
                 let block = self.rules.blocks.contains(&tag);
                 if tag == "br" || block {
-                    self.boundary(range(start));
+                    self.boundary(range(start), tag == "br");
                 }
                 if tag == "li" && !self.options.list_bullet.is_empty() {
                     self.emit(self.options.list_bullet, range(start), false);
+                    self.after_bullet = true;
                 }
                 self.children(node);
+                if tag == "li" {
+                    self.after_bullet = false;
+                }
                 if block {
                     self.boundary(
                         child(node, &["end_tag"])
                             .map_or_else(|| ByteRange::new(node.end, node.end), range),
+                        false,
                     );
                 }
             }
-            "text" | "whitespace" | "entity" => self.text(node),
+            "text" | "whitespace" | "entity" => self.text(range(node)),
             _ => {}
         }
     }
@@ -151,8 +203,20 @@ impl HtmlProjection<'_, '_> {
         // The native tree omits whitespace trivia that the JavaScript tree
         // exposes as children. Retain its ranges between visible nodes.
         let mut covered_until = node.start;
-        for (child, _) in &node.children {
+        let mut children = node.children.iter().peekable();
+        while let Some((child, _)) = children.next() {
             self.emit_gap_whitespace(covered_until, child.start);
+            // The grammar can end an entity before digits or a long suffix.
+            if self.options.decode_entities
+                && child.term == "entity"
+                && !read(child, self.source).ends_with(';')
+                && let Some((next, _)) =
+                    children.next_if(|(next, _)| next.term == "text" && child.end == next.start)
+            {
+                self.text(ByteRange::new(child.start, next.end));
+                covered_until = next.end;
+                continue;
+            }
             self.visit(child);
             covered_until = covered_until.max(child.end);
         }
@@ -178,11 +242,11 @@ impl HtmlProjection<'_, '_> {
         );
     }
 
-    fn text(&mut self, node: &NativeNode) {
-        let raw = read(node, self.source);
+    fn text(&mut self, span: ByteRange) {
+        let raw = &self.source[span.start()..span.end()];
         let collapse = self.options.collapse_whitespace;
         if !self.options.decode_entities {
-            self.emit(raw, range(node), collapse);
+            self.emit(raw, span, collapse);
             return;
         }
         let mut offset = 0;
@@ -195,20 +259,20 @@ impl HtmlProjection<'_, '_> {
             };
             self.emit(
                 &raw[offset..start],
-                ByteRange::new(node.start + offset, node.start + start),
+                ByteRange::new(span.start() + offset, span.start() + start),
                 collapse,
             );
             offset = start + length;
             search = offset;
             self.emit(
                 &text,
-                ByteRange::new(node.start + start, node.start + offset),
+                ByteRange::new(span.start() + start, span.start() + offset),
                 collapse,
             );
         }
         self.emit(
             &raw[offset..],
-            ByteRange::new(node.start + offset, node.end),
+            ByteRange::new(span.start() + offset, span.end()),
             collapse,
         );
     }
@@ -556,4 +620,167 @@ const fn range(node: &NativeNode) -> ByteRange {
 
 fn read<'a>(node: &NativeNode, source: &'a str) -> &'a str {
     source.get(node.start..node.end).unwrap_or("")
+}
+
+// Native syntax and gap tokens reference their parents in source order.
+// Only descend from the Markdown document, excluding overlapping embeddings.
+pub fn project_markdown(
+    network: &LinkNetwork,
+    source: &str,
+    options: DocumentTextOptions<'_>,
+) -> Vec<TextSegment> {
+    let mut projection = MarkupProjection::new(source, options);
+    let rules = projection.rules;
+    let mut parents = BTreeMap::new();
+    let mut suppressed = Vec::new();
+    let mut marker = None;
+    let mut quote_end = 0;
+    let mut skip_space = None;
+    let mut heading_end = 0;
+    let mut closing = 0;
+    for link in network.links() {
+        let metadata = link.metadata();
+        let Some(span) = metadata.span() else {
+            continue;
+        };
+        let term = metadata.term().unwrap_or_default();
+        if metadata.link_type() == Some(LinkType::Syntax)
+            && term == "document"
+            && metadata.language().is_some_and(|language| {
+                language.eq_ignore_ascii_case("markdown") || language.eq_ignore_ascii_case("md")
+            })
+            && parents.is_empty()
+        {
+            parents.insert(link.id(), (false, false));
+            continue;
+        }
+        let Some(&(inline, labels_only)) = link.references().first().and_then(|id| parents.get(id))
+        else {
+            continue;
+        };
+        if labels_only && !matches!(term, "link_text" | "image_description") {
+            continue;
+        }
+        let range = span.byte_range();
+        let start = range.start();
+        let Some(raw) = source.get(start..range.end()) else {
+            continue;
+        };
+        let collapse = options.collapse_whitespace;
+        if metadata.link_type() == Some(LinkType::Token) {
+            if inline && suppressed.is_empty() {
+                let from =
+                    start + usize::from(skip_space == Some(start) && raw.starts_with([' ', '\t']));
+                let to = if start < heading_end {
+                    range.end().min(closing)
+                } else {
+                    range.end()
+                };
+                if from < to {
+                    projection.emit(&source[from..to], ByteRange::new(from, to), collapse);
+                }
+            }
+            continue;
+        }
+        if metadata.link_type() != Some(LinkType::Syntax) || rules.markdown_hidden.contains(term) {
+            continue;
+        }
+        // Inline parsing can leave a quote continuation or closing heading
+        // sequence as ordinary punctuation. Restrict both to their block.
+        match term {
+            "block_quote" => quote_end = quote_end.max(range.end()),
+            ">" if start < quote_end
+                && source[..start]
+                    .trim_end_matches([' ', '\t'])
+                    .ends_with('\n') =>
+            {
+                skip_space = Some(range.end());
+                continue;
+            }
+            "atx_heading" => {
+                heading_end = range.end();
+                closing = heading_end;
+            }
+            "inline" if start < heading_end => {
+                let trimmed = raw.trim_end_matches([' ', '\t']);
+                let prefix = trimmed.trim_end_matches('#');
+                if prefix.len() < trimmed.len()
+                    && (prefix.is_empty() || prefix.ends_with([' ', '\t']))
+                {
+                    closing = start + prefix.trim_end_matches([' ', '\t']).len();
+                }
+            }
+            _ => {}
+        }
+        if term == "html_tag" {
+            let tag = raw.trim_start_matches('<');
+            let name = tag
+                .trim_start_matches('/')
+                .split([' ', '\t', '\n', '\r', '/', '>'])
+                .next()
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            if rules.hidden.contains(&name) {
+                if !tag.starts_with('/') {
+                    suppressed.push(name);
+                } else if suppressed.last() == Some(&name) {
+                    suppressed.pop();
+                }
+            } else if suppressed.is_empty() && (name == "br" || rules.blocks.contains(&name)) {
+                projection.boundary(range, name == "br");
+            }
+            continue;
+        }
+        if term.starts_with("list_marker_") {
+            marker = Some(range);
+            continue;
+        }
+        let block = rules.markdown_blocks.contains(term);
+        if block && suppressed.is_empty() {
+            projection.boundary(
+                marker.unwrap_or_else(|| ByteRange::new(start, start)),
+                false,
+            );
+            if let Some(bullet) = marker.take() {
+                projection.emit(options.list_bullet, bullet, false);
+            }
+        }
+        match term {
+            "html_block" if suppressed.is_empty() => {
+                for part in project_html(&parse_native("native-html", raw), raw, options) {
+                    let original =
+                        ByteRange::new(start + part.source.start(), start + part.source.end());
+                    projection.emit(&part.text, original, false);
+                }
+            }
+            "hard_line_break" if suppressed.is_empty() => projection.boundary(range, true),
+            "entity_reference" | "numeric_character_reference" if suppressed.is_empty() => {
+                let decoded = options
+                    .decode_entities
+                    .then(|| html_reference(raw, rules))
+                    .flatten()
+                    .filter(|(length, _)| *length == raw.len());
+                projection.emit(
+                    decoded.as_ref().map_or(raw, |(_, text)| text.as_str()),
+                    range,
+                    collapse,
+                );
+            }
+            "backslash_escape" | "uri_autolink" | "email_autolink" if suppressed.is_empty() => {
+                let end = range
+                    .end()
+                    .saturating_sub(usize::from(term != "backslash_escape"));
+                if let Some(text) = source.get(start + 1..end) {
+                    projection.emit(text, ByteRange::new(start + 1, end), collapse);
+                }
+            }
+            _ => {
+                parents.insert(
+                    link.id(),
+                    (inline || block, rules.markdown_labels.contains(term)),
+                );
+            }
+        }
+    }
+    projection.result
 }

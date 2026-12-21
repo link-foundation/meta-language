@@ -26,6 +26,9 @@ write('document-markup-rules',
   + row('notice', quote(`${htmlCopyright}\n\n${htmlTerms}`))
   + row('hidden', 'head script style template')
   + row('blocks', 'address article aside blockquote caption dd details dialog div dl dt fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hgroup hr li main menu nav ol p pre section summary table tbody td th thead tr ul')
+  + row('markdownBlocks', 'inline pipe_table_cell code_fence_content indented_code_block html_block')
+  + row('markdownLabels', 'inline_link full_reference_link collapsed_reference_link shortcut_link image')
+  + row('markdownHidden', 'link_reference_definition emphasis_delimiter code_span_delimiter block_continuation info_string')
   + declarations('entities', entities)
   + declarations('numericReplacements', replacements.map((c, i) => `${i + 128} ${values(c)}`)));
 const glyphs = adobe.filter((line) => /^[^#;]+;[\dA-F ]+$/u.test(line)).map((row) => row.replace(';', ' '));

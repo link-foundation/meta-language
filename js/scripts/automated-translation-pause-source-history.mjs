@@ -141,6 +141,7 @@ const certifiedSourceVersions = new Map([
     '0cf067a2da71ac409d0e1ec7ad75a7cb22adb4e4a81532f28c7e8c04d7d181fe',
     '6150089dbbc8b5227ea4521bc37f8df0670165e06ed8d5b086a0d1d2390dfb52',
     '5bf426dd8cc219b48a38cd86d0e734d4ce9cceb95fb7b1c50eb3c8f90f2d6f6d',
+    '134c35f8d0dcf154d6735d3fa943cacbbdcd04bc6f32cf17326a1dd44883e38a',
   ]],
   ['parity/fixtures/grammar-selection-diagnostic-order.lino', [
     '88f63f235958da792e4be01fd583c73fdcb372e2f22cd183958f4d3a2d25d38a',
@@ -281,6 +282,11 @@ function restoreDocumentTextBatchSource(source, file) {
       break;
     }
     case 'experiments/grammar-outcome-network/native-transport/runner/plan.mjs':
+      if (digest(source) === '7f0013f6795efbc64489c7572c63f56d035a8ea68405dd7a6b63679d15fec2ed') {
+        source = source.replace(/^    \['3\.0\.1',.*\n/mu, '')
+          .replaceAll('2.5.0, 3.0.0 and 3.0.1', '2.5.0 and 3.0.0');
+        assert.equal(digest(source), '5851ab836c8c8d7be330a8c52eb617f2859d8a2097fc789b6e6cc948fff7ef74');
+      }
       if (digest(source) === '5851ab836c8c8d7be330a8c52eb617f2859d8a2097fc789b6e6cc948fff7ef74') {
         source = source.replace(/^    \['3\.0\.0',.*\n/mu, '')
           .replaceAll('2.4.0, 2.5.0 and 3.0.0', '2.4.0 and 2.5.0')
@@ -310,6 +316,10 @@ function restoreDocumentTextBatchSource(source, file) {
       expected = 'a27cef358bbb8c207f271da608f618e3294708953f643bb799bc69b213e3d8c1';
       break;
     case 'experiments/grammar-outcome-network/native-transport/runner/runner.test.mjs':
+      if (digest(source) === '78de92e11e01620705e82d8b6a3c8c163c733bc6865feb5152586eab029200f1') {
+        source = source.replace(/^  const rawStringRelease = [\s\S]*?(?=^  const checkoutManifest =)/mu, '');
+        assert.equal(digest(source), '9b5652d5a8612e59e94e8733b45f10a4bb139fd4dafe8b9516bdb2ce2545cfb4');
+      }
       if (digest(source) === '9b5652d5a8612e59e94e8733b45f10a4bb139fd4dafe8b9516bdb2ce2545cfb4') {
         source = source.replace(/^  const grammarDocumentRelease = [\s\S]*?(?=^  const checkoutManifest =)/mu, '');
         assert.equal(digest(source), 'cf8c01e30fd244b6b2b916792649ca2d282a7051e29fd8a43ee2566d52e18f49');

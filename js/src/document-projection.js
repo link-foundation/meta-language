@@ -1,4 +1,4 @@
-import { markupReader, projectHtml, projectWordprocessingMarkup, readDocumentRelationships } from './document-markup.js';
+import { markupReader, projectHtml, projectMarkdown, projectWordprocessingMarkup, readDocumentRelationships } from './document-markup.js';
 import { readDocumentPackage } from './open-packaging-conventions.js';
 import { readPdfDocumentText } from './pdf-document-text.js';
 import { canonicalProgrammingLanguage, parseProgrammingLanguage } from './programming-language-parser.js';
@@ -170,11 +170,15 @@ export function documentText(network, options) {
   } else {
     const [grammar] = network.parseGrammars();
     const language = grammar && canonicalProgrammingLanguage(grammar.language);
-    if (language !== 'HTML' && language !== 'DOCX') return { text: '', map: [] };
+    if (!['HTML', 'DOCX', 'Markdown'].includes(language)) return { text: '', map: [] };
     const source = network.reconstructText();
     if (language === 'DOCX' && isDocumentPackage(source)) return { text: '', map: [] };
-    const parsed = parseProgrammingLanguage(source, language);
-    segments = language === 'HTML' ? projectHtml(parsed, source, options) : projectWordprocessingMarkup(parsed, source);
+    if (language === 'Markdown') {
+      segments = projectMarkdown(network, source, options);
+    } else {
+      const parsed = parseProgrammingLanguage(source, language);
+      segments = language === 'HTML' ? projectHtml(parsed, source, options) : projectWordprocessingMarkup(parsed, source);
+    }
   }
   let offset = 0;
   const map = [];

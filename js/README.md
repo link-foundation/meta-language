@@ -102,6 +102,38 @@ console.log(network.reconstructText());
 // const newName = call(newName);
 ```
 
+### Read visible text and locate it in the source
+
+```js
+import { LinkNetwork } from 'meta-language';
+
+const source = '<h2>Условия</h2><p>200&nbsp;000 <b>руб.</b></p>';
+const network = LinkNetwork.parse(source, 'HTML');
+const { text, map } = network.visibleText({ nbsp: 'space' });
+// text === 'Условия\n200 000 руб.'
+const start = Buffer.from(text).indexOf('200 000') + 3;
+const span = map.find(({ textStart, textEnd }) => textStart <= start && start < textEnd);
+console.log(Buffer.from(source).subarray(span.sourceStart, span.sourceEnd).toString()); // &nbsp;
+```
+
+Each interval is half-open. Use UTF-8 byte offsets for both strings. A search
+in a JavaScript string returns UTF-16 indices, so convert a prefix with
+`Buffer.byteLength(text.slice(0, index))`. For a match across inline elements,
+select the overlapping intervals separately to preserve intervening tags.
+A decoded entity owns its whole spelling. Inserted separators and bullets
+can point to markup or an empty source interval.
+
+HTML and Markdown default to `blockSeparator: '\n'`, `collapseWhitespace: true`,
+`decodeEntities: true`, `nbsp: 'keep'` and `listBullet: ''`. Set `listBullet: '• '`
+to prefix items. The projection omits comments, scripts, styles and templates.
+Markdown retains link labels, image descriptions and code. The projection
+uses source structure and does not compute CSS visibility.
+
+For files, use `LinkNetwork.parseDocumentBytes(bytes, language).visibleText()`
+with UTF-8 HTML or Markdown, PDF or DOCX. PDF and DOCX have format-specific
+text rules. For compressed text, inspect `span.origin` for the stream or part
+name and decoded byte interval. The source interval covers the encoded payload.
+
 ### Analyze and inflect words
 
 ```js

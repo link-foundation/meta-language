@@ -139,6 +139,7 @@ export const ISSUE_195_SOURCES = Object.freeze({
   pestBuiltInRules: 'https://github.com/link-foundation/meta-language/issues/234',
   grammarSearch: 'https://github.com/link-foundation/meta-language/issues/235',
   runtimeGrammarAvailability: 'https://github.com/link-foundation/meta-language/issues/244',
+  visibleText: 'https://github.com/link-foundation/meta-language/issues/238',
   documentText: 'https://github.com/link-foundation/meta-language/issues/239',
 });
 
@@ -1015,6 +1016,35 @@ function buildDocumentTextRequirements(fixtureCatalog) {
   });
 }
 
+function buildVisibleTextRequirements(fixtureCatalog) {
+  for (const key of ['visible', 'references']) {
+    fixtureCatalog[`document-text:${key}`] = pinnedFixture('parity/fixtures/document-text.lino', key);
+  }
+  const runtimes = ['javascript', 'rust'];
+  const html = { language: 'HTML', version: 'Living Standard', edition: 'WHATWG', aliases: ['html'], extensions: ['.html', '.htm'] };
+  const markdown = { language: 'Markdown', version: '0.5.6', edition: 'Markdown block and inline grammar', aliases: ['markdown', 'md'], extensions: ['.md', '.markdown'] };
+  return [
+    ['REFERENCES', html, 'HTML character references', 'Decode every named HTML reference and numeric references across contiguous grammar leaves, retaining the original bytes.', 'htmlCharacterReferences', 'references'],
+    ['HTML', html, 'inline HTML text', 'Merge inline HTML across formatting and references with configurable block, list and nonbreaking space selection.', 'htmlInlineText'],
+    ['MARKDOWN', markdown, 'visible Markdown text', 'Project Markdown blocks, inline formatting, labels, code, HTML and character references through the document text API.', 'markdownVisibleText'],
+    ['OFFSETS', markdown, 'visible text byte ranges', 'Preserve monotone source byte intervals for Markdown and equivalent HTML including original entity spellings.', 'visibleTextByteRanges'],
+  ].map(([name, scope, construct, expectedBehavior, assertion, key = 'visible']) => {
+    const fixtureId = `document-text:${key}`;
+    const id = `I195-VISIBLE-TEXT-${name}`;
+    return requirement({
+      id, source: ISSUE_195_SOURCES.visibleText, area: 'document-text',
+      scope: { ...scope, construct }, expectedBehavior, requiredRuntimes: runtimes,
+      implementationEntryPoints: {
+        javascript: ['js/src/network.js', 'js/src/document-projection.js', 'js/src/document-markup.js'],
+        rust: ['rust/src/document_projection.rs', 'rust/src/document_markup.rs'],
+      },
+      verifications: runtimes.map(runtime => verification({
+        requirementId: id, runtime, suffix: 'behavior', fixtureIds: [fixtureId], assertions: [assertion],
+      })),
+    });
+  });
+}
+
 function buildJsonRecoveryRequirements(fixtureCatalog) {
   const behaviors = {
     close: 'Close truncated strings and containers at missing delimiters, retaining the available value and reporting incomplete output.',
@@ -1359,6 +1389,7 @@ export async function buildIssue195Manifest(root) {
     ...buildGrammarSearchRequirements(fixtureCatalog),
     ...buildRuntimeGrammarAvailabilityRequirements(fixtureCatalog),
     ...buildDocumentTextRequirements(fixtureCatalog),
+    ...buildVisibleTextRequirements(fixtureCatalog),
   ];
   const consumersByRow = downstreamByRow(parseConsumerMatrix(consumerMatrixText));
   for (const entry of requirements) {

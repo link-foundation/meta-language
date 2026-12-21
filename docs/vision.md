@@ -2025,8 +2025,8 @@ or full grammar coverage. Native execution remains a CI obligation.
 
 ### Document text and source offsets
 
-The Links network exposes the same visible-text projection for HTML, PDF and
-DOCX. JavaScript uses `LinkNetwork.parseDocumentBytes` and `visibleText`.
+The Links network exposes the same visible-text projection for HTML, Markdown,
+PDF and DOCX. JavaScript uses `LinkNetwork.parseDocumentBytes` and `visibleText`.
 Rust uses `LinkNetwork::parse_document_bytes` and `visible_text`.
 Parsing bytes preserves the exact file for reconstruction. The projection
 returns text and an ordered map of half-open UTF-8 output intervals to
@@ -2039,6 +2039,16 @@ WHATWG character references defined in shared Links data. Comments, scripts,
 styles and templates contribute no text. Options control whitespace
 collapsing, character references, nonbreaking spaces, block separators and
 list bullets. Source intervals are monotone in output order.
+
+Markdown uses the linked block and inline syntax to select visible content.
+Shared Links rules identify block boundaries, hidden syntax and link labels.
+The projection retains code, image descriptions and link text, omits link
+destinations and formatting delimiters, and applies the HTML projection to
+raw HTML blocks. Embedded syntax trees do not duplicate visible text. Both
+markup formats use the same options and UTF-8 byte coordinates. A decoded
+reference maps to its full spelling. A normalized literal nonbreaking space
+maps to its original two bytes. An inserted boundary can have a zero-width
+source range.
 
 The PDF concrete tree preserves binary stream data and reports malformed
 syntax on concrete recovery nodes. The projection follows page-tree and
