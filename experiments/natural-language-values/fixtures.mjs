@@ -32,4 +32,10 @@ add('interval', 'English', 'March 2020 – present', 'date-range', { from: '2020
 add('interval', 'English', '2019–2024', 'date-range', { from: '2019', to: '2024' });
 add('ambiguity', 'English', '5-7', 'number-range', { min: 5, max: 7 });
 add('ambiguity', 'English', '5-7', 'date', '--05-07');
+add('duration', 'English', '1.1 years', 'duration', { months: 13.2 });
+add('duration', 'English', 'twenty-five years', 'duration', { months: 300 });
+add('money', 'English', 'two thousand five hundred dollars', 'money', { min: 2500, max: 2500, currency: 'USD' });
+add('money', 'Russian', '0,0000001 млн ₽', 'money', { min: 0.1, max: 0.1, currency: 'RUB' });
+add('interval', 'English', '2019-03 – present', 'date-range', { from: '2019-03', to: 'open' });
+add('digits', 'Spanish', '150.000', 'number', 150000);
 writeProjectData('parity/fixtures/natural-language-values.lino', cases);

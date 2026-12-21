@@ -8,6 +8,8 @@ use serde::Deserialize;
 struct Grammar {
     tokenizer: String,
     currencies: HashSet<String>,
+    #[serde(rename = "commaDecimal")]
+    comma_decimal: HashSet<String>,
     phrases: HashMap<String, char>,
     words: HashMap<String, HashMap<String, (char, String)>>,
     rules: serde_json::Map<String, serde_json::Value>,
@@ -105,7 +107,13 @@ fn numeric(surface: &str, language: &str) -> (char, String) {
     let grouped = parts[0].len() <= 3
         && parts[0] != "0"
         && parts[1].len() == 3
-        && (parts.len() > 2 || separator != if language == "Russian" { ',' } else { '.' });
+        && (parts.len() > 2
+            || separator
+                != if GRAMMAR.comma_decimal.contains(language) {
+                    ','
+                } else {
+                    '.'
+                });
     if !grouped {
         return if parts.len() <= 2 {
             ('N', parts.join("."))
@@ -118,6 +126,13 @@ fn numeric(surface: &str, language: &str) -> (char, String) {
         .map_or((compact.as_str(), String::new()), |(w, f)| {
             (w, format!(".{f}"))
         });
+    if fraction
+        .chars()
+        .skip(1)
+        .any(|digit| !digit.is_ascii_digit())
+    {
+        return ('?', String::new());
+    }
     if whole.split(separator).skip(1).any(|part| part.len() != 3) {
         return ('?', String::new());
     }
@@ -163,25 +178,55 @@ fn tokenize(text: &str, language: &str) -> Vec<Token> {
     tokens
 }
 
-fn quantity(tokens: &[Token]) -> Option<f64> {
-    let mut total = 0.0;
+// Accumulate each cardinal group separately before applying its multiplier.
+// The fractional precision and safe integer ceiling match the JavaScript writer.
+fn scaled_quantity(tokens: &[Token], unit: u128) -> Option<String> {
+    const SCALE: u128 = 1_000_000_000_000_000_000;
+    let mut total = 0_u128;
+    let mut group = 0_u128;
     for token in tokens {
         match token.kind {
-            'S' => {
-                let exponent = if token.value == "1000" { 3 } else { 6 };
-                total = format!("{total}e{exponent}").parse().ok()?;
+            'A' | 'P' => {}
+            'H' => group = group.checked_mul(token.value.parse().ok()?)?,
+            'S' | 'Q' => {
+                total = total.checked_add(group.checked_mul(token.value.parse().ok()?)?)?;
+                group = 0;
             }
-            'H' => total *= 100.0,
-            'A' => {}
-            _ => total += token.value.parse::<f64>().ok()?,
+            _ => {
+                let (whole, fraction) = token.value.split_once('.').unwrap_or((&token.value, ""));
+                if whole.len() > 16 || fraction.len() > 18 {
+                    return None;
+                }
+                group = group.checked_add(format!("{whole}{fraction:0<18}").parse().ok()?)?;
+            }
         }
     }
-    (total <= 9_007_199_254_740_991.0).then_some(total)
+    let amount = total.checked_add(group)?.checked_mul(unit)?;
+    if amount > 9_007_199_254_740_991 * SCALE {
+        return None;
+    }
+    let whole = amount / SCALE;
+    let fraction = format!("{:018}", amount % SCALE);
+    let digits = fraction.trim_end_matches('0');
+    Some(if digits.is_empty() {
+        whole.to_string()
+    } else {
+        format!("{whole}.{digits}")
+    })
+}
+
+fn quantity(tokens: &[Token]) -> Option<String> {
+    scaled_quantity(tokens, 1)
 }
 
 fn date(parts: &[Token]) -> Option<String> {
     let value = if parts.len() == 1 {
         parts[0].value.clone()
+    } else if parts[0].kind == 'Y' {
+        if parts[2].value.len() != 2 {
+            return None;
+        }
+        calendar(&parts[0].value, parts[2].value.parse().ok()?, None)
     } else {
         let month = parts
             .iter()
@@ -226,17 +271,14 @@ fn interpret(action: &str, groups: &[&[Token]], last: &Token, language: &str) ->
             let currency = codes.iter().next()?;
             let min = quantity(groups[1])?;
             let max = if groups[4].is_empty() {
-                min
+                min.clone()
             } else {
                 quantity(groups[4])?
             };
             format!(r#"value:money {{"min":{min},"max":{max},"currency":"{currency}"}}"#)
         }
         "duration" => {
-            let months = quantity(groups[1])? * last.value.parse::<f64>().ok()?;
-            if months > 9_007_199_254_740_991.0 {
-                return None;
-            }
+            let months = scaled_quantity(groups[1], last.value.parse().ok()?)?;
             let comparison = match first.first().map(|token| token.kind) {
                 Some('G') => r#","comparison":">""#,
                 Some('L') => r#","comparison":"<""#,

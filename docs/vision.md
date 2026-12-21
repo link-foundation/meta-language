@@ -1699,7 +1699,10 @@ uses multiple bytes. Productions search independently. For example, both a
 numeric range and a partial calendar date can cover `5-7`. Each reading adds
 a Semantic link whose term is `value:<kind>`, one space and a JSON value.
 Money uses inclusive minimum and maximum amounts and an alphabetic currency
-code. Durations use months and retain explicit comparisons. Date strings keep
+code. Both value actions accumulate cardinal groups and multiply scaled
+integers with 18 fractional places. Inputs with more than 16 whole digits
+or 18 fractional digits and amounts above 9,007,199,254,740,991 are omitted
+instead of rounded. Durations use months and retain explicit comparisons. Date strings keep
 the source precision and open intervals use `open` as the upper endpoint.
 
 The package copies of `natural-language-values.lino` contain the token grammar,

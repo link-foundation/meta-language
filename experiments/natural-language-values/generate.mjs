@@ -14,7 +14,7 @@ common('P', '', '-');
 common('J', '', ',');
 common('F', '', 'from от с');
 common('S', 1000, 'k к тыс тыс. thousand тысячи тысяч тысяча тысячам тысячами тысячах тысячу тысячей');
-common('S', 1000000, 'million millions млн млн. миллион миллиона миллионов миллиону миллионам миллионом миллионами миллионе миллионах');
+common('Q', 1000000, 'million millions млн млн. миллион миллиона миллионов миллиону миллионам миллионом миллионами миллионе миллионах');
 common('O', '', 'present now сегодня');
 for (const [code, signs] of Object.entries({
   USD: '$ dollar dollars', RUB: '₽ руб руб. рубль рублей рубля рублю рублям рублём рублем рублями рубле рублях',
@@ -82,9 +82,11 @@ add('Portuguese', 'U', 12, 'ano anos');
 add('Portuguese', 'U', 1, 'mês meses');
 
 // Rules search independently, including ambiguous readings of the same tokens.
-const small = '(?:TW?|[WE])';
-const count = '(?:[NY]|(?:WH|B)(?:A?' + small + ')?|' + small + ')S?';
-const date = '(?:MNJ?Y|NMY|MY|Y|D)';
+const small = '(?:T(?:P?W)?|[WE])';
+const cardinalGroup = '(?:[NY]|(?:WH|B)(?:A?' + small + ')?|' + small + ')';
+const thousands = cardinalGroup + '(?:S(?:A?' + cardinalGroup + ')?)?';
+const count = '(?:' + cardinalGroup + 'Q(?:A?' + thousands + ')?|' + thousands + ')';
+const date = '(?:MNJ?Y|NMY|MY|YPN|Y|D)';
 const rules = {
   number: '(' + count + ')',
   range: 'F?(' + count + ')[RP](' + count + ')',
@@ -99,6 +101,7 @@ const rules = {
 // A currency can appear on either amount. The action checks agreement.
 const grammar = {
   tokenizer: String.raw`[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{1,2}[.][0-9]{1,2}[.][0-9]{4}|[0-9]{1,3}(?:[   ][0-9]{3})+(?:[.,][0-9]+)?|[0-9]+(?:[.,][0-9]+)*|[нН][.] *[вВ][.]|[рР][уУ][бБ][.]|[тТ][ыЫ][сС][.]|[мМ][лЛ][нН][.]|[\p{L}\p{M}_]+|[^\p{White_Space}]`,
+  commaDecimal: ['Russian', 'French', 'Spanish', 'Portuguese'],
   phrases: { 'more than': 'G', 'less than': 'L', 'настоящее время': 'O', 'н.в.': 'O', 'н. в.': 'O' },
   // Snapshot of ISO 4217 alphabetic codes, including fund and metal codes.
   currencies: 'AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BOV BRL BSD BTN BWP BYN BZD CAD CDF CHE CHF CHW CLF CLP CNY COP COU CRC CUC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MXV MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SLL SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD USN UYI UYU UYW UZS VED VES VND VUV WST XAD XAF XAG XAU XBA XBB XBC XBD XCD XCG XDR XOF XPD XPF XPT XSU XTS XUA XXX YER ZAR ZMW ZWG ZWL'.split(' '),

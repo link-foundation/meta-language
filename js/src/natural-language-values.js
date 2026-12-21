@@ -39,10 +39,11 @@ function numeric(surface, language) {
   const parts = compact.split(/[.,]/u);
   const separator = compact.at(parts[0].length);
   const grouped = parts.length > 1 && parts[0].length <= 3 && parts[0] !== '0'
-    && parts[1].length === 3 && (parts.length > 2 || separator !== (language === 'Russian' ? ',' : '.'));
+    && parts[1].length === 3 && (parts.length > 2 || separator !== (valueGrammar().commaDecimal.includes(language) ? ',' : '.'));
   if (!grouped) return parts.length <= 2 ? ['N', parts.join('.')] : ['?', ''];
   const decimal = compact.lastIndexOf(separator === ',' ? '.' : ',');
   const whole = decimal < 0 ? compact : compact.slice(0, decimal);
+  if (decimal >= 0 && !/^[0-9]+$/u.test(compact.slice(decimal + 1))) return ['?', ''];
   if (whole.split(separator).slice(1).some(part => part.length !== 3)) return ['?', ''];
   return ['N', whole.replaceAll(separator, '') + (decimal < 0 ? '' : '.' + compact.slice(decimal + 1))];
 }
@@ -70,18 +71,35 @@ function tokenize(text, language) {
   return tokens;
 }
 
-function quantity(tokens) {
-  let total = 0;
+// Keep up to 18 fractional places through unit conversion. Only digit strings
+// produced by the tokenizer and the shipped vocabulary reach the JSON writer.
+const scale = 10n ** 18n;
+function quantity(tokens, unit = '1') {
+  let total = 0n;
+  let group = 0n;
   for (const { kind, value } of tokens) {
-    if (kind === 'S') total = Number(total + (value === '1000' ? 'e3' : 'e6'));
-    else if (kind === 'H') total *= 100;
-    else total += Number(value);
+    if (kind === 'A' || kind === 'P') continue;
+    if (kind === 'H') group *= BigInt(value);
+    else if (kind === 'S' || kind === 'Q') {
+      total += group * BigInt(value);
+      group = 0n;
+    } else {
+      const [whole, fraction = ''] = value.split('.');
+      if (whole.length > 16 || fraction.length > 18 || /[^0-9]/u.test(whole + fraction)) return undefined;
+      group += BigInt(whole + fraction.padEnd(18, '0'));
+    }
   }
-  return total;
+  const amount = (total + group) * BigInt(unit);
+  if (amount > BigInt(Number.MAX_SAFE_INTEGER) * scale) return undefined;
+  const fraction = String(amount % scale).padStart(18, '0').replace(/0+$/u, '');
+  return JSON.rawJSON(String(amount / scale) + (fraction ? '.' + fraction : ''));
 }
 
 function date(parts) {
   if (parts.length === 1) return parts[0].value;
+  if (parts[0].kind === 'Y') {
+    return /^[0-9]{2}$/u.test(parts[2].value) ? calendar(parts[0].value, Number(parts[2].value)) : '';
+  }
   const month = parts.find(token => token.kind === 'M').value;
   const day = parts.find(token => token.kind === 'N')?.value;
   if (day !== undefined && !/^[0-9]{1,2}$/u.test(day)) return '';
@@ -100,7 +118,7 @@ function interpret(action, groups, last, language) {
       return ['money', { min, max: fifth.length ? quantity(fifth) : min, currency: [...codes][0] }];
     }
     case 'duration': {
-      const months = quantity(second) * Number(last.value);
+      const months = quantity(second, last.value);
       return ['duration', first.length ? { months, comparison: first[0].kind === 'G' ? '>' : '<' } : { months }];
     }
     case 'date': return ['date', date(first)];
@@ -124,8 +142,8 @@ export function* extractNaturalLanguageValues(text, language) {
       const result = interpret(action, groups, tokens[end - 1], language);
       if (!result) continue;
       const [kind, value] = result;
-      if ([value, ...Object.values(value)].some(item => item === '' ||
-        (typeof item === 'number' && !(item <= Number.MAX_SAFE_INTEGER)))) continue;
+      if (value === undefined || value === '' ||
+        Object.values(value).some(item => item === '' || item === undefined)) continue;
       yield { start: tokens[start].start, end: tokens[end - 1].end, term: 'value:' + kind + ' ' + JSON.stringify(value) };
     }
   }
