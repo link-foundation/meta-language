@@ -2227,6 +2227,7 @@ export function visionEvidenceGroup(requirementId) {
 export const AREA_SPECIFICATIONS = Object.freeze({
   'natural-language-identification': 'natural-language-identification',
   'natural-language-morphology': 'natural-language-morphology',
+  'natural-language-values': 'natural-language-values',
   'controlled-language-checking': 'controlled-language-checking',
   'default-cst': 'concrete-and-abstract-syntax-trees',
   'document-text': 'document-text-and-source-offsets',

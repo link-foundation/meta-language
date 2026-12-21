@@ -1,3 +1,6 @@
+#[path = "natural_language_values.rs"]
+mod values;
+
 use std::sync::OnceLock;
 
 #[cfg(feature = "lindera")]
@@ -125,9 +128,7 @@ pub fn annotate_natural_language(
         detected_language,
         document_span,
     );
-    for (start, end, term) in
-        crate::natural_language_values::extract_natural_language_values(text, declared_language)
-    {
+    for (start, end, term) in values::extract_natural_language_values(text, declared_language) {
         insert_semantic_annotation(
             network,
             region,
