@@ -73,7 +73,7 @@ test('CSharp enclosing pattern contexts retain exact second-run CI trees and sou
 
 test('CSharp current catalog and native profile select their independent list pattern oracles', () => {
   assert.equal(nativeProfileOracleBaseline(fixture.language).grammar.version, '0.23.5');
-  assert.equal(grammarProvenance(fixture.language)[0].version, '0.24.0');
+  assert.equal(grammarProvenance(fixture.language)[0].version, '0.25.0');
   const { source, rows } = fixture.cases.find(({ title }) => title === 'List patterns');
   const current = oracleSnapshot(source, fixture.language);
   assert.equal(current.recovers, false);

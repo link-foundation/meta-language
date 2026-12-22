@@ -230,6 +230,26 @@ export function partitionGroupFiles(files, shard = '1/1') {
   return files.filter((_, offset) => offset % count === index - 1);
 }
 
+// Job 158050399236 spent almost a minute per process decoding the same
+// workflow archives. These read-only history tests can share module caches.
+const workflowHistoryTests = new Set([
+  'dependency-appends', 'generated-owner-history', 'native-coverage-history',
+  'platform-test-deadline', 'raw-contract-partitions', 'raw-oracle-partitions',
+  'raw-planning-deadline', 'rust-shards', 'translation-partition-conservation',
+].map(name => `issue-195-evidence-${name}.test.js`));
+
+export function testBatches(group, files) {
+  const shared = [], isolated = [];
+  for (const file of files) {
+    if (group === 'tooling' && workflowHistoryTests.has(path.basename(file))) shared.push(file);
+    else isolated.push(file);
+  }
+  return [
+    { options: ['--test-concurrency=1'], files: isolated },
+    { options: ['--experimental-test-isolation=none'], files: shared },
+  ].filter(batch => batch.files.length);
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if(process.argv[2]==='--capture-costs'){
     assert.equal(process.argv.length,4);const result=captureMeasuredWorkloadCosts(process.argv[3]);
@@ -253,11 +273,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (mode === '--list') {
       console.log(files.join('\n'));
     } else {
-      const { status, signal } = spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...files], {
-        cwd: packageRoot,
-        stdio: 'inherit',
-      });
-      process.exit(status ?? (signal ? 1 : 0));
+      for (const batch of testBatches(group, files)) {
+        const { status, error, signal } = spawnSync(process.execPath, ['--test', ...batch.options, ...batch.files], {
+          cwd: packageRoot,
+          stdio: 'inherit',
+        });
+        if (error) console.error(error);
+        if (error || signal || status !== 0) process.exitCode = 1;
+      }
     }
   } else {
     console.error(`usage: test-groups.mjs --check | --list GROUP | --run GROUP (groups: ${Object.keys(TEST_GROUPS).join(', ')})`);

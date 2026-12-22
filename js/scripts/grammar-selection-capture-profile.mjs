@@ -24,7 +24,9 @@ export function originalGrammarSelectionCapture(relative,bytes,profile){
   if(['parity/language-grammar-inventory.lino', 'parity/fixtures/default-cst-expected.lino',
     'parity/fixtures/native-default-cst-expected.lino'].includes(relative)){
     const current=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
-    return Buffer.from(restoreDependencyWorkflowSource(current,relative));
+    const restored=Buffer.from(restoreDependencyWorkflowSource(current,relative));
+    if(originals.length===0)return restored;
+    assert.deepEqual(restored,Buffer.from(originals[0].source),relative+': certified capture must match the decorator predecessor');
   }
   if(originals.length===0)return bytes;
   const original=originals[0];

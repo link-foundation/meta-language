@@ -55,6 +55,18 @@ export function checkGrammarContextMetadataPredecessor(file,current,previous) {
     assert.equal(current.cases.length,14);
     for(const [index,row]of inverse.inputs.entries()){
       assert.equal(row.path,previous.inputs[index].path);
+      if(row.path==='parity/fixtures/grammar-attribute-order.lino'){
+        const source=readFileSync(new URL(row.path,root),'utf8');
+        assert.deepEqual(pin(source),{bytes:row.bytes,sha256:row.sha256});
+        const fixture=readStructuredDataLino(source);
+        // Only the new IndexMap applicability row may differ from the original probe input.
+        const expectations=fixture.nativeOrdering.expectations;
+        assert.deepEqual(expectations.map(item=>item.minimum),['2.14.2','2.15.0']);
+        assert.deepEqual(expectations.pop(),JSON.parse(JSON.stringify(expectations[0]).replaceAll('2.14.2','2.15.0')));
+        assert.deepEqual(pin(serializeProjectData(fixture,row.path)),{bytes:previous.inputs[index].bytes,sha256:previous.inputs[index].sha256});
+        Object.assign(row,previous.inputs[index]);
+        continue;
+      }
       if(row.path==='js/src/grammar-runtime.js'){
         const source=readFileSync(new URL(row.path,root),'utf8');
         assert.deepEqual(pin(source),{bytes:row.bytes,sha256:row.sha256});

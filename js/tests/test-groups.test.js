@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
-import { TEST_GROUPS, partitionGroupFiles, partitionMeasuredWorkloads, partitionProblems, partitionTests, testFiles } from '../scripts/test-groups.mjs';
+import { testBatches, TEST_GROUPS, partitionGroupFiles, partitionMeasuredWorkloads, partitionProblems, partitionTests, testFiles } from '../scripts/test-groups.mjs';
 import { readProjectData } from '../scripts/project-data.mjs';
 
 test('CI file partitions preserve every original native, conformance and translation file exactly once', () => {
@@ -43,6 +43,10 @@ test('four tooling shards keep every file while balancing observed whole-file co
   const files = partitionTests(testFiles()).groups.tooling;
   const costs = readProjectData(new URL('../../parity/fixtures/ci-45186623729-tooling-wall-costs.lino', import.meta.url));
   const actual = Array.from({ length: 4 }, (_, index) => partitionGroupFiles(files, `${index + 1}/4`));
+  const batches = actual.flatMap(shard => testBatches('tooling', shard));
+  assert.deepEqual(batches.flatMap(batch => batch.files).sort(), files);
+  assert.equal(batches.filter(batch => batch.options.includes('--experimental-test-isolation=none'))
+    .flatMap(batch => batch.files).length, 9);
   assert.deepEqual(actual.flat().sort(), files);
   const observedCosts = new Map(costs.entries.map(({ file, milliseconds }) => [file.slice('js/tests/'.length), milliseconds]));
   assert.ok(files.filter(file => observedCosts.has(file)).length >= files.length * 0.9);

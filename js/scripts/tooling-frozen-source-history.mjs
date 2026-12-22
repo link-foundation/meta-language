@@ -17,6 +17,7 @@ export const CURRENT_CONVERSATION_SOURCE={path:'js/scripts/issue-195-conversatio
 const policyPath='parity/self-translation/tooling-frozen-source-history.lino';
 const policySha256='8b602ac07193d0e927cb29ec0314f93af9bab6ec592ee5474f875814e3086790';
 const linkStructureClassifierSha256 = new Set([
+  '0267f0b83750d08d4684ce040f75fb0c472117afcfcee91dda6b0da0d65c3e67',
   '85bbd0697872288ce7d0fdb7097334918dda01f0556fc3241893f14974547c87',
   'b8adcba1b1e2c9179edaf301c5054f20e7ec8726775c0c281349c59d5a75a282',
   'b28e98616b706fb2a32ab3220ae867289b254d18c106b27e46935cad496a5486',
