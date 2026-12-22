@@ -208,7 +208,12 @@ test('issue 195 weakening an oracle mapping fails the conformance oracle gate', 
   const changedHost = structuredClone(lock);
   changedHost.grammars.markdown.parserSha256 = '0'.repeat(64);
   assert.match(problemsOf(() => {}, changedHost).join('\n'), /oracle tool .* is not the pinned/u);
-  assert.match(problemsOf(() => {}, { ...lock, treeSitterCli: 'tree-sitter 0.27.3' }).join('\n'), /oracle tool .* is not the pinned/u);
+  // Both patches retain all six CLI parser digests, including the two mixed-language hosts.
+  for (const treeSitterCli of ['tree-sitter 0.27.2', 'tree-sitter 0.27.3']) {
+    assert.deepEqual(problemsOf(() => {}, { ...lock, treeSitterCli }), []);
+    assert.match(problemsOf(() => {}, { ...changedHost, treeSitterCli }).join('\n'), /oracle tool .* is not the pinned/u);
+  }
+  assert.match(problemsOf(() => {}, { ...lock, treeSitterCli: 'tree-sitter 0.27.4' }).join('\n'), /oracle tool .* is not the pinned/u);
   record('weakenedOracleMappingFails', 'issue 195 weakening an oracle mapping fails the conformance oracle gate');
 });
 

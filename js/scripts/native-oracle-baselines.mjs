@@ -10,7 +10,7 @@ export function nativeProfileOracleBaseline(language) {
 /** Historical fixture trees keep their recorded CLI and unchanged grammar parsers. */
 export function fixtureOracleToolMatches(recorded, lock) {
   return recorded === lock.treeSitterCli
-    || (recorded === fixtureOracle.recorded && lock.treeSitterCli === fixtureOracle.active
+    || (recorded === fixtureOracle.recorded && fixtureOracle.active.includes(lock.treeSitterCli)
       && Object.entries(fixtureOracle.parsers).every(([id, digest]) => lock.grammars[id]?.parserSha256 === digest));
 }
 

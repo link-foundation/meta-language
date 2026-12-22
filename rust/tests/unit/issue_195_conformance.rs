@@ -200,7 +200,10 @@ pub(super) fn fixture_oracle_tool_matches(recorded: &Value, lock: &Value) -> boo
     .expect("native oracle baselines Links data");
     let profile = &baseline["fixtureOracle"];
     recorded == &profile["recorded"]
-        && lock["treeSitterCli"] == profile["active"]
+        && profile["active"]
+            .as_array()
+            .expect("reviewed Tree-sitter CLI versions")
+            .contains(&lock["treeSitterCli"])
         && profile["parsers"]
             .as_object()
             .expect("fixture oracle parser identities")
