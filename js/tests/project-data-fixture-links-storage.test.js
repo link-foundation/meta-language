@@ -74,7 +74,7 @@ test('fixture Links data preserves every original ordered decoded baseline', () 
           const inventory = readProjectData(new URL('../../parity/language-grammar-inventory.lino', import.meta.url));
           assert.equal(inventory.languages.find(entry => entry.name === language).builtinGrammar, provider);
           const grammar = inventory.builtinGrammars[provider];
-          const receipt = protectedValue.languages[language].grammars[provider];
+          const receipt = currentValue.languages[language].grammars[provider];
           assert.equal(receipt.version, grammar.version);
           assert.equal(receipt.parserSha256, hash(readFileSync(new URL(grammar.specification, root))));
           continue;

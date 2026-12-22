@@ -7,9 +7,29 @@ import { verifyGitArtifactCertificate } from './git-object-certificate.mjs';
 
 export const ciIntegrationHistoryPath = 'parity/self-translation/ci-integration-source-history.lino';
 export const ciIntegrationParents = Object.freeze({
+  naming: 'ec9f4efb0e9ef936114e09823981352f6db13700',
+  grammarSearch: 'b7b4dd4f2b79ea20a720cc17e04ff73530145f5b',
   dependencies: 'a74478502d3d068c11b474fd7f0917f2103d80d9',
   translationPause: 'dc466d06462e4b22031048e551e15f7f26bef57f',
 });
+export const mainNamingSources = Object.freeze([
+  'js/scripts/generate-grammar-attribute-order-fixtures.mjs',
+  'js/tests/grammar-attribute-order.test.js',
+  'js/tests/dependency-inventory.test.js',
+  'js/scripts/external-grammar-cache.mjs',
+  'js/tests/external-grammar-cache.test.js',
+  'experiments/original-link-complete-table-projection/raw-emission-producer-applicability.mjs',
+  'js/tests/issue-195-evidence-tooling-partitions.test.js',
+  'js/scripts/generate-tooling-frozen-source-history.mjs',
+  'js/tests/issue-195-evidence-tooling-frozen-sources.test.js',
+  'experiments/original-link-complete-table-projection/raw-consuming-emission.test.mjs',
+  'experiments/original-link-complete-table-projection/raw-consuming-emission.mjs',
+  'js/scripts/raw-consuming-snapshot-source-profile.mjs',
+  'js/scripts/generate-own-codebase-baseline-naming-history.mjs',
+  'js/scripts/current-ci-repair-source-history.mjs',
+  'scripts/ci-rocq-toolchain-cache.mjs',
+  'js/tests/ci-rocq-toolchain-cache.test.js',
+]);
 // These existing inventories identify complete source definitions changed by the merge.
 export const ciIntegrationNamingSources = Object.freeze({
   'js/scripts/formal-ai-partition-bundles.mjs': 'B70 physical field source view names',
@@ -31,7 +51,7 @@ export const ciIntegrationNamingSources = Object.freeze({
   'rust/tests/unit/typescript_erasure.rs': 'B70 physical field source view names',
 });
 const root = new URL('../../', import.meta.url);
-const archiveDigest = 'd0d4a5212fe32ed9d8bf5d0297aeb094ecb85f2b219db7e472cb1b650480aeaf';
+const archiveDigest = 'abd2f3b41d56b4e322ab26dca8527280340d898f8243e2dd0a3a2001122e63da';
 const digest = source => createHash('sha256').update(source).digest('hex');
 let archive;
 

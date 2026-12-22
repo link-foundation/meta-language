@@ -426,9 +426,27 @@ jobs:
         run: node js/scripts/external-grammar-cache.mjs --all --materialize
 
       - name: Check grammar-derived default CST expectations
+        id: default-cst
         if: ${{ !cancelled() && matrix.group == 'grammar' }}
         run: npm run check:default-cst
         working-directory: js
+
+      - name: Regenerate stale CST expectations for review
+        if: ${{ !cancelled() && steps.default-cst.outcome == 'failure' }}
+        run: |
+          fixture=parity/fixtures/default-cst-expected.lino
+          cp "$fixture" "$RUNNER_TEMP/original-cst.lino"
+          trap 'cp "$RUNNER_TEMP/original-cst.lino" "$fixture"' EXIT
+          node js/scripts/generate-default-cst-expectations.mjs
+          cp "$fixture" "$RUNNER_TEMP/default-cst-expected.lino"
+
+      - name: Upload regenerated CST expectations
+        if: ${{ !cancelled() && steps.default-cst.outcome == 'failure' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: default-cst-expectations
+          path: ${{ runner.temp }}/default-cst-expected.lino
+          if-no-files-found: error
 
       - name: Check the official links-notation LiNo grammar cases
         if: ${{ !cancelled() && matrix.group == 'grammar' }}

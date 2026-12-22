@@ -8,7 +8,7 @@
 //   segmentation of Intl.Segmenter, grouped by the grammar's lexical classes
 //   (parity/grammars/plain-text.ebnf, parity/grammars/natural-language.ebnf);
 // - LiNo and PDF: hand-written trees for the grammars in
-//   parity/grammars/links-notation-0.22.0.pegjs and parity/grammars/pdf-cos.ebnf,
+//   parity/grammars/links-notation-0.34.0.pegjs and parity/grammars/pdf-cos.ebnf,
 //   whose tokens must tile the source exactly and whose structure must project
 //   to what the official links-notation parser and pdf-lib read from the
 //   positive source, while both oracles reject the recovery source.

@@ -4,16 +4,21 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 import { readBootstrapStructuredDataLino } from '../../scripts/lib/structured-data-bootstrap.mjs';
 import { captureGitArtifactCertificate } from './capture-git-artifact-certificate.mjs';
-import { ciIntegrationHistoryPath, ciIntegrationNamingSources, ciIntegrationParents } from './ci-integration-source-history.mjs';
+import { mainNamingSources, ciIntegrationHistoryPath, ciIntegrationNamingSources, ciIntegrationParents } from './ci-integration-source-history.mjs';
 import { checkProjectData, writeProjectData } from './project-data.mjs';
 
 const root = new URL('../../', import.meta.url);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+const namingArchive = 'parity/naming/array-identity-historical-inventories.lino';
 const histories = {
+  naming: namingArchive,
+  grammarSearch: namingArchive,
   dependencies: 'parity/self-translation/dependency-workflow-source-history.lino',
   translationPause: 'parity/self-translation/automated-translation-pause-source-history.lino',
 };
 const integratedSources = {
+  naming: [],
+  grammarSearch: [],
   dependencies: [
     'js/scripts/program-string-host-registration-history.mjs',
     'parity/self-translation/ascii-text-predicate-rules-native.lino',
@@ -23,6 +28,7 @@ const integratedSources = {
     ...Object.keys(ciIntegrationNamingSources),
   ],
   translationPause: [
+    ...mainNamingSources,
     'experiments/grammar-context-source-metadata/generate.mjs',
     'js/scripts/array-relative-element-history.mjs',
     'js/scripts/grammar-context-metadata-history.mjs',
@@ -42,7 +48,9 @@ for (const [parent, archive] of Object.entries(histories)) {
     const actual = readFileSync(new URL(file, root));
     const current = digest(actual);
     if (!additionalFiles.has(file) && rows.some(row => row.file === file && (row.current ?? row.currentDigest) === current)) continue;
+    if (archive === namingArchive && rows.some(row => row.file === file && row.current.sha256 === current)) continue;
     const { blob, certificate } = captureGitArtifactCertificate(revision, file);
+    if (archive === namingArchive && !rows.some(row => row.file === file && row.current.sha256 === digest(blob))) continue;
     if (blob.equals(actual)) continue;
     const { commitText, trees: ancestry, ...proof } = certificate;
     commits[revision] ??= commitText;

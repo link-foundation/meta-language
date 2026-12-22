@@ -44,7 +44,7 @@ const schedulingDigest=value=>createHash('sha256').update(value).digest('hex');
 
 /** Balance observed durations and estimate changed or unsampled files by size.
  * Timing samples only choose owners. They never establish test completion. */
-export function partitionMeasuredWorkloads(files,count,{readSource,costs,prioritizeUnmeasured=false,retainObservedCost=false,additionalEntries=[]}={}){
+export function partitionMeasuredWorkloads(files,count,{readSource,costs,owners=new Map(),prioritizeUnmeasured=false,retainObservedCost=false,additionalEntries=[]}={}){
  assert.ok(Number.isSafeInteger(count)&&count>0&&count<=files.length);
  assert.equal(new Set(files).size,files.length,'workload source identities are unique');
  const measured=costs??readProjectData(schedulingFile);
@@ -77,7 +77,20 @@ export function partitionMeasuredWorkloads(files,count,{readSource,costs,priorit
   return right.milliseconds - left.milliseconds || left.file.localeCompare(right.file);
  });
  const loads=Array(count).fill(0),shards=Array.from({length:count},()=>[]);
- for(const row of workloads){const owner=loads.indexOf(Math.min(...loads));loads[owner]+=row.milliseconds;shards[owner].push(row.file);}
+ // Charge fixed workloads first so the remaining files balance their costs.
+ for (const {file, milliseconds} of workloads) {
+  if (!owners.has(file)) continue;
+  const owner = owners.get(file) - 1;
+  assert.ok(Number.isInteger(owner) && owner >= 0 && owner < count);
+  loads[owner] += milliseconds;
+  shards[owner].push(file);
+ }
+ for (const {file, milliseconds} of workloads) {
+  if (owners.has(file)) continue;
+  const owner = loads.indexOf(Math.min(...loads));
+  loads[owner] += milliseconds;
+  shards[owner].push(file);
+ }
  assert.deepEqual(shards.flat().sort(),[...files].sort(),'every entire workload has exactly one owner');
  return shards.map(shard=>shard.sort());
 }
@@ -205,12 +218,13 @@ export function partitionGroupFiles(files, shard = '1/1') {
     const measured = preservePauseOwners ? established : files;
     const partitions = partitionMeasuredWorkloads(measured.map(file => `js/tests/${file}`), count, {
       costs, prioritizeUnmeasured: true, retainObservedCost: true,
+      owners: preservePauseOwners ? new Map([...establishedToolingOwners].map(([file, owner]) => [`js/tests/${file}`, owner])) : undefined,
     });
     const selected = partitions[index - 1].map(file => file.slice('js/tests/'.length));
     if (!preservePauseOwners) return selected;
     return [
-      ...selected.filter(file => !establishedToolingOwners.has(file)),
-      ...files.filter(file => (toolingPauseTests.get(file) ?? establishedToolingOwners.get(file)) === index),
+      ...selected,
+      ...files.filter(file => toolingPauseTests.get(file) === index),
     ].sort();
   }
   return files.filter((_, offset) => offset % count === index - 1);
