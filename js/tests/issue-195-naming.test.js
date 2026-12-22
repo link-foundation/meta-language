@@ -24,7 +24,9 @@ import {
 } from '../scripts/issue-195-naming.mjs';
 import { nativeLintCaptureSources, nativeRepairNamingSources, restoreAutomatedTranslationPauseSource } from '../scripts/automated-translation-pause-source-history.mjs';
 import { recordIssue195Observations } from './support/issue-195-observations.js';
-import { extractOwnCodebaseHistoricalNames, readOwnCodebaseHistoricalNamingPolicy } from '../scripts/own-codebase-baseline-naming-history.mjs';
+import { ciIntegrationHistoryPath, ciIntegrationParents, restoreCiIntegrationSource } from '../scripts/ci-integration-source-history.mjs';
+import { dependencyWorkflowHistoryPath, restoreDependencyWorkflowSource } from '../scripts/dependency-workflow-source-history.mjs';
+import { restoreNamingSource, extractOwnCodebaseHistoricalNames, readOwnCodebaseHistoricalNamingPolicy } from '../scripts/own-codebase-baseline-naming-history.mjs';
 import { readProjectData } from '../scripts/project-data.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -186,13 +188,17 @@ test('the normal naming source profile retains every actual current name and bot
   const policy = readOwnCodebaseHistoricalNamingPolicy();
   assert.equal(policy.views.length, 2);
   assert.equal(historicalNames.slice(0,2).length,2,'both original certified owners remain first');
+  const dependencyNames = historicalNames.filter(row => row.sourceView.archive === dependencyWorkflowHistoryPath);
+  assert.ok(dependencyNames.length > 0);
   const precedingCount = 2 + policy.additionalSourceViews.views.reduce((count, view) => count + view.names.length, 0);
   const precedingNames = historicalNames.slice(0, precedingCount);
-  const remainingNames = historicalNames.slice(precedingCount);
+  const integrationNames = historicalNames.filter(row => row.sourceView.archive === ciIntegrationHistoryPath);
+  assert.ok(integrationNames.length > 0);
+  const remainingNames = historicalNames.slice(precedingCount + dependencyNames.length, historicalNames.length - integrationNames.length);
   const releaseRevision = '8fd7c884ecf8467fd85b6fd8b7db465b0e9b0a18';
   const releaseNames = remainingNames.filter(({ sourceView }) => sourceView.revision === releaseRevision);
-  // The combined binding registry recognizes the same identities in both
-  // release source bodies. Verify the archived names and their current owners.
+  // The 3.2.0 release profile changed the complete fixture source bytes.
+  // Check all five original identities against the authenticated release.
   for (const [file, names] of [
     ['js/scripts/generate-modern-javascript-array-parity-fixtures.mjs', [
       'build retained modern array parity fixture with array classification reference identity and binding identifier model source',
@@ -213,7 +219,7 @@ test('the normal naming source profile retains every actual current name and bot
     const originalNames = new Set(entry.extract(original, file));
     for (const name of names) {
       assert.ok(originalNames.has(name), name);
-      assert.ok(currentNames.some((row) => row.inventory === inventory && row.file === file
+      assert.ok(releaseNames.some((row) => row.inventory === inventory && row.file === file
         && row.name === name && row.record === entry.recordOf(name)), name);
     }
   }
@@ -223,18 +229,26 @@ test('the normal naming source profile retains every actual current name and bot
   const repairedNames = remainingNames.filter(({ file }) => nativeRepairNamingSources.includes(file));
   const lintCaptureNames = remainingNames.filter(({ file }) => nativeLintCaptureSources.includes(file));
   assert.equal(precedingNames.length, precedingCount);
-  assert.equal(pauseNames.length, 68, 'every pre-pause source owner remains present');
+  const originalPauseNames = pauseNames.filter(({ inventory, file, name }) => {
+    const entry = NAME_INVENTORIES.find(candidate => candidate.inventory === inventory && candidate.files.includes(file));
+    const checkout = readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
+    const parent = restoreCiIntegrationSource(checkout, file, 'translationPause');
+    return !entry.extract(parent, file).includes(name);
+  });
+  assert.equal(originalPauseNames.length, 68, 'every certified pre-pause source owner remains present');
   assert.ok(repairedNames.length >= 327, 'all replaced naming witnesses have a certified source view');
   assert.deepEqual([...new Set(repairedNames.map(({ file }) => file))].sort(), [...nativeRepairNamingSources].sort());
   assert.equal(lintCaptureNames.length, 17, 'every naming witness from the three lint captures remains present');
   assert.deepEqual([...new Set(lintCaptureNames.map(({ file }) => file))].sort(), [...nativeLintCaptureSources].sort());
-  assert.equal(releaseNames.length, 0, 'the release source names are covered by the current inventory');
+  assert.equal(releaseNames.length, 5, 'all original release definitions retain their identities');
+  assert.deepEqual(historicalNames, [...precedingNames, ...dependencyNames, ...remainingNames, ...integrationNames]);
   assert.deepEqual(remainingNames, [...pauseNames, ...repairedNames, ...lintCaptureNames, ...releaseNames], 'native repair, lint capture and release source views are appended');
   assert.deepEqual(repository.names, [...currentNames, ...historicalNames]);
   assert.deepEqual(repository.names.slice(0, currentNames.length), currentNames);
   for (const view of policy.views) {
-    const actual = readFileSync(new URL(`../../${view.file}`, import.meta.url));
-    assert.equal(actual.length, view.current.bytes);
+    const checkout = readFileSync(new URL(`../../${view.file}`, import.meta.url), 'utf8');
+    const actual = restoreNamingSource(checkout, view.file, view.current);
+    assert.equal(Buffer.byteLength(actual), view.current.bytes);
     assert.equal(createHash('sha256').update(actual).digest('hex'), view.current.sha256,
       `${view.file} retains its complete independently pinned actual current source`);
     const rows = precedingNames.filter((row) => row.inventory === view.inventory && row.file === view.file);
@@ -254,6 +268,36 @@ test('the normal naming source profile retains every actual current name and bot
     const rows=precedingNames.filter(row=>row.inventory===view.inventory&&row.file===view.file&&row.sourceView.revision===view.revision);
     assert.deepEqual(rows.map(({name,record})=>({name,record})),view.names);
     for(const row of rows){assert.equal(row.sourceView.revision,view.revision);assert.equal(row.sourceView.sha256,source.predecessor.sha256);assert.equal(row.sourceView.bytes,source.predecessor.bytes);}
+  }
+  for (const row of dependencyNames) {
+    const current = readFileSync(new URL(`../../${row.file}`, import.meta.url), 'utf8');
+    const predecessor = restoreDependencyWorkflowSource(current, row.file);
+    const entry = NAME_INVENTORIES.find(entry => entry.inventory === row.inventory);
+    assert.notEqual(predecessor, current);
+    assert.ok(entry.extract(predecessor, row.file).includes(row.name));
+    assert.equal(entry.extract(current, row.file).includes(row.name), false);
+    assert.equal(entry.recordOf(row.name), row.record);
+    assert.equal(restoreDependencyWorkflowSource(current + '\n# unknown edit', row.file), current + '\n# unknown edit');
+  }
+  const rawProfileSource = 'experiments/original-link-complete-table-projection/raw-native-observations.mjs';
+  const rawProfileRecord = 'repository.read-selected-raw-emission-profile';
+  const rawProfileName = 'read selected raw emission profile';
+  assert.ok(dependencyNames.some(row => row.file === rawProfileSource && row.record === rawProfileRecord &&
+    row.name === rawProfileName && row.inventory === `B64 authenticated raw emission source names for ${rawProfileSource}`));
+  assert.ok(currentNames.some(row => row.file === rawProfileSource && row.record === rawProfileRecord &&
+    row.name === rawProfileName && row.inventory === `B70 physical field source view names for ${rawProfileSource}`));
+  for (const {file, inventory, name, record, sourceView} of integrationNames) {
+    const current = readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
+    const parent = ['dependencies', 'translationPause'].find(key => ciIntegrationParents[key] === sourceView.revision);
+    assert.ok(parent, file);
+    const original = restoreCiIntegrationSource(current, file, parent);
+    const entry = NAME_INVENTORIES.find(item => item.inventory === inventory && item.files.includes(file));
+    assert.notEqual(original, current);
+    assert.equal(sourceView.sha256, createHash('sha256').update(original).digest('hex'));
+    assert.equal(sourceView.bytes, Buffer.byteLength(original));
+    assert.ok(entry.extract(original, file).includes(name));
+    assert.equal(entry.extract(current, file).includes(name), false);
+    assert.equal(entry.recordOf(name), record);
   }
   for (const rows of Map.groupBy(remainingNames, ({ inventory }) => inventory).values()) {
     const [{ inventory, file, sourceView }] = rows;
