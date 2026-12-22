@@ -81,6 +81,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+
+## [3.2.0] - 2026-12-22
+
+### Added
+- Natural-language parses now annotate numbers, money, durations, dates and ranges with normalized values and exact UTF-8 source spans in JavaScript and Rust.
+
 ## [3.1.0] - 2026-12-21
 
 ### Added
