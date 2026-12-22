@@ -36,9 +36,17 @@ export function releaseIdentity({ packageJson, packageLock, cargoManifest, env, 
 }
 
 async function registryJson(url, { fetchImpl, allowAbsent = false }) {
-  const response = await fetchImpl(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15_000) });
+  const response = await fetchImpl(url, {
+    headers: {
+      Accept: 'application/json',
+      'User-Agent': 'meta-language release verification (https://github.com/link-foundation/meta-language)',
+    },
+    signal: AbortSignal.timeout(15_000),
+  });
   if (allowAbsent && response.status === 404) return null;
-  if (!response.ok) throw new Error(`${url} lookup failed (HTTP ${response.status}); publication was not attempted`);
+  if (!response.ok) {
+    throw new Error(`${url} lookup failed (HTTP ${response.status}). Verify registry access before retrying this release tag.`);
+  }
   try {
     const data = await response.json();
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('invalid metadata object');

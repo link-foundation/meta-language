@@ -8,8 +8,9 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use super::pest_built_ins::{INPUT_START_FORM, PestRuleExpressions, non_atomic_body};
 use crate::grammar::inference::eval::MembershipOracle;
-use crate::grammar::{CharClassItem, Grammar, GrammarExpr};
+use crate::grammar::{CharClassItem, Grammar, GrammarExpr, GrammarFormat};
 use crate::line_index::LineIndex;
 use crate::{
     ByteRange, LanguageParser, LinkFlags, LinkId, LinkMetadata, LinkNetwork, LinkType,
@@ -42,6 +43,7 @@ const EXPR_NOT: &str = "grammar::runtime::expression::negative-predicate";
 pub struct GrammarParser {
     grammar: Grammar,
     diagnostics: Vec<String>,
+    pest_rules: Option<PestRuleExpressions>,
 }
 
 impl GrammarParser {
@@ -53,9 +55,13 @@ impl GrammarParser {
     #[must_use]
     pub fn new(grammar: Grammar) -> Self {
         let diagnostics = validate_grammar(&grammar);
+        let pest_rules = (diagnostics.is_empty()
+            && grammar.source_format() == Some(GrammarFormat::Peg))
+        .then(|| grammar.pest_rule_expressions());
         Self {
             grammar,
             diagnostics,
+            pest_rules,
         }
     }
 
@@ -85,7 +91,7 @@ impl GrammarParser {
             return None;
         }
 
-        RuntimeMatcher::new(&self.grammar, text)
+        RuntimeMatcher::new(&self.grammar, text, self.pest_rules.as_ref())
             .parse_full()
             .ok()
             .flatten()
@@ -167,7 +173,11 @@ fn validate_grammar(grammar: &Grammar) -> Vec<String> {
     );
     // The feature union forms run in `feature_runtime::compile_grammar`.
     for rule in grammar.rules() {
-        if let Some(feature) = rule.expr().first_feature() {
+        let mut expression = rule.expr();
+        if grammar.source_format() == Some(GrammarFormat::Peg) {
+            expression = non_atomic_body(expression).unwrap_or(expression);
+        }
+        if let Some(feature) = expression.first_feature() {
             diagnostics.push(format!(
                 "rule `{}` uses the feature union form `{}`; the grammar executor runs it",
                 rule.name(),
@@ -181,15 +191,21 @@ fn validate_grammar(grammar: &Grammar) -> Vec<String> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct RuntimeMatcher<'grammar, 'text> {
     grammar: &'grammar Grammar,
+    pest_rules: Option<&'grammar PestRuleExpressions>,
     text: &'text str,
     memo: HashMap<(String, usize), Option<ParseNode>>,
     active: HashSet<(String, usize)>,
 }
 
 impl<'grammar, 'text> RuntimeMatcher<'grammar, 'text> {
-    fn new(grammar: &'grammar Grammar, text: &'text str) -> Self {
+    fn new(
+        grammar: &'grammar Grammar,
+        text: &'text str,
+        pest_rules: Option<&'grammar PestRuleExpressions>,
+    ) -> Self {
         Self {
             grammar,
+            pest_rules,
             text,
             memo: HashMap::new(),
             active: HashSet::new(),
@@ -218,17 +234,27 @@ impl<'grammar, 'text> RuntimeMatcher<'grammar, 'text> {
             return Err(MatchError::LeftRecursive);
         }
 
-        let Some(rule) = self.grammar.rule(name) else {
+        let rule = if let Some(rules) = self.pest_rules {
+            rules
+                .get(name)
+                .map(|(original, body)| (original.as_str(), body))
+        } else {
+            self.grammar
+                .rule(name)
+                .map(|rule| (rule.name(), rule.expr()))
+        };
+        let Some((original, expression)) = rule else {
             return Ok(None);
         };
 
         self.active.insert(key.clone());
-        let result = self.match_expr(rule.expr(), position);
+        let result = self.match_expr(expression, position);
         self.active.remove(&key);
 
         let child = result?;
-        let node = child
-            .map(|child| ParseNode::structural(rule_term(name), position, child.end, vec![child]));
+        let node = child.map(|child| {
+            ParseNode::structural(rule_term(original), position, child.end, vec![child])
+        });
         self.memo.insert(key, node.clone());
         Ok(node)
     }
@@ -243,6 +269,12 @@ impl<'grammar, 'text> RuntimeMatcher<'grammar, 'text> {
         }
 
         match expr {
+            GrammarExpr::Feature(form)
+                if self.pest_rules.is_some() && form.head() == INPUT_START_FORM =>
+            {
+                Ok((position == 0)
+                    .then(|| ParseNode::structural(EXPR_AND, position, position, Vec::new())))
+            }
             GrammarExpr::Feature(_) => Ok(None),
             GrammarExpr::Empty => Ok(Some(ParseNode::structural(
                 EXPR_EMPTY,
@@ -269,8 +301,17 @@ impl<'grammar, 'text> RuntimeMatcher<'grammar, 'text> {
                 .map(|(_value, next)| ParseNode::token(EXPR_ANY_CHAR, position, next))),
             GrammarExpr::NonTerminal(name) => {
                 let child = self.match_rule(name, position)?;
+                let original = self
+                    .pest_rules
+                    .and_then(|rules| rules.get(name))
+                    .map_or(name.as_str(), |(original, _)| original.as_str());
                 Ok(child.map(|child| {
-                    ParseNode::structural(non_terminal_term(name), position, child.end, vec![child])
+                    ParseNode::structural(
+                        non_terminal_term(original),
+                        position,
+                        child.end,
+                        vec![child],
+                    )
                 }))
             }
             GrammarExpr::Choice {

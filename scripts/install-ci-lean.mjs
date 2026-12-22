@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 // CI fallback for an unavailable release.lean-lang.org index. The exact
 // official GitHub release and its published SHA-256 remain pinned:
-// https://github.com/leanprover/lean4/releases/tag/v4.36.0
+// https://github.com/leanprover/lean4/releases/tag/v4.37.1
 import {spawnSync} from 'node:child_process';
 import {mkdtempSync,rmSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-export const LEAN_RELEASE_VERSION='4.36.0';
-export const LEAN_RELEASE_SHA256='2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb';
+export const LEAN_RELEASE_VERSION='4.37.1';
+export const LEAN_RELEASE_SHA256='dd354d8f12414de3ca9c53290c70c38f4272bd6d6c9b659da24fd3438873bea1';
 const releaseChecksums = new Map([
+ ['4.36.0', '2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb'],
  ['4.34.1', '47bf4bbd78f70c2e9670598ab7124d92b6efb7330ff33e5fbb4030f6fd72e4e4'],
  [LEAN_RELEASE_VERSION, LEAN_RELEASE_SHA256],
 ]);

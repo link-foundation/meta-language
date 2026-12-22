@@ -42,6 +42,39 @@ full delivery checklist and remaining fallback paths are tracked in
 
 ## Usage
 
+### Parse from a Git checkout
+
+From the repository root, install the JavaScript dependencies and provision the
+pinned grammar binaries before parsing languages such as Markdown, YAML, and Kotlin.
+
+```bash
+cd js
+npm ci --omit=dev --ignore-scripts
+npm run provision:grammars
+```
+
+The command downloads and verifies the runtime binaries from public URLs and
+stores them in Git-ignored paths. It can reuse a verified cache on later runs.
+Release tarballs include the binaries for offline parsing.
+
+Use `checkLanguageAvailability` with a catalog name or alias before accepting a
+document. It reports grammar components that are missing, unreadable, or fail
+the pinned digest check. For a list of unavailable languages in this process:
+
+```js
+import { LANGUAGE_CATALOG, checkLanguageAvailability } from './src/index.js';
+
+const unavailable = LANGUAGE_CATALOG.languages
+  .map(({ name }) => checkLanguageAvailability(name))
+  .filter(({ available }) => !available);
+console.log(unavailable);
+```
+
+The query checks the default grammar for each language. Query the language of
+any separately selected embedded region as well.
+
+### Parse an installed package
+
 ```js
 import {
   LinkNetwork,
@@ -69,6 +102,117 @@ console.log(network.reconstructText());
 // const newName = call(newName);
 ```
 
+### Read visible text and locate it in the source
+
+```js
+import { LinkNetwork } from 'meta-language';
+
+const source = '<h2>Условия</h2><p>200&nbsp;000 <b>руб.</b></p>';
+const network = LinkNetwork.parse(source, 'HTML');
+const { text, map } = network.visibleText({ nbsp: 'space' });
+// text === 'Условия\n200 000 руб.'
+const start = Buffer.from(text).indexOf('200 000') + 3;
+const span = map.find(({ textStart, textEnd }) => textStart <= start && start < textEnd);
+console.log(Buffer.from(source).subarray(span.sourceStart, span.sourceEnd).toString()); // &nbsp;
+```
+
+Each interval is half-open. Use UTF-8 byte offsets for both strings. A search
+in a JavaScript string returns UTF-16 indices, so convert a prefix with
+`Buffer.byteLength(text.slice(0, index))`. For a match across inline elements,
+select the overlapping intervals separately to preserve intervening tags.
+A decoded entity owns its whole spelling. Inserted separators and bullets
+can point to markup or an empty source interval.
+
+HTML and Markdown default to `blockSeparator: '\n'`, `collapseWhitespace: true`,
+`decodeEntities: true`, `nbsp: 'keep'` and `listBullet: ''`. Set `listBullet: '• '`
+to prefix items. The projection omits comments, scripts, styles and templates.
+Markdown retains link labels, image descriptions and code. The projection
+uses source structure and does not compute CSS visibility.
+
+For files, use `LinkNetwork.parseDocumentBytes(bytes, language).visibleText()`
+with UTF-8 HTML or Markdown, PDF or DOCX. PDF and DOCX have format-specific
+text rules. For compressed text, inspect `span.origin` for the stream or part
+name and decoded byte interval. The source interval covers the encoded payload.
+
+### Analyze and inflect words
+
+```js
+import { agreeWithNumber, analyzeMorphology, inflect } from 'meta-language';
+
+const readings = analyzeMorphology('сервисы', 'ru');
+const instrumental = inflect('сервис', { Case: 'Ins', Number: 'Plur' }, 'ru');
+const quantity = agreeWithNumber('год', 5, 'ru');
+// instrumental is 'сервисами' and quantity is 'лет'.
+```
+
+Natural-language parses attach the same readings to the original word spans.
+See the [morphology example](../examples/natural-language-morphology.mjs) for
+an end-to-end Russian parse.
+
+### Recover malformed JSON
+
+```js
+import { recoverJson } from 'meta-language';
+
+const result = recoverJson('{"status":"met"', {
+  allow: ['closeOpenContainers'],
+  schema: { required: ['status', 'evidence'] },
+});
+// result.text is '{"status":"met"}' and result.complete is false.
+// result.issues identifies the missing property at '/evidence'.
+```
+
+All six repairs are enabled by default. An empty `allow` array gives
+diagnostics without edits. Each edit gives a half-open span in the original
+UTF-8 bytes and includes the removed and inserted text. On unrecovered syntax,
+the report preserves the input, returns a null value and gives its location
+in `issues`.
+
+## Identify a natural language
+
+```js
+import { identifyLanguage } from 'meta-language';
+
+const { language, candidates, spans } = identifyLanguage(
+  'Hawaii is a state. Привет как дела!',
+  { threshold: 0.1 },
+);
+```
+
+`language` is the verdict or `null` for unknown. `candidates` ranks language
+names with heuristic confidence scores from zero to one. `spans` reports the
+same fields for each script run, with half-open UTF-8 byte offsets `start` and
+`end`. The inclusive threshold defaults to `0.1` and must be in `[0, 1]`.
+Runs with fewer than three letters such as `Да` are unknown when they require
+trigram evidence. Han and Bengali can be recognized by script alone. The
+complete scoring and sampling policy is in the [vision](../docs/vision.md#natural-language-identification).
+
+## Check controlled language
+
+```js
+import { checkControlledLanguage, loadControlledLanguageProfile } from 'meta-language';
+
+const profile = loadControlledLanguageProfile('ru');
+const findings = checkControlledLanguage(
+  'Кандидат обладает релевантным опытом, который был получен в ходе реализации проектов',
+  profile,
+);
+// forbidden-word at bytes 34–56, with replacement «нужным»
+// active-voice at bytes 86–107, with guidance to use the active voice
+```
+
+The English (`en`) and Russian (`ru`) profiles provide example vocabularies and
+configurable writing rules. To use your own vocabulary, pass a profile object
+or load one from Links Notation with `parseControlledLanguageProfile`. Use
+`checkControlledLanguageWithMorphology` to supply contextual readings, with
+one array of analyses for each word in the sentence. An empty array uses the
+profile's readings for that word.
+
+Each finding has a rule ID, half-open UTF-8 byte offsets, a message, and a
+replacement when the profile supplies one. A CI check can fail when the
+returned array is nonempty. The [vision](../docs/vision.md#controlled-language-checking)
+describes the rule model.
+
 ## Command line
 
 The package installs a `meta-language` command whose `grammar` subcommand
@@ -88,10 +232,14 @@ The same commands are available as a library through `runGrammarCommand(args,
 `grammarEmitter`, `validateGrammar`, `renderNativeGrammar` and
 `parseNativeGrammar`. `meta-language grammar help` lists every command.
 
+`renderGrammarLinks` writes indented Links under one `grammar-document:` root.
+`parseGrammarLinks` accepts both that document and flat records. For older
+readers, use `renderFlatGrammarLinks` or `renderGrammarLinks(grammar, { flat: true })`.
+
 `checkGrammarReverseConversion(source, { importGrammar, emitGrammar, accepts,
 rejects })` checks the cycle source grammar -> native links -> exported grammar
 -> native links. The emitter only sees the grammar read back from
-`renderGrammarLinks`, and the re-imported export must keep every rule, kind,
+`renderFlatGrammarLinks`, and the re-imported export must keep every rule, kind,
 definition and documentation comment and give the same answers on the accept
 and reject samples. For an exact copy of the source, `importGrammarLossless(source,
 format)` also returns a layout (definition texts, comments and spacing) that
@@ -145,3 +293,22 @@ npm test
 npm run check:parity
 npm pack --dry-run
 ```
+
+### Read normalized values
+
+```js
+import { LinkNetwork, LinkType } from 'meta-language';
+
+const network = LinkNetwork.parse('Опыт — 3,5 года', 'Russian');
+for (const link of network.links()) {
+  const { linkType, term, span } = link.metadata();
+  if (linkType === LinkType.Semantic && term?.startsWith('value:')) {
+    const split = term.indexOf(' ');
+    console.log(term.slice(6, split), JSON.parse(term.slice(split + 1)), span.byteRange);
+  }
+}
+```
+
+The duration covers `3,5 года` and contains `{"months":42}`. The number
+`3,5` also has a reading. Byte ranges are half-open UTF-8 offsets.
+Keep all readings for a span when the source is ambiguous.

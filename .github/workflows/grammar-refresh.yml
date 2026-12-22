@@ -1,0 +1,41 @@
+name: Rebuild updated grammar assets
+on:
+  pull_request:
+    paths:
+      - .github/workflows/grammar-refresh.yml
+      - rust/Cargo.lock
+      - js/scripts/build-web-tree-sitter-runtime.mjs
+permissions:
+  contents: read
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.1
+      - run: npm ci --prefix js --ignore-scripts
+      - name: Reproduce the upstream WebAssembly binary and apply the UTF-8 patch
+        run: node js/scripts/build-web-tree-sitter-runtime.mjs
+      - name: Generate the updated grammar assets from locked crates
+        if: ${{ !cancelled() }}
+        run: |
+          cargo fetch --locked --manifest-path rust/Cargo.toml
+          npm install --prefix "$RUNNER_TEMP/cli" tree-sitter-cli@0.27.3
+          export TREE_SITTER_CLI="$RUNNER_TEMP/cli/node_modules/.bin/tree-sitter"
+          node js/scripts/build-vendored-grammars.mjs --jobs 1 --only csharp,erlang,matlab,perl,scala --refresh-external-assets
+      - name: Collect generated changes for review
+        if: ${{ !cancelled() }}
+        run: |
+          git diff --binary -- js/oracles/grammars js/src/vendor parity/grammars/external-assets.lino rust/src/data/grammar-lock.lino > grammar-assets.patch
+          test -s grammar-assets.patch
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: grammar-assets
+          path: grammar-assets.patch
+          if-no-files-found: error

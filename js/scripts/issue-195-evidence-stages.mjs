@@ -23,7 +23,7 @@ export const RUNTIMES = Object.freeze(['javascript', 'rust']);
 export const NATIVE_TARGETS = Object.freeze(['JavaScript', 'Rust', 'Lean', 'Rocq']);
 
 /** The toolchain versions used by the post-merge report. */
-export const DECLARED_TOOLCHAINS = Object.freeze({ rustc: '1.100.0', lean: '4.36.0', rocq: '9.3' });
+export const DECLARED_TOOLCHAINS = Object.freeze({ rustc: '1.100.1', lean: '4.37.1', rocq: '9.3' });
 const NATIVE_EVIDENCE_TOOLCHAINS = Object.freeze({ ...DECLARED_TOOLCHAINS, rustc: '1.99.1' });
 
 const NATIVE_TOOLS = Object.freeze({ JavaScript: 'node', Rust: 'rustc', Lean: 'lean', Rocq: 'rocq' });

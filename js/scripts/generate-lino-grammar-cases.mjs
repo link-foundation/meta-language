@@ -36,6 +36,11 @@ const { version } = createRequire(import.meta.url)('links-notation/package.json'
 const staircase = (count) => `${Array.from({ length: count }, (_, depth) => `${' '.repeat(depth)}a`).join('\n')}\n`;
 
 const HAND_WRITTEN = [
+  '(outer\n  (inner a\n    b)\n  c)\n', '(outer\n  (inner a\n    b\n  )\n  c\n)\n',
+  // Links Notation 0.33 and 0.34 distinguish indentation from inline tabs.
+  'url: "https://example.org/a:b"\n', 'url: https://example.org/a:b\n',
+  '(parent\n  child)\n', '(parent\n  child\n)\n', '(\nparent\n  child)\n',
+  'model:\n  tokens\n    value\n', 'model:\n \ttokens\n', 'a\tb\n', '(a\n\t)\n',
   '', '\n\n', '1 1 1\n', '(papa (lovesMama: loves mama))\n(son lovesMama)\n', 'a\n\nb\n',
   'greeting:\n  hello world\n  (x y)\na b c\n', '  a\n  b\n', '(a\n b)\n', '"quoted ref" \'x\' `y`\n',
   'a: b c\n', '(broken\n', ')\n', 'a:\n', 'x\n  y\n    z\n  w\n', 'a\r\nb\r\n', '(a: b\n)\n', 'a b \n',

@@ -41,6 +41,9 @@ test('naming storage refuses missing reordered or changed original bindings chan
   const oversized=structuredClone(migration);oversized.original.bytes=2**40;
   assert.throws(()=>verifyNamingSourceBindingData(rows,oversized,source),/bounded complete original source/u);
   assert.throws(()=>verifyNamingSourceBindingData(rows,migration,Buffer.concat([source,Buffer.from('\n// unknown edit\n')])));
+  const forgedEdit = structuredClone(migration);
+  forgedEdit.continuation.edits[0].before += '// counterfeit historical source\n';
+  assert.throws(()=>verifyNamingSourceBindingData(rows,forgedEdit,source));
   const changed=[...rows];[changed[0],changed[1]]=[changed[1],changed[0]];
   assert.throws(()=>verifyNamingSourceBindingData(changed,migration,source));
   changed[0]={...rows[0],sourceText:rows[0].sourceText+' changed'};changed[1]=rows[1];

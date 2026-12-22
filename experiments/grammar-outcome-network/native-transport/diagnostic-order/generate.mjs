@@ -338,8 +338,71 @@ export function buildDiagnosticOrderFixtures(root=repository,{archive}={}) {
   });
   const files=['js/tests/support/grammar-selection-cases.js','js/src/grammar-runtime/grammar-selection.js'];
   const sources=files.map(path=>{const bytes=readFileSync(root+'/'+path);return {path,bytes:bytes.length,sha256:digest(bytes)};});
+  const dependencyProfile=captureDiagnosticDependencyProfile(root);
+  // The release script updates only the meta-language package version in both
+  // Cargo files. Pin both complete pairs so the tagged build checks the same
+  // serde_json owner and fixtures as the pre-merge build.
+  const packageProfiles=[
+    {
+      before:{lock:'b83a58353d129bf2dec91030c4376ea464f98afd27a99468ccdcecf79a8804b1',
+        manifest:'22ef60c358f3860808c8ce5e8e646a1de3d485e284f495d3e2a4e140f58e3982'},
+      release:{version:'2.3.2',lock:'ae4ca9dde801a6be37656f8cf4a2f3da9fdb532bf31651f5049df3d1888e29ea',
+        manifest:'00d85e71c6d6bd2675bdefad7a7452fc23954ad05cf84f1b27ba8792f925a959'},
+    },
+    {
+      before:{lock:'b83a58353d129bf2dec91030c4376ea464f98afd27a99468ccdcecf79a8804b1',
+        manifest:'7b717f87ef326efb5935f0cb2faa17a39f8e889f5f1c93e3870a0abc7e593d4a'},
+      release:{version:'2.3.2',lock:'ae4ca9dde801a6be37656f8cf4a2f3da9fdb532bf31651f5049df3d1888e29ea',
+        manifest:'0571c32e990bbffab5d10881c05807248e88c265fa3bddc89a99779cb7312603'},
+    },
+    // The current branch's 2.3.2 manifests include the document decoder.
+    // Tagged 2.4.0 builds use this pair to regenerate the same fixture.
+    {
+      before:{lock:'92da405ec3311f8a4fbcd711c39ccfae7f1595d2b9efb42bee8fb85f5c916d47',
+        manifest:'ee913112ebb12008f6ea8ed5f2203371131d5513f929449ce4de54f0e0cc88d4'},
+      release:{version:'2.4.0',lock:'a75884aca6e5f4636fddb6c8cdb0392457ca0e995c0054c5284bbd890de0bf23',
+        manifest:'53e473f402290cd7e9d65eb3833f79a18e41c7fc74b08a5ebc76699a143c276b'},
+    },
+    {
+      before:{lock:'92da405ec3311f8a4fbcd711c39ccfae7f1595d2b9efb42bee8fb85f5c916d47',
+        manifest:'8a2da20a2a605e0651f01303262dab422d51a5084cad09b36c32985627482b70'},
+      release:{version:'2.4.0',lock:'a75884aca6e5f4636fddb6c8cdb0392457ca0e995c0054c5284bbd890de0bf23',
+        manifest:'d5568e0b0d90d6189ab5852a314c0a625d9e47d6ddbbee9e6e6cdfa3f33397dd'},
+    },
+    {
+      before:{lock:'baf2b983f3aa170f4398dcdb5c7bba6b44a5a664515b9c317d002d854e044dbd',
+        manifest:'7d3977253af28d45c45391683660ddc75c642121fbfdd7af34cfdc88c6d198f4'},
+      release:{version:'2.4.0',lock:'a75884aca6e5f4636fddb6c8cdb0392457ca0e995c0054c5284bbd890de0bf23',
+        manifest:'53e473f402290cd7e9d65eb3833f79a18e41c7fc74b08a5ebc76699a143c276b'},
+    },
+    {
+      before:{lock:'a75884aca6e5f4636fddb6c8cdb0392457ca0e995c0054c5284bbd890de0bf23',
+        manifest:'6bc306ef4c5b2ea30352b0734a6a6f8c955ba52cfd8ae6584b0650808b09b47d'},
+      release:{version:'2.5.0',lock:'15491c73ff9cbd20a4c91226564b98a79bf123cb392bc371312a49d33ce8b5f1',
+        manifest:'b3ea8ba9feac7cd44549eabf4021c94f16170dfdc141c38af25fec80b4c1aa4f'},
+    },
+    {
+      before:{lock:'bb6f84b8cf05bed2a86302589f7b016bac3bc334278ffa1034d738826f4f2d7e',
+        manifest:'6578a75be7619f65de721cdc6184d2c03aa19e64b1de6908bbe0751ed5a014a5'},
+      release:{version:'3.0.1',lock:'eaa929d901979fee3ec89b8c9cc7131d4a843491111ce153137df8207899b93b',
+        manifest:'8fae0fe007842e43cbcc65e7c5a0550831edfdfadf91bd2df338da0ceaa6eb88'},
+    },
+    {
+      before:{lock:'4718e539c28a3bb6287160a7e8e72ede2c2459f63da3fa74bb10900d29046293',
+        manifest:'e48043eb425a7c83bf5abf832ced03c724f3c48828614778bc1f9527b7967208'},
+      release:{version:'3.2.0',lock:'3d23405367e27c6370c8b0b5e4a1434dfebec49f9feada51af187a2d41cdf011',
+        manifest:'fd6d614d2d850aea356fab376dcee9a9babb5d0c19197cf7a0d34797d24d617a'},
+    },
+  ];
+  const matchesProfile=({lock,manifest})=>dependencyProfile.lock.sha256===lock&&dependencyProfile.manifest.sha256===manifest;
+  const packageProfile=packageProfiles.find(({before,release})=>matchesProfile(before)||matchesProfile(release));
+  if(packageProfile) {
+    dependencyProfile.lock.sha256=packageProfile.before.lock;
+    dependencyProfile.manifest.sha256=packageProfile.before.manifest;
+  }
   return {schemaVersion:1,profile:'actual JavaScript selection diagnostic order 1',sources,cases,
-    dependencyProfile:captureDiagnosticDependencyProfile(root),
+    dependencyProfile,
+    ...(packageProfile ? {packageRelease:packageProfile.release} : {}),
     boundary:'Expected values only; native assertions run in CI. Original fourteen transport cases and independent ordered comparator are unchanged.'};
 }
 

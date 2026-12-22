@@ -88,12 +88,12 @@ pub fn parse_lino_cst(text: &str) -> GrammarNode {
     })
 }
 
-/// Links nest deeper than [`LINO_MAX_DEPTH`].
-struct NestingTooDeep;
+/// A fatal layout or nesting error in the current document.
+struct InvalidDocument;
 
-/// A rule's result: its node, `None` where it does not match, or the depth
+/// A rule's result: its node, `None` where it does not match, or a fatal
 /// error that abandons the whole document.
-type Parsed<T> = Result<Option<T>, NestingTooDeep>;
+type Parsed<T> = Result<Option<T>, InvalidDocument>;
 
 struct ParsedDocument {
     links: Vec<GrammarNode>,
@@ -175,7 +175,7 @@ impl<'a, 'r> LinoGrammarParser<'a, 'r> {
         &mut self,
         links: &mut Vec<GrammarNode>,
         at_root: bool,
-    ) -> Result<bool, NestingTooDeep> {
+    ) -> Result<bool, InvalidDocument> {
         let Some(first) = self.first_line(at_root)? else {
             return Ok(false);
         };
@@ -229,11 +229,29 @@ impl<'a, 'r> LinoGrammarParser<'a, 'r> {
         Ok(element)
     }
 
+    fn at_line_start(&self, mut position: usize) -> bool {
+        while position > 0 && matches!(self.text[position - 1], b' ' | b'\t') {
+            position -= 1;
+        }
+        position == 0 || matches!(self.text[position - 1], b'\r' | b'\n')
+    }
+
     // element = anyLink CHECK_DEPTH (PUSH_INDENTATION links)?
     // A line is read once whether or not indented children follow it, and a
     // line that cannot be read is remembered as unreadable.
     fn element(&mut self) -> Parsed<GrammarNode> {
         let start = self.position;
+        if self.text.get(start) == Some(&b'\t') && self.at_line_start(start) {
+            let next = self.text[start..]
+                .iter()
+                .copied()
+                .find(|byte| !matches!(byte, b' ' | b'\t'));
+            if !matches!(next, None | Some(b'\r' | b'\n'))
+                && (self.context_stack.is_empty() || next != Some(b')'))
+            {
+                return Err(InvalidDocument);
+            }
+        }
         let key = (!self.context_stack.is_empty(), start);
         let link = if self.unreadable_lines.contains(&key) {
             None
@@ -321,9 +339,22 @@ impl<'a, 'r> LinoGrammarParser<'a, 'r> {
     fn nested_group_body(&mut self) -> Parsed<Vec<GrammarNode>> {
         let start = self.position;
         self.skip_empty_lines();
+        let inline = self.position == start;
         if let Some(links) = self.nested_links()? {
             self.whitespace();
             if let Some(close) = self.literal(b')', ")") {
+                let head = &links[0];
+                if inline
+                    && !self.at_line_start(close.start)
+                    && head.term == "link"
+                    && !head.children.iter().any(|child| child.field == Some("id"))
+                    && head
+                        .children
+                        .iter()
+                        .any(|child| child.field == Some("child"))
+                {
+                    return Err(InvalidDocument);
+                }
                 let mut children: Vec<GrammarNode> = links
                     .into_iter()
                     .map(|link| link.with_field("link"))
@@ -380,7 +411,7 @@ impl<'a, 'r> LinoGrammarParser<'a, 'r> {
     }
 
     // (__ referenceOrLink)*
-    fn values_while_any(&mut self) -> Result<Vec<GrammarNode>, NestingTooDeep> {
+    fn values_while_any(&mut self) -> Result<Vec<GrammarNode>, InvalidDocument> {
         let mut values = Vec::new();
         loop {
             let start = self.position;
@@ -597,9 +628,9 @@ impl<'a, 'r> LinoGrammarParser<'a, 'r> {
     }
 }
 
-const fn check_depth(levels: usize) -> Result<(), NestingTooDeep> {
+const fn check_depth(levels: usize) -> Result<(), InvalidDocument> {
     if levels > LINO_MAX_DEPTH {
-        Err(NestingTooDeep)
+        Err(InvalidDocument)
     } else {
         Ok(())
     }

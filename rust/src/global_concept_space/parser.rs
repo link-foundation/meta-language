@@ -6,9 +6,11 @@ use super::links::read_validated_global_concept_archive;
 use super::{GlobalConceptOptions, GlobalConceptSource};
 use crate::global_concept_identity_rules::contains_global_concept_identity;
 use crate::grammar::feature_runtime::{
-    FeatureGrammarParser, FeatureParseOptions, GrammarParseError, GrammarRuntimeError,
-    ParseOutcome, ParseRejection, ParseWithGrammarError, SyntaxTree, compile_feature_grammar,
+    FeatureGrammarParser, FeatureParseOptions, GrammarMatch, GrammarParseError,
+    GrammarRuntimeError, GrammarSearchOptions, NetworkGrammarMatch, ParseOutcome, ParseRejection,
+    ParseWithGrammarError, SyntaxTree, compile_feature_grammar,
 };
+use crate::{LinkNetwork, LinkQuery};
 
 /// A parser whose grammar identity and resolver belong to its validated archive.
 #[derive(Debug)]
@@ -89,6 +91,35 @@ pub fn create_global_concept_space_parser(
 }
 
 impl GlobalConceptSpaceParser {
+    /// Searches UTF-8 text with the archive's grammar identity and resolver.
+    ///
+    /// # Errors
+    /// Returns a runtime error for protected overrides, or a search error.
+    pub fn find_all(
+        &self,
+        source: &str,
+        options: &GrammarSearchOptions,
+    ) -> Result<Vec<GrammarMatch>, ParseWithGrammarError> {
+        require_global_concept_parser_options(&options.parse_options)
+            .map_err(ParseWithGrammarError::Runtime)?;
+        self.parser.find_all(source, options)
+    }
+
+    /// Searches the physical text selected by a structural link query.
+    ///
+    /// # Errors
+    /// Returns a runtime error for protected overrides, or a search error.
+    pub fn find_all_in_network(
+        &self,
+        network: &LinkNetwork,
+        query: &LinkQuery,
+        options: &GrammarSearchOptions,
+    ) -> Result<Vec<NetworkGrammarMatch>, ParseWithGrammarError> {
+        require_global_concept_parser_options(&options.parse_options)
+            .map_err(ParseWithGrammarError::Runtime)?;
+        self.parser.find_all_in_network(network, query, options)
+    }
+
     /// Parses with the archive's identity, preserving ordinary CST and budgets.
     ///
     /// # Errors

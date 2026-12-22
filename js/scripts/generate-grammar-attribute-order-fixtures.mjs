@@ -2,7 +2,8 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {Grammar} from '../src/grammar.js';
-import {renderGrammarLinks} from '../src/grammar-links.js';
+// This fixture pins the one-record-per-line representation.
+import {renderFlatGrammarLinks as renderGrammarLinks} from '../src/grammar-links.js';
 import {grammarAttributeOrderCases,grammarAttributeIntegerNameCases} from '../tests/support/grammar-attribute-order-cases.js';
 import {checkProjectData,writeProjectData} from './project-data.mjs';
 

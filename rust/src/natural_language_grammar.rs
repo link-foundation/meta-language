@@ -1,6 +1,9 @@
 use crate::line_index::LineIndex;
 use crate::link_flags::LinkFlags;
 use crate::link_network::{LinkId, LinkMetadata, LinkNetwork, LinkType};
+use crate::natural_language_morphology::{
+    MorphologyReading, MorphologyToken, analyze_morphology, morphology_tokens,
+};
 use crate::source::{ByteRange, SourceSpan};
 
 /// Starter pass/fail grammar fixture for one natural-language target.
@@ -105,12 +108,6 @@ pub const NATURAL_LANGUAGE_GRAMMAR_FIXTURES: &[NaturalLanguageGrammarFixture] = 
         provenance: STARTER_GRAMMAR_PROVENANCE,
     },
 ];
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct GrammarToken {
-    text: String,
-    range: ByteRange,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct MorphAnalysis {
@@ -518,15 +515,19 @@ pub fn annotate_morphosyntax(
     language: &str,
     span: SourceSpan,
 ) {
-    let grammar_tokens = grammar_tokens(text);
+    let registered_fixture = is_registered_grammar_fixture(language, text);
+    let grammar_tokens = if registered_fixture {
+        grammar_tokens(text)
+    } else {
+        morphology_tokens(text, language)
+    };
     if grammar_tokens.is_empty() {
         return;
     }
 
     let sentence_is_accepted = sentence_grammar(language)
         .is_some_and(|grammar| token_surfaces_match(&grammar_tokens, grammar.accepted));
-    let should_report_errors =
-        is_registered_grammar_fixture(language, text) && !sentence_is_accepted;
+    let should_report_errors = registered_fixture && !sentence_is_accepted;
     let sentence_flags = if sentence_is_accepted {
         LinkFlags::clean()
     } else if should_report_errors {
@@ -546,9 +547,22 @@ pub fn annotate_morphosyntax(
     );
 
     for token in &grammar_tokens {
-        let token_span = span_for_range(lines, token.range.start(), token.range.end());
-        let form = network.insert_link(
-            [sentence],
+        let token_span = span_for_range(lines, token.start, token.end);
+        let upos = token
+            .upos
+            .or_else(|| is_sentence_punctuation_token(token.text).then_some("PUNCT"));
+        let mut form_references = vec![sentence];
+        if upos.is_none() {
+            form_references.extend(
+                analyze_morphology(token.text, language)
+                    .into_iter()
+                    .map(|reading| {
+                        insert_morphology_reading(network, &reading, language, token_span)
+                    }),
+            );
+        }
+        let form = network.insert_dynamic_link(
+            &form_references,
             LinkMetadata::new()
                 .with_link_type(LinkType::Syntax)
                 .with_named(true)
@@ -557,7 +571,7 @@ pub fn annotate_morphosyntax(
                 .with_span(token_span),
         );
 
-        if let Some(analysis) = morphology_for(language, &token.text) {
+        if let Some(analysis) = fixture_morphology(language, token.text) {
             insert_upos_link(network, form, language, token_span, analysis.upos);
             for feature in analysis.features {
                 insert_ufeat_link(network, form, language, token_span, feature);
@@ -570,6 +584,8 @@ pub fn annotate_morphosyntax(
                 token_span,
                 analysis.deprel,
             );
+        } else if let Some(upos) = upos {
+            insert_upos_link(network, form, language, token_span, upos);
         } else if should_report_errors {
             insert_error_link(
                 network,
@@ -590,6 +606,46 @@ pub fn annotate_morphosyntax(
             span,
         );
     }
+}
+
+fn insert_morphology_reading(
+    network: &mut LinkNetwork,
+    reading: &MorphologyReading,
+    language: &str,
+    span: SourceSpan,
+) -> LinkId {
+    let mut terms = vec![
+        format!("lemma:{}", reading.lemma),
+        format!("upos:{}", reading.upos),
+    ];
+    if reading.features.is_empty() {
+        terms.push("ufeat:_".into());
+    }
+    terms.extend(
+        reading
+            .features
+            .iter()
+            .map(|feature| format!("ufeat:{feature}")),
+    );
+    terms.push(format!("morphology-score:{}", reading.score));
+    terms.push(format!("morphology-source:{}", reading.source));
+    let references: Vec<_> = terms
+        .into_iter()
+        .map(|term| network.insert_link([], morphology_metadata(term, language, span)))
+        .collect();
+    network.insert_dynamic_link(
+        &references,
+        morphology_metadata("morphology reading", language, span),
+    )
+}
+
+fn morphology_metadata(term: impl Into<String>, language: &str, span: SourceSpan) -> LinkMetadata {
+    LinkMetadata::new()
+        .with_link_type(LinkType::Syntax)
+        .with_named(true)
+        .with_term(term)
+        .with_language(language)
+        .with_span(span)
 }
 
 fn insert_upos_link(
@@ -673,7 +729,7 @@ fn sentence_grammar(language: &str) -> Option<SentenceGrammar> {
         .copied()
 }
 
-fn token_surfaces_match(tokens: &[GrammarToken], expected: &[&str]) -> bool {
+fn token_surfaces_match(tokens: &[MorphologyToken<'_>], expected: &[&str]) -> bool {
     tokens.len() == expected.len()
         && tokens
             .iter()
@@ -681,7 +737,7 @@ fn token_surfaces_match(tokens: &[GrammarToken], expected: &[&str]) -> bool {
             .all(|(token, expected)| token.text == expected)
 }
 
-fn morphology_for(language: &str, surface: &str) -> Option<MorphAnalysis> {
+fn fixture_morphology(language: &str, surface: &str) -> Option<MorphAnalysis> {
     if is_sentence_punctuation_token(surface) {
         return Some(PUNCT_ANALYSIS);
     }
@@ -699,7 +755,7 @@ fn is_registered_grammar_fixture(language: &str, text: &str) -> bool {
         .any(|fixture| text == fixture.grammatical_source || text == fixture.ungrammatical_source)
 }
 
-fn grammar_tokens(text: &str) -> Vec<GrammarToken> {
+fn grammar_tokens(text: &str) -> Vec<MorphologyToken<'_>> {
     let mut tokens = Vec::new();
     let mut word_start = None;
 
@@ -708,9 +764,11 @@ fn grammar_tokens(text: &str) -> Vec<GrammarToken> {
             push_pending_word_token(&mut tokens, text, &mut word_start, index);
         } else if is_sentence_punctuation(character) {
             push_pending_word_token(&mut tokens, text, &mut word_start, index);
-            tokens.push(GrammarToken {
-                text: character.to_string(),
-                range: ByteRange::new(index, index + character.len_utf8()),
+            tokens.push(MorphologyToken {
+                text: &text[index..index + character.len_utf8()],
+                start: index,
+                end: index + character.len_utf8(),
+                upos: Some("PUNCT"),
             });
         } else if word_start.is_none() {
             word_start = Some(index);
@@ -721,9 +779,9 @@ fn grammar_tokens(text: &str) -> Vec<GrammarToken> {
     tokens
 }
 
-fn push_pending_word_token(
-    tokens: &mut Vec<GrammarToken>,
-    text: &str,
+fn push_pending_word_token<'a>(
+    tokens: &mut Vec<MorphologyToken<'a>>,
+    text: &'a str,
     word_start: &mut Option<usize>,
     end: usize,
 ) {
@@ -733,9 +791,11 @@ fn push_pending_word_token(
     if start == end {
         return;
     }
-    tokens.push(GrammarToken {
-        text: text[start..end].to_string(),
-        range: ByteRange::new(start, end),
+    tokens.push(MorphologyToken {
+        text: &text[start..end],
+        start,
+        end,
+        upos: None,
     });
 }
 

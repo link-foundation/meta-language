@@ -1,5 +1,6 @@
 use std::fmt::Write as _;
 
+use crate::document_projection::{BINARY_SOURCE, PACKAGE, UTF8_SOURCE};
 use crate::{ByteRange, LinkMetadata, LinkNetwork, LinkType, Point, SourceSpan};
 
 const BYTE_CHUNK_SIZE: usize = 4096;
@@ -13,7 +14,7 @@ impl LinkNetwork {
     /// returned network without changing its lossless byte layer.
     #[must_use]
     pub fn parse_bytes(bytes: &[u8], format: &str) -> Self {
-        let mut network = Self::self_describing();
+        let mut network = Self::self_describing_archive();
         let format_link = network.insert_typed_point(format, LinkType::Language, None);
         let document_span = SourceSpan::new(
             ByteRange::new(0, bytes.len()),
@@ -50,9 +51,29 @@ impl LinkNetwork {
         network
     }
 
-    /// Reconstructs bytes stored by [`Self::parse_bytes`] in source order.
+    /// Reconstructs bytes stored by [`Self::parse_bytes`] or [`Self::parse_document_bytes`].
     #[must_use]
     pub fn reconstruct_bytes(&self) -> Vec<u8> {
+        let source = self.links().find_map(|link| {
+            let metadata = link.metadata();
+            if metadata.link_type() == Some(LinkType::Document) {
+                metadata
+                    .term()
+                    .filter(|term| matches!(*term, BINARY_SOURCE | UTF8_SOURCE | PACKAGE))
+            } else {
+                None
+            }
+        });
+        if source == Some(UTF8_SOURCE) {
+            return self.reconstruct_text().into_bytes();
+        }
+        if source.is_some() {
+            return self
+                .reconstruct_text()
+                .chars()
+                .filter_map(|character| u8::try_from(u32::from(character)).ok())
+                .collect();
+        }
         let mut tokens = self
             .links()
             .filter(|link| link.metadata().link_type() == Some(LinkType::Token))

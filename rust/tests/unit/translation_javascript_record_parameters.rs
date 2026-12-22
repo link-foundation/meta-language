@@ -68,12 +68,12 @@ fn versions() {
     });
 }
 
-#[expect(
-    clippy::literal_string_with_formatting_args,
-    reason = "Preserve literal JavaScript source passed to the JavaScript runtime or translator"
-)]
 fn javascript_bridge(mode: &str, source: &str) -> Value {
     versions();
+    #[allow(
+        clippy::literal_string_with_formatting_args,
+        reason = "The JavaScript source contains literal object syntax."
+    )]
     let script = r"
 import {runInNewContext} from 'node:vm';
 import {structuredDataToLino} from './js/src/structured-data-links.js';
@@ -252,11 +252,11 @@ fn require_source(source: &str, expected: &str) {
 }
 
 #[test]
-#[expect(
-    clippy::literal_string_with_formatting_args,
-    reason = "Preserve literal JavaScript source passed to the JavaScript runtime or translator"
-)]
 fn original_required_field_sources_keep_complete_execution_and_both_source_free_directions() {
+    #[allow(
+        clippy::literal_string_with_formatting_args,
+        reason = "The JavaScript fixtures contain literal object syntax."
+    )]
     for (source, expected) in [
         (
             "function selected({left:a,right:b},scale){return (a+b)*scale;}\nfunction repeated({left:a,left:b}){return a===b;}\nfunction mixed(before,{left,right},after){return before+left+right+after;}\nconsole.log(selected({left:2,right:3},4));\nconsole.log(repeated({left:7}));\nconsole.log(mixed(1,{left:2,right:3},4));",
@@ -324,10 +324,6 @@ fn original_required_field_sources_keep_complete_execution_and_both_source_free_
 }
 
 #[test]
-#[expect(
-    clippy::literal_string_with_formatting_args,
-    reason = "Preserve literal JavaScript source passed to the JavaScript runtime or translator"
-)]
 fn actual_source_policy_captures_and_scalar_loop_exclusion_keep_their_original_owners() {
     versions();
     let policy = policy();
@@ -349,11 +345,19 @@ fn actual_source_policy_captures_and_scalar_loop_exclusion_keep_their_original_o
             }
         }
     }
+    #[allow(
+        clippy::literal_string_with_formatting_args,
+        reason = "The JavaScript source contains literal object syntax."
+    )]
     let source = "function selected({left:a}){for(;;){return a;}}console.log(selected({left:2}));";
     let surface =
         parse_javascript_with_scalar_loop_model(source, "closed primitive scalar loop 1").unwrap();
     let parsed = serde_json::to_value(surface).unwrap();
     assert!(parsed["items"][0].get("sourceLoop").is_none());
+    #[allow(
+        clippy::literal_string_with_formatting_args,
+        reason = "The JavaScript source contains literal object syntax."
+    )]
     let source = "// prefix π😀\nconst record_parameter_value0=9;\nfunction selected(before,{left:a},after){return before+a+after;}console.log(selected(1,{left:2},3));";
     let context = ModuleContext {
         externals: vec![External::Constant {
@@ -378,10 +382,6 @@ fn actual_source_policy_captures_and_scalar_loop_exclusion_keep_their_original_o
 }
 
 #[test]
-#[expect(
-    clippy::literal_string_with_formatting_args,
-    reason = "Preserve literal JavaScript source passed to the JavaScript runtime or translator"
-)]
 fn generated_decisions_keep_every_truncated_actual_column_and_binding_profile_control() {
     use generated_decisions::{self as rules, ml_string::Text};
     let policy = policy();
@@ -395,6 +395,10 @@ fn generated_decisions_keep_every_truncated_actual_column_and_binding_profile_co
         .iter()
         .map(|name| Text::from_text(name.as_str().unwrap()))
         .collect::<Vec<_>>();
+    #[allow(
+        clippy::literal_string_with_formatting_args,
+        reason = "The JavaScript parameter fragments contain literal object syntax."
+    )]
     for source in [
         "before,{left:a,right:b,left:c,},after)",
         "{left,right:alias},tail)",
@@ -605,35 +609,35 @@ fn generated_standard_owners_and_actual_directive_columns_keep_their_independent
                 );
             }
             if !kinds.is_empty() {
-                for (kinds, values, raws, lines) in [
+                for (kinds, values, raw_tokens, lines) in [
                     (
                         &kinds[1..],
                         values.as_slice(),
-                        raws.as_slice(),
+                        raw_tokens.as_slice(),
                         lines.as_slice(),
                     ),
                     (
                         kinds.as_slice(),
                         &values[1..],
-                        raws.as_slice(),
+                        raw_tokens.as_slice(),
                         lines.as_slice(),
                     ),
                     (
                         kinds.as_slice(),
                         values.as_slice(),
-                        &raws[1..],
+                        &raw_tokens[1..],
                         lines.as_slice(),
                     ),
                     (
                         kinds.as_slice(),
                         values.as_slice(),
-                        raws.as_slice(),
+                        raw_tokens.as_slice(),
                         &lines[1..],
                     ),
                 ] {
                     assert_eq!(
                         rules::find_java_script_record_parameter_strict_directive(
-                            kinds, values, raws, lines, 0.0
+                            kinds, values, raw_tokens, lines, 0.0
                         )
                         .to_bits(),
                         (-2.0f64).to_bits()
@@ -645,10 +649,6 @@ fn generated_standard_owners_and_actual_directive_columns_keep_their_independent
 }
 
 #[test]
-#[expect(
-    clippy::literal_string_with_formatting_args,
-    reason = "Preserve literal JavaScript source passed to the JavaScript runtime or translator"
-)]
 fn actual_parameter_sources_keep_every_unsupported_profile_scope_and_call_boundary() {
     for source in [
         "function f({a}){a=2;return a;}",
@@ -676,6 +676,10 @@ fn actual_parameter_sources_keep_every_unsupported_profile_scope_and_call_bounda
             "{source}"
         );
     }
+    #[allow(
+        clippy::literal_string_with_formatting_args,
+        reason = "The JavaScript arguments contain literal object syntax."
+    )]
     for argument in [
         "null",
         "undefined",

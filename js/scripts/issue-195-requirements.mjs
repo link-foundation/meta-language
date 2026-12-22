@@ -16,10 +16,15 @@ export const ISSUE_195_SOURCES = Object.freeze({
   dependencyConsumerTracking: 'https://github.com/link-foundation/meta-language/issues/197#issuecomment-5887340274',
   treeSitterConsumerResolution: 'https://github.com/link-foundation/meta-language/issues/197#issuecomment-6382129935',
   npmConsumerResolution: 'https://github.com/link-foundation/meta-language/issues/197#issuecomment-6878955660',
+  linksNotationMigration: 'https://github.com/link-foundation/meta-language/issues/197#issuecomment-7524484978',
+  releaseToolConsumer: 'https://github.com/link-foundation/meta-language/issues/197#issuecomment-7681515281',
+  peggyParserGeneration: 'https://github.com/link-foundation/meta-language/issues/197#issuecomment-7946162742',
   remainingScope: 'https://github.com/link-foundation/meta-language/issues/199',
+  larkRegexTerminals: 'https://github.com/link-foundation/meta-language/issues/233',
+  jsonRecovery: 'https://github.com/link-foundation/meta-language/issues/241',
   automatedTranslationPause: 'https://github.com/link-foundation/meta-language/issues/248',
   dependencyPullRequestCiPause: 'https://github.com/link-foundation/meta-language/pull/249#issuecomment-7127808977',
-  relatedPullRequestCiPause: 'https://github.com/link-foundation/meta-language/pull/250#issuecomment-7127536709',
+  nativePlatformPause: 'https://github.com/link-foundation/meta-language/pull/250#issuecomment-7127536709',
   clarification:
     'https://github.com/link-foundation/meta-language/pull/196#issuecomment-5795832509',
   acceptanceGate:
@@ -128,6 +133,23 @@ export const ISSUE_195_SOURCES = Object.freeze({
     'parity/sources/automation-first-own-codebase-baseline-2026-10-21.txt',
   latestSoloContinuationRequest:
     'parity/sources/solo-continuation-2026-10-21.txt',
+  naturalLanguageSentenceIssue: 'https://github.com/link-foundation/meta-language/issues/232',
+  naturalLanguageSentenceScopeFeedback:
+    'https://github.com/link-foundation/meta-language/pull/247#issuecomment-7084151602',
+  naturalLanguageSentenceCiFeedback:
+    'https://github.com/link-foundation/meta-language/pull/247#issuecomment-7127823448',
+  naturalLanguageIdentification: 'https://github.com/link-foundation/meta-language/issues/237',
+  controlledLanguageIssue: 'https://github.com/link-foundation/meta-language/issues/257',
+  naturalLanguageMorphologyIssue: 'https://github.com/link-foundation/meta-language/issues/236',
+  naturalLanguageMorphologyOntology: 'https://github.com/link-foundation/meta-language/issues/236#issuecomment-7493983747',
+  linkStructureIssue: 'https://github.com/link-foundation/meta-language/issues/256',
+  placeholderVerification: 'https://github.com/link-foundation/meta-language/pull/255#issuecomment-7278398503',
+  pestBuiltInRules: 'https://github.com/link-foundation/meta-language/issues/234',
+  grammarSearch: 'https://github.com/link-foundation/meta-language/issues/235',
+  runtimeGrammarAvailability: 'https://github.com/link-foundation/meta-language/issues/244',
+  visibleText: 'https://github.com/link-foundation/meta-language/issues/238',
+  naturalLanguageValues: 'https://github.com/link-foundation/meta-language/issues/242',
+  documentText: 'https://github.com/link-foundation/meta-language/issues/239',
 });
 
 // The rows the audit of c39470d0 lists as open work.
@@ -962,6 +984,310 @@ function buildGateRequirements(fixtureCatalog) {
   });
 }
 
+function buildDocumentTextRequirements(fixtureCatalog) {
+  const cases = [
+    ['PDF-BINARY', 'pdf', 'lossless PDF source and recovery', 'Keep NUL bytes clean in valid PDF input and identify concrete missing or error nodes for malformed input.', 'pdfBinaryAndRecoveryLinks'],
+    ['PDF-FILTER', 'pdf', 'linked decoded content streams', 'Decode Flate content into operator links anchored to the encoded stream, with a configuration that leaves filtered content opaque.', 'pdfFlateProjectionAndOptOut'],
+    ['PDF-ADDITIONAL-FILTERS', 'pdf', 'additional decoded content streams', 'Decode ASCIIHex, chained ASCII85 and Flate, and LZW content into linked operators.', 'pdfAsciiAndLzwProjection'],
+    ['PDF-FONTS', 'pdf', 'Unicode show-text operators', 'Resolve page resources and project show-text operators in page and content order using ToUnicode and font Encoding differences.', 'pdfUnicodeInReadingOrder'],
+    ['OPC-PARTS', 'docx', 'stored and deflated document parts', 'Preserve the complete OPC package and link its visible main, header, footer and footnote parts from stored and deflated ZIP payloads.', 'docxStoredAndDeflatedParts'],
+    ['OPC-RELATIONSHIPS', 'docx', 'document package relationships', 'Link document package relationships and project visible text from relocated WordprocessingML parts.', 'docxProjectPartsThroughRelationships'],
+    ['DOCX-TEXT', 'docx', 'WordprocessingML text', 'Project paragraph and run text with entities, tabs and line breaks from packages and unpacked WordprocessingML.', 'docxWordprocessingText'],
+    ['HTML-TEXT', 'html', 'visible HTML text', 'Decode HTML named and numeric references, omit hidden markup, and respect block, bullet, whitespace and entity options.', 'htmlVisibleTextAndOptions'],
+    ['TEXT-OFFSETS-PDF', 'pdf', 'PDF text offset map', 'Map UTF-8 output ranges to original PDF byte ranges and to decoded ranges for filtered streams.', 'documentTextByteOffsets'],
+    ['TEXT-OFFSETS-DOCX', 'docx', 'DOCX text offset map', 'Map UTF-8 output ranges to original package byte ranges and decoded WordprocessingML part positions.', 'documentTextByteOffsets'],
+    ['TEXT-OFFSETS-HTML', 'html', 'HTML text offset map', 'Map UTF-8 output ranges monotonically to the original HTML byte ranges including source character references.', 'documentTextByteOffsets'],
+  ];
+  const fixturePath = 'parity/fixtures/document-text.lino';
+  const runtimes = ['javascript', 'rust'];
+  const editions = {
+    pdf: ['PDF', '1.7', 'ISO 32000-1'],
+    docx: ['DOCX', 'ECMA-376', 'Open Packaging Conventions and WordprocessingML'],
+    html: ['HTML', 'Living Standard', 'WHATWG named and numeric character references'],
+  };
+  return cases.map(([name, format, construct, expectedBehavior, assertion]) => {
+    const id = `I195-DOCUMENT-${name}`;
+    const fixtureId = `document-text:${format}`;
+    const [language, version, edition] = editions[format];
+    fixtureCatalog[fixtureId] ??= pinnedFixture(fixturePath, format);
+    return requirement({
+      id, source: ISSUE_195_SOURCES.documentText, area: 'document-text',
+      scope: { language, version, edition, construct, aliases: [format], extensions: [`.${format}`] },
+      expectedBehavior, requiredRuntimes: runtimes,
+      implementationEntryPoints: {
+        javascript: ['js/src/network.js', 'js/src/document-projection.js'],
+        rust: ['rust/src/document_projection.rs'],
+      },
+      verifications: runtimes.map(runtime => verification({
+        requirementId: id, runtime, suffix: 'behavior', fixtureIds: [fixtureId], assertions: [assertion],
+      })),
+    });
+  });
+}
+
+function buildVisibleTextRequirements(fixtureCatalog) {
+  for (const key of ['visible', 'references']) {
+    fixtureCatalog[`document-text:${key}`] = pinnedFixture('parity/fixtures/document-text.lino', key);
+  }
+  const runtimes = ['javascript', 'rust'];
+  const html = { language: 'HTML', version: 'Living Standard', edition: 'WHATWG', aliases: ['html'], extensions: ['.html', '.htm'] };
+  const markdown = { language: 'Markdown', version: '0.5.6', edition: 'Markdown block and inline grammar', aliases: ['markdown', 'md'], extensions: ['.md', '.markdown'] };
+  return [
+    ['REFERENCES', html, 'HTML character references', 'Decode every named HTML reference and numeric references across contiguous grammar leaves, retaining the original bytes.', 'htmlCharacterReferences', 'references'],
+    ['HTML', html, 'inline HTML text', 'Merge inline HTML across formatting and references with configurable block, list and nonbreaking space selection.', 'htmlInlineText'],
+    ['MARKDOWN', markdown, 'visible Markdown text', 'Project Markdown blocks, inline formatting, labels, code, HTML and character references through the document text API.', 'markdownVisibleText'],
+    ['OFFSETS', markdown, 'visible text byte ranges', 'Preserve monotone source byte intervals for Markdown and equivalent HTML including original entity spellings.', 'visibleTextByteRanges'],
+  ].map(([name, scope, construct, expectedBehavior, assertion, key = 'visible']) => {
+    const fixtureId = `document-text:${key}`;
+    const id = `I195-VISIBLE-TEXT-${name}`;
+    return requirement({
+      id, source: ISSUE_195_SOURCES.visibleText, area: 'document-text',
+      scope: { ...scope, construct }, expectedBehavior, requiredRuntimes: runtimes,
+      implementationEntryPoints: {
+        javascript: ['js/src/network.js', 'js/src/document-projection.js', 'js/src/document-markup.js'],
+        rust: ['rust/src/document_projection.rs', 'rust/src/document_markup.rs'],
+      },
+      verifications: runtimes.map(runtime => verification({
+        requirementId: id, runtime, suffix: 'behavior', fixtureIds: [fixtureId], assertions: [assertion],
+      })),
+    });
+  });
+}
+
+function buildJsonRecoveryRequirements(fixtureCatalog) {
+  const behaviors = {
+    close: 'Close truncated strings and containers at missing delimiters, retaining the available value and reporting incomplete output.',
+    comma: 'Remove only dangling commas witnessed by error nodes, including at the end of a truncated container.',
+    fence: 'Remove supported Markdown JSON fences using original source spans, including when the contained value is incomplete.',
+    extract: 'Recover the first JSON value from surrounding prose or subsequent values while preserving the selected source.',
+    garbage: 'Remove trailing garbage after a parsed JSON value using the reported error span.',
+    escape: 'Preserve malformed escape spellings and raw control characters as valid JSON string data.',
+    schema: 'Report absent required properties with JSON Pointers and mark the result incomplete without supplying values.',
+    repetition: 'Locate excessive repetitions in the original input and retain the selected bytes.',
+    policy: 'Apply only allowed edits to concrete recovery nodes, refuse unsupported syntax, and pass valid input through byte for byte.',
+  };
+  const fixturePath = 'parity/fixtures/json-recovery.lino';
+  const runtimes = ['javascript', 'rust'];
+  return Object.entries(behaviors).map(([group, expectedBehavior]) => {
+    const id = `I195-JSON-RECOVERY-${group.toUpperCase()}`;
+    const fixtureId = `json-recovery:${group}`;
+    fixtureCatalog[fixtureId] = pinnedFixture(fixturePath, `cases with group ${group}`);
+    return requirement({
+      id,
+      source: ISSUE_195_SOURCES.jsonRecovery,
+      area: 'structured-transformation',
+      scope: { language: 'JSON', version: 'RFC 8259', edition: 'December 2017',
+        construct: group, aliases: ['json'], extensions: ['.json'] },
+      expectedBehavior,
+      requiredRuntimes: runtimes,
+      implementationEntryPoints: {
+        javascript: ['js/src/json-recovery.js', 'js/src/data/json-recovery-decorators.lino', 'js/src/data/json-recovery-grammar.lino'],
+        rust: ['rust/src/transform/json_recovery.rs', 'rust/src/data/json-recovery-decorators.lino', 'rust/src/data/json-recovery-grammar.lino'],
+      },
+      verifications: runtimes.map(runtime => verification({
+        requirementId: id,
+        runtime,
+        suffix: 'behavior',
+        fixtureIds: [fixtureId],
+        assertions: ['jsonRecoveryReportMatches', 'jsonRecoveryEditsReplay'],
+      })),
+    });
+  });
+}
+
+function buildLarkRegexRequirements(fixtureCatalog) {
+  const cases = {
+    matching: {
+      expectedBehavior: 'Execute Lark regex terminals, including character classes, digit and whitespace shorthands and greedy repetition, on accepted and rejected inputs before and after Links and Lark round trips.',
+      assertions: ['regexMatchesExpectedInputs', 'regexBehaviorSurvivesRoundTrip'],
+    },
+    flags: {
+      expectedBehavior: 'Apply case-insensitive, dot-all and verbose regex modes, preserving the input language across Links and Lark round trips.',
+      assertions: ['regexMatchesExpectedInputs', 'regexBehaviorSurvivesRoundTrip'],
+    },
+    errors: {
+      expectedBehavior: 'Reject unsupported regex constructs and flags at import time with their UTF-8 byte offsets.',
+      assertions: ['regexImportErrorHasLocation'],
+    },
+  };
+  const fixturePath = 'parity/fixtures/lark-regular-expression-terminals.lino';
+  const runtimes = ['javascript', 'rust'];
+  return Object.entries(cases).map(([group, { expectedBehavior, assertions }]) => {
+    const id = `I195-LARK-REGEX-${group.toUpperCase()}`;
+    const fixtureId = `lark-regular-expression-terminals:${group}`;
+    fixtureCatalog[fixtureId] = pinnedFixture(fixturePath, group);
+    return requirement({
+      id,
+      source: ISSUE_195_SOURCES.larkRegexTerminals,
+      area: 'grammar-importer',
+      scope: { language: 'Lark', version: 'documented terminal syntax', edition: 'regex terminals',
+        construct: group, aliases: ['lark'], extensions: ['.lark'] },
+      expectedBehavior,
+      requiredRuntimes: runtimes,
+      implementationEntryPoints: {
+        javascript: ['js/src/grammar-importers/lark.js', 'js/src/grammar-importers/lark-regular-expression.js'],
+        rust: ['rust/src/grammar/import/lark.rs', 'rust/src/grammar/import/lark/regular_expression.rs'],
+      },
+      verifications: runtimes.map(runtime => verification({
+        requirementId: id,
+        runtime,
+        suffix: 'behavior',
+        fixtureIds: [fixtureId],
+        assertions,
+      })),
+    });
+  });
+}
+
+function buildPestBuiltInRequirements(fixtureCatalog) {
+  const cases = {
+    ascii: 'Match all predefined ASCII ranges and allow an authored definition to shadow an ASCII rule.',
+    unicode: 'Match Pest general categories, binary properties and scripts over Unicode scalars, including supplementary-plane characters. Allow an authored definition to shadow a Unicode rule.',
+    boundaries: 'Match Pest NEWLINE in its documented order, consume one scalar with ANY, enforce SOI and EOI, and preserve case-insensitive literals.',
+    trivia: 'Apply WHITESPACE and COMMENT at sequence and repetition gaps in Pest order, with inherited atomicity and explicit non-atomic overrides.',
+    errors: 'Report one consistent import error for undefined references and identify unsupported Pest stack constructs during import.',
+  };
+  const fixturePath = 'parity/fixtures/pest-built-in-rules.lino';
+  const runtimes = ['javascript', 'rust'];
+  return Object.entries(cases).map(([group, expectedBehavior]) => {
+    const id = `I195-PEST-BUILT-IN-RULES-${group.toUpperCase()}`;
+    const fixtureId = `pest-built-in-rules:${group}`;
+    fixtureCatalog[fixtureId] = pinnedFixture(fixturePath, group);
+    return requirement({
+      id,
+      source: ISSUE_195_SOURCES.pestBuiltInRules,
+      area: 'grammar-importer',
+      scope: { language: 'Pest', version: '2.9.2', edition: 'Pest Book built-in rules and Unicode 18.0.0',
+        construct: group, aliases: ['peg', 'pest'], extensions: ['.pest'] },
+      expectedBehavior: group === 'errors' ? expectedBehavior : `${expectedBehavior} Preserve matching through Links and Pest round trips.`,
+      requiredRuntimes: runtimes,
+      implementationEntryPoints: {
+        javascript: ['js/src/grammar-importers/pest.js', 'js/src/pest-built-ins.js', 'js/src/grammar-runtime/pest-rules.js'],
+        rust: ['rust/src/grammar/import/pest.rs', 'rust/src/grammar/pest_built_ins.rs', 'rust/src/grammar/feature_runtime/load_pest_rules.rs'],
+      },
+      verifications: runtimes.map(runtime => verification({
+        requirementId: id,
+        runtime,
+        suffix: 'behavior',
+        fixtureIds: [fixtureId],
+        assertions: group === 'errors' ? ['pestImportReportsConsistentDiagnostics']
+          : ['pestMatchesExpectedInputs', 'pestBehaviorSurvivesRoundTrip'],
+      })),
+    });
+  });
+}
+
+function buildGrammarSearchRequirements(fixtureCatalog) {
+  const cases = {
+    spans: ['Find a selected rule in surrounding text, preserve exact spelling and absolute concrete trees, expose UTF-16 offsets in JavaScript and UTF-8 byte offsets in Rust, and preserve whole-input parsing.',
+      ['grammarSearchSpansAndTrees', 'wholeInputParsingPreserved']],
+    policy: ['Use leftmost-longest matching for generalized grammars and the first PEG result for ordered grammars. Support overlapping search, advance after empty matches and retain input context for assertions.',
+      ['grammarSearchMatchPolicy']],
+    boundaries: ['Optionally anchor matches at Unicode word boundaries, including supplementary-plane characters, marks, connector punctuation and join controls.',
+      ['grammarSearchUnicodeBoundaries']],
+    captures: ['Collect named concrete rule occurrences with exact source text and offsets, including repeated and absent captures.',
+      ['grammarSearchNamedCaptures']],
+    network: ['Compose grammar search with structural queries, preserving the selected links and local match spans.',
+      ['grammarSearchUsesLinkQuery']],
+  };
+  const fixturePath = 'parity/fixtures/grammar-search.lino';
+  const runtimes = ['javascript', 'rust'];
+  return Object.entries(cases).map(([group, [expectedBehavior, assertions]]) => {
+    const id = `I195-GRAMMAR-SEARCH-${group.toUpperCase()}`;
+    const fixtureId = `grammar-search:${group}`;
+    fixtureCatalog[fixtureId] = pinnedFixture(fixturePath, group);
+    return requirement({
+      id,
+      source: ISSUE_195_SOURCES.grammarSearch,
+      area: 'grammar-runtime',
+      scope: { language: 'grammar runtime', version: group === 'boundaries' ? 'Unicode 18.0.0' : 'grammar search contract', edition: 'compiled grammar',
+        construct: group, aliases: [], extensions: [] },
+      expectedBehavior,
+      requiredRuntimes: runtimes,
+      implementationEntryPoints: {
+        javascript: ['js/src/grammar-runtime.js', 'js/src/grammar-runtime/search.js'],
+        rust: ['rust/src/grammar/feature_runtime/mod.rs', 'rust/src/grammar/feature_runtime/search.rs'],
+      },
+      verifications: runtimes.map(runtime => verification({
+        requirementId: id,
+        runtime,
+        suffix: 'behavior',
+        fixtureIds: [fixtureId],
+        assertions,
+      })),
+    });
+  });
+}
+
+function buildRuntimeGrammarAvailabilityRequirements(fixtureCatalog) {
+  const catalogFixture = 'runtime-grammars:catalog';
+  const checkoutFixture = 'runtime-grammars:checkout';
+  const inventory = 'parity/language-grammar-inventory.lino';
+  fixtureCatalog[catalogFixture] = pinnedFixture(inventory, 'every catalog language and alias, including both Markdown components');
+  fixtureCatalog[checkoutFixture] = pinnedFixture(inventory, 'source and grammar IDs for every tree-sitter-backed JavaScript default parser');
+  const source = ISSUE_195_SOURCES.runtimeGrammarAvailability;
+  const catalogScope = {
+    language: 'language catalog', version: 'pinned catalog grammar versions',
+    edition: 'default grammar components', construct: 'installed parser availability',
+    aliases: [], extensions: [],
+  };
+  const availability = 'I195-DEFAULT-GRAMMAR-AVAILABILITY';
+  const packageGrammars = 'I195-NPM-RUNTIME-GRAMMAR-PACKAGE';
+  return [
+    requirement({
+      id: availability, source, area: 'parser-availability', scope: catalogScope,
+      expectedBehavior: 'Report the availability of every registered default parser and its missing or invalid required components before accepting a document. Resolve catalog aliases and distinguish unknown languages.',
+      requiredRuntimes: ['javascript', 'rust'],
+      implementationEntryPoints: {
+        javascript: ['js/src/programming-language-parser.js', 'js/src/index.js'],
+        rust: ['rust/src/language_catalog.rs'],
+      },
+      verifications: ['javascript', 'rust'].map(runtime => verification({
+        requirementId: availability, runtime, suffix: 'behavior', fixtureIds: [catalogFixture],
+        assertions: ['catalogAvailabilityResolvesAliases', runtime === 'javascript'
+          ? 'unavailableComponentsReportedBeforeParsing' : 'linkedDefaultGrammarsAvailable'],
+      })),
+    }),
+    requirement({
+      id: packageGrammars, source, area: 'runtime-grammar-assets',
+      scope: { ...catalogScope, language: 'WebAssembly-backed catalog languages', construct: 'checkout provisioning and npm packaging' },
+      expectedBehavior: 'The documented credential-free checkout command stages every pinned fallback grammar for lossless parsing. Npm packages include all of those runtime binaries for offline use.',
+      requiredRuntimes: ['javascript'],
+      implementationEntryPoints: {
+        javascript: ['js/package.json', 'js/scripts/provision-runtime-grammars.mjs', 'js/src/grammar-asset-path.js', 'js/README.md'],
+      },
+      verifications: [verification({
+        requirementId: packageGrammars, runtime: 'javascript', suffix: 'behavior', fixtureIds: [checkoutFixture],
+        assertions: ['stagedGrammarsParseAndReconstruct', 'runtimeGrammarsIncludedInNpmPack'],
+      })],
+    }),
+  ];
+}
+
+function buildPlaceholderVerificationRequirement(fixtureCatalog) {
+  const id = 'I195-CI-PLACEHOLDER-VERIFICATION';
+  const fixtureId = 'ci-placeholder-verification:workflow';
+  const workflow = '.github/workflows/ci.yml';
+  fixtureCatalog[fixtureId] = pinnedFixture(workflow, 'pre-merge verification for a root placeholder update');
+  return requirement({
+    id,
+    source: ISSUE_195_SOURCES.placeholderVerification,
+    area: 'continuous-integration',
+    scope: { language: 'GitHub Actions', version: 'pull_request synchronize event', edition: 'pre-merge CI',
+      construct: 'placeholder-only updates', aliases: [], extensions: ['.yml'] },
+    expectedBehavior: 'Reuse successful CI for a pull request update limited to the root .gitkeep only when the current base and all other merge inputs match. Report that proof in the required check and run full verification when proof is unavailable.',
+    requiredRuntimes: ['javascript'],
+    implementationEntryPoints: { javascript: [workflow, 'js/scripts/select-placeholder-verification.mjs'] },
+    verifications: [verification({
+      requirementId: id,
+      runtime: 'javascript',
+      suffix: 'behavior',
+      fixtureIds: [fixtureId],
+      assertions: ['placeholderUsesVerifiedMerge', 'unverifiedUpdatesRunCompleteChecks'],
+    })],
+  });
+}
+
 export async function buildIssue195Manifest(root) {
   const inventoryPath = path.join(root, 'parity', 'language-grammar-inventory.json');
   const corpusPath = path.join(root, 'parity', 'fixtures', 'four-language-conformance.json');
@@ -981,6 +1307,8 @@ export async function buildIssue195Manifest(root) {
     ...buildFourLanguageCorpusRequirements(fixtureCatalog, inventory.extensionDispatch),
     ...buildSemanticRequirements(fixtureCatalog, inventory.extensionDispatch),
     ...buildTransformationRequirements(fixtureCatalog, inventory.extensionDispatch),
+    ...buildJsonRecoveryRequirements(fixtureCatalog),
+    ...buildLarkRegexRequirements(fixtureCatalog),
     ...buildTranslationRequirements(fixtureCatalog, inventory.extensionDispatch),
     ...buildCrossCuttingRequirements(fixtureCatalog, inventory.extensionDispatch),
     ...buildValidationAndDeliveryRequirements(fixtureCatalog, inventory.extensionDispatch),
@@ -1065,6 +1393,13 @@ export async function buildIssue195Manifest(root) {
         ...Object.fromEntries(FINISH_THE_WORK_ROWS.map((id) => [id, ISSUE_195_SOURCES.bulkDeliveryRepost])),
       },
     }),
+    buildPlaceholderVerificationRequirement(fixtureCatalog),
+    ...buildPestBuiltInRequirements(fixtureCatalog),
+    ...buildGrammarSearchRequirements(fixtureCatalog),
+    ...buildRuntimeGrammarAvailabilityRequirements(fixtureCatalog),
+    ...buildDocumentTextRequirements(fixtureCatalog),
+    ...buildVisibleTextRequirements(fixtureCatalog),
+    ...buildValueRequirements(fixtureCatalog),
   ];
   const consumersByRow = downstreamByRow(parseConsumerMatrix(consumerMatrixText));
   for (const entry of requirements) {
@@ -1109,4 +1444,35 @@ export async function buildIssue195Manifest(root) {
     fixtureCatalog,
     atomicRequirements: requirements.sort((left, right) => left.id.localeCompare(right.id)),
   };
+}
+
+function buildValueRequirements(fixtureCatalog) {
+  const runtimes = ['javascript', 'rust'];
+  return Object.entries({
+    digits: 'Normalize decimal commas and grouped digits with ordinary, nonbreaking and narrow spaces, dots and commas.',
+    words: 'Evaluate cardinal phrases and inflected forms including fractional Russian cardinals.',
+    money: 'Normalize currency symbols, codes and scaled monetary bounds with shared or repeated units.',
+    duration: 'Convert fractional years and counted units to months while preserving comparisons.',
+    dates: 'Normalize calendar dates and named months at their written precision.',
+    interval: 'Preserve both endpoints of closed and open calendar intervals.',
+    ambiguity: 'Emit both the numeric range and partial date reading of the same ambiguous text.',
+  }).map(([group, behavior]) => {
+    const id = 'I195-VALUES-' + group.toUpperCase();
+    const fixtureId = 'values:' + group;
+    fixtureCatalog[fixtureId] = pinnedFixture('parity/fixtures/natural-language-values.lino', group);
+    return requirement({
+      id, source: ISSUE_195_SOURCES.naturalLanguageValues, area: 'natural-language-values',
+      scope: { language: 'Natural language', version: '1', edition: 'Shared value grammar',
+        aliases: ['English', 'Russian', 'French', 'Spanish'], extensions: ['.txt'], construct: group },
+      expectedBehavior: behavior + ' Attach semantic links to exact source bytes.',
+      requiredRuntimes: runtimes,
+      implementationEntryPoints: {
+        javascript: ['js/src/natural-language.js', 'js/src/natural-language-values.js'],
+        rust: ['rust/src/natural_language.rs', 'rust/src/natural_language_values.rs'],
+      },
+      verifications: runtimes.map(runtime => verification({
+        requirementId: id, runtime, suffix: 'behavior', fixtureIds: [fixtureId], assertions: [group],
+      })),
+    });
+  });
 }

@@ -27,7 +27,47 @@ export const MODERN_ARRAY_REQUIREMENTS=Object.freeze([
 ]);
 export function assertModernArrayIdentityTranslation(source,previousMessage){
  const active=JSON.parse(readFileSync(new URL('js/package.json',root),'utf8')).version;
- const selected=selectVersionedAssertion({id:'retained original array owner identity',subject:'meta-language npm',comparison:{kind:'release',precision:3},expectations:[{id:'source-qualified reference implementation',minimum:'1.0.0',maximum:'1.0.1',includeMinimum:true,includeMaximum:false,expected:true,evidence:'reference policy source31c61031a2b2bc4c856f85687f8195bb60f51edc823344711962966df39aae1e; original independent Node owner identity'}]},active);
+ const selected=selectVersionedAssertion({
+  id:'retained original array owner identity',
+  subject:'meta-language npm',
+  comparison:{kind:'release',precision:3},
+  expectations:[
+   {id:'source-qualified reference implementation',minimum:'1.0.0',maximum:'1.0.1',includeMinimum:true,includeMaximum:false,expected:true,evidence:'reference policy source31c61031a2b2bc4c856f85687f8195bb60f51edc823344711962966df39aae1e; original independent Node owner identity'},
+   {id:'source-qualified reference implementation in 1.1.0 and 1.1.1',minimum:'1.1.0',maximum:'1.1.2',
+    includeMinimum:true,includeMaximum:false,expected:true,
+    evidence:'1.1.0 and 1.1.1 use the same checked reference policy bytes and independent Node owner identity oracle below.'},
+   {id:'source-qualified reference implementation in 2.0.0',minimum:'2.0.0',maximum:'2.0.1',
+    includeMinimum:true,includeMaximum:false,expected:true,
+    evidence:'2.0.0 uses the same checked reference policy bytes and independent Node owner identity oracle below.'},
+   {id:'source-qualified reference implementation in 2.1.0 and 2.1.1',minimum:'2.1.0',maximum:'2.1.2',
+    includeMinimum:true,includeMaximum:false,expected:true,
+    evidence:'Releases 8e7d40e39 and 9d340618d retain the reference policy and the same independent owner identity oracle below.'},
+   {id:'source-qualified reference implementation in 2.2.0',minimum:'2.2.0',maximum:'2.2.1',
+    includeMinimum:true,includeMaximum:false,expected:true,
+    evidence:'Release 4080b367e retains the reference policy and the same independent owner identity oracle below.'},
+   {id:'source-qualified reference implementation in 2.3.0',minimum:'2.3.0',maximum:'2.3.1',
+    includeMinimum:true,includeMaximum:false,expected:true,
+    evidence:'Release 9d6f3bbfc retains the reference policy and the same independent owner identity oracle below.'},
+   {id:'source-qualified reference implementation in 2.3.1 and 2.3.2',minimum:'2.3.1',maximum:'2.3.3',
+    includeMinimum:true,includeMaximum:false,expected:true,
+    evidence:'Release a742c9ad3 and the issue #244 patch preserve the pinned reference policy and run the independent owner identity oracle below.'},
+   {id:'source-qualified reference implementation in 2.4.0',minimum:'2.4.0',maximum:'2.4.1',
+    includeMinimum:true,includeMaximum:false,expected:true,
+    evidence:'The document text release preserves the pinned reference policy and runs the independent owner identity oracle below.'},
+   {id:'source-qualified reference implementation in 2.5.0',minimum:'2.5.0',maximum:'2.5.1',
+    includeMinimum:true,includeMaximum:false,expected:true,
+    evidence:'Release bf0b8463c retains the checked reference identity rules and the independent Node owner identity oracle below.'},
+   {id:'source-qualified reference implementation in 3.0.0',minimum:'3.0.0',maximum:'3.0.1',
+    includeMinimum:true,includeMaximum:false,expected:true,
+    evidence:'Release 1510a7511 changes package versions and retains the reference policy and independent Node owner identity oracle below.'},
+   {id:'source-qualified reference implementation in 3.0.1',minimum:'3.0.1',maximum:'3.0.2',
+    includeMinimum:true,includeMaximum:false,expected:true,
+    evidence:'Release 741869590 retains the 3.0.0 reference rules and the independent Node owner identity oracle below.'},
+   {id:'source-qualified reference implementation in 3.1.0',minimum:'3.1.0',maximum:'3.1.1',
+    includeMinimum:true,includeMaximum:false,expected:true,
+    evidence:'Release a35ef2b87 changes package versions and retains the reference rules and independent Node owner identity oracle below.'},
+  ],
+ },active);
  assert.equal(selected.expected,true);
  const[major,minor]=process.versions.node.split('.').map(Number);assert.ok(major===22&&minor>=15||major===24,'uncovered Node '+process.versions.node+'; >=22.15 <23 || >=24 <25 required');
  const policy=readProjectData(new URL('js/src/translation/data/reference-identity-rules.lino',root));

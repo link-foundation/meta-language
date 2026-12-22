@@ -2,9 +2,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::Arc;
 
+use links_notation::LiNo;
+
 use crate::configuration::ParseConfiguration;
 use crate::embedded_region_parser;
-use crate::language_catalog::{GrammarProvenance, grammar_provenance};
+use crate::language_catalog::{GrammarProvenance, grammar_provenance, language_entry};
 use crate::language_parser::{BuiltInLanguageParser, LanguageParser};
 use crate::language_profile::LanguageProfile;
 use crate::link_flags::LinkFlags;
@@ -12,14 +14,16 @@ use crate::mixed_regions::EmbeddedRegion;
 use crate::natural_language::annotate_natural_language;
 pub use crate::network_projection::NetworkProjection;
 use crate::query::{LinkQuery, QueryMatch, QueryPredicateHost, RejectPredicateHost};
-use crate::self_description::{SELF_DESCRIPTION_ROOTS, definition_expression};
+use crate::self_description::link_network_vocabulary;
 use crate::source::{ByteRange, Point, SourceSpan};
 use crate::substitution::{
     SubstitutionBindings, SubstitutionReport, SubstitutionRule, VariableSubstitutionRule,
 };
 
+mod structure;
 mod trivia;
 mod verification;
+pub(crate) mod vocabulary;
 /// Stable identifier for a link inside a [`LinkNetwork`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct LinkId(pub(crate) u64);
@@ -66,24 +70,7 @@ pub enum LinkType {
 
 impl fmt::Display for LinkType {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let name = match self {
-            Self::Link => "link",
-            Self::Reference => "reference",
-            Self::Relation => "relation",
-            Self::Language => "language",
-            Self::Grammar => "grammar",
-            Self::Type => "type",
-            Self::Concept => "concept",
-            Self::Syntax => "syntax",
-            Self::Field => "field",
-            Self::Trivia => "trivia",
-            Self::Token => "token",
-            Self::Document => "document",
-            Self::Semantic => "semantic",
-            Self::Region => "region",
-            Self::Object => "object",
-        };
-        formatter.write_str(name)
+        formatter.write_str(vocabulary::link_type_token(*self))
     }
 }
 
@@ -236,6 +223,7 @@ pub struct LinkNetwork {
     pub(crate) next_id: u64,
     pub(crate) links: BTreeMap<LinkId, Arc<Link>>,
     pub(crate) terms: BTreeMap<Arc<str>, LinkId>,
+    pub(crate) declared_names: BTreeMap<Arc<str>, LinkId>,
     pub(crate) concept_syntax: BTreeMap<(Arc<str>, Arc<str>), Arc<str>>,
     pub(crate) strings: BTreeSet<Arc<str>>,
 }
@@ -254,59 +242,60 @@ impl LinkNetwork {
             next_id: 1,
             links: BTreeMap::new(),
             terms: BTreeMap::new(),
+            declared_names: BTreeMap::new(),
             concept_syntax: BTreeMap::new(),
             strings: BTreeSet::new(),
         }
     }
 
-    /// Creates a links network containing the common self-description roots.
+    /// Loads the point and definition-relation layout for existing numeric archives.
     #[must_use]
-    pub fn self_describing() -> Self {
-        let mut network = Self::new();
-        for root in SELF_DESCRIPTION_ROOTS {
-            let definition = definition_expression(root.term, root.references);
-            network.insert_typed_point(root.term, root.link_type, Some(&definition));
-        }
-
-        for root in SELF_DESCRIPTION_ROOTS {
-            let mut references = Vec::with_capacity(root.references.len() + 1);
-            references.push(
-                network
-                    .find_term(root.term)
-                    .expect("seeded self-description root exists"),
-            );
-            for reference in root.references {
-                references.push(
-                    network
-                        .find_term(reference)
-                        .expect("seeded self-description reference exists"),
-                );
-            }
-
-            network.insert_dynamic_link(
-                &references,
-                LinkMetadata::new().with_link_type(LinkType::Relation),
-            );
-        }
-
-        network
+    pub fn self_describing_archive() -> Self {
+        Self::seed_self_description(false)
     }
 
-    /// Serializes the seeded self-description roots as LiNo-style definition lines.
+    /// Loads structural root definitions and the shared wire vocabulary as links.
     #[must_use]
-    pub fn self_description_text(&self) -> String {
-        let mut output = String::new();
-        for root in SELF_DESCRIPTION_ROOTS {
-            let Some(id) = self.find_term(root.term) else {
-                continue;
+    pub fn self_describing() -> Self {
+        let mut network = Self::seed_self_description(true);
+        let mut groups = Vec::new();
+        for declaration in link_network_vocabulary() {
+            let LiNo::Link {
+                id: Some(group),
+                values,
+            } = declaration
+            else {
+                panic!("a vocabulary group must be identified");
             };
-            let Some(definition) = self.definition_for(id) else {
-                continue;
-            };
-            output.push_str(definition);
-            output.push('\n');
+            let mut entries = Vec::new();
+            for entry in values {
+                let LiNo::Link {
+                    id: Some(name),
+                    values,
+                } = entry
+                else {
+                    panic!("a vocabulary entry must be identified");
+                };
+                let id = network.insert_point(&format!("{group} {name}"));
+                let tokens: Vec<_> = values
+                    .into_iter()
+                    .map(|value| {
+                        let LiNo::Ref(token) = value else {
+                            panic!("a vocabulary token must be a reference");
+                        };
+                        network.insert_point(&format!("vocabulary token {token}"))
+                    })
+                    .collect();
+                network.set_references(id, &tokens);
+                entries.push(id);
+            }
+            let id = network.insert_point(&group);
+            network.set_references(id, &entries);
+            groups.push(id);
         }
-        output
+        let id = network.insert_point("link network vocabulary");
+        network.set_references(id, &groups);
+        network
     }
 
     /// Parses plain source text into a lossless token network.
@@ -316,8 +305,18 @@ impl LinkNetwork {
     /// stripped away for CST, AST, or semantic-only work.
     #[must_use]
     pub fn parse(text: &str, language: &str, configuration: ParseConfiguration) -> Self {
+        if language_entry(language).is_some_and(|entry| entry.name == "DOCX")
+            && (text.starts_with("PK\x03\x04") || text.starts_with("PK\x05\x06"))
+            && let Ok(bytes) = text
+                .chars()
+                .map(|character| u8::try_from(u32::from(character)))
+                .collect::<Result<Vec<_>, _>>()
+        {
+            return crate::document_projection::parse_document_package(&bytes, language);
+        }
         let mut network = BuiltInLanguageParser.parse_source(text, language, configuration);
-        if text.contains('\0') {
+        // PDF defines NUL as whitespace and permits it in binary stream data.
+        if text.contains('\0') && language_entry(language).is_none_or(|entry| entry.name != "PDF") {
             let retained = network.reconstruct_text();
             if text.starts_with(&retained) && retained.len() < text.len() {
                 let span = SourceSpan::new(
@@ -457,7 +456,7 @@ impl LinkNetwork {
     }
 
     pub(crate) fn new_parse_document(text: &str, language: &str) -> (Self, LinkId) {
-        let mut network = Self::self_describing();
+        let mut network = Self::self_describing_archive();
         let language_link = network.insert_typed_point(language, LinkType::Language, None);
         network.record_grammars(language_link, language);
         let document_span = SourceSpan::new(
@@ -802,7 +801,11 @@ impl LinkNetwork {
     /// Finds a self-description or named term link.
     #[must_use]
     pub fn find_term(&self, term: &str) -> Option<LinkId> {
-        self.terms.get(term).copied()
+        self.declared_names
+            .get(term)
+            .filter(|id| self.links.contains_key(*id))
+            .or_else(|| self.terms.get(term))
+            .copied()
     }
 
     /// Finds the definition attached to a term link.

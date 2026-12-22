@@ -308,7 +308,7 @@ test('lark records every lowering', () => {
   const { source, report, reimported } = roundTrip(g, emitLark, importLark);
   assert.equal(source,
     'main: /(?i:a\\.b)/ | /[a-f]/ | /[\\x00-\\U0010FFFF]/ | TOK* | TOK+ | TOK ~ 3 TOK* | TOK ' +
-    '| /[^"]/ | TOK | TOK | /a\\/b\\n/ | /[xy]/ | /(?:)/ | /[\\x00-\\U0010FFFF]/ | ""\n' +
+    '| /[^"]/ | TOK | TOK | /a\\/b\\n/ | /[xy]/ | | /[\\x00-\\U0010FFFF]/ | ""\n' +
     '// line one\n' +
     '// line two\n' +
     'TOK.3: main\n' +
@@ -333,7 +333,7 @@ test('lark records every lowering', () => {
     'Lark dropped anonymous capture',
     'Lark escaped regex /a/b\n/ as /a\\/b\\n/',
     'Lark regex /[xy]/ re-imports as a character class',
-    'Lark emitted an empty regex as /(?:)/',
+    'Lark emitted an empty regex as an empty alternative',
     'Lark emitted an empty negated character class as any character',
     'Lark keeps an empty literal',
     'Lark terminal "TOK" references rule "main"',

@@ -21,6 +21,7 @@ export const FEATURE_EXPRESSION_FORMS = Object.freeze({
   longest: [['items', 'expressions']],
   token: [['item', 'expression']],
   immediateToken: [['item', 'expression']],
+  nonAtomicRule: [['item', 'expression']],
   alias: [['name', 'name'], ['item', 'expression']],
   parameter: [['name', 'name']],
   predicate: [['item', 'expression'], ['condition', 'condition']],

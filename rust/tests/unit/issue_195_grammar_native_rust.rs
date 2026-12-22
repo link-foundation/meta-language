@@ -11,7 +11,7 @@
 
 use meta_language::{
     FeatureGrammarParser, FeatureParseOptions, SyntaxTree, parse_grammar_links,
-    render_grammar_links,
+    render_flat_grammar_links,
 };
 use serde_json::{Value, json};
 
@@ -56,7 +56,7 @@ fn case<'a>(cases: &'a [Value], wanted: &str) -> &'a Value {
 #[test]
 fn native_rust_grammar_is_canonical_links_notation() {
     let grammar = parse_grammar_links(GRAMMAR).expect("the native Rust grammar reads");
-    assert_eq!(render_grammar_links(&grammar), GRAMMAR);
+    assert_eq!(render_flat_grammar_links(&grammar), GRAMMAR);
     assert_eq!(grammar.start(), Some("source_file"));
     for rule in [
         "source_file",
@@ -342,5 +342,30 @@ fn source_prefixes_retain_their_own_precedence_and_oracle_fields() {
         assert_eq!(kind, "assignment");
         assert!(matches!(&children[0], SyntaxTree::Node {kind, ..} if kind == "application"));
         assert_eq!(rebuilt(&tree), source);
+    }
+}
+
+#[test]
+fn raw_literals_allow_at_most_255_hashes_and_require_a_matching_closer() {
+    let parser = parser();
+    for prefix in ["r", "br", "cr"] {
+        for (opening, closing, expected) in [
+            (255, 255, true),
+            (256, 256, false),
+            (255, 254, false),
+            (256, 255, false),
+        ] {
+            let literal = format!(
+                "{prefix}{}\"abc\"{}",
+                "#".repeat(opening),
+                "#".repeat(closing)
+            );
+            let source = format!("fn f(){{let s={literal};}}");
+            assert_eq!(
+                parse(&parser, &source).is_some(),
+                expected,
+                "{prefix} {opening}/{closing}"
+            );
+        }
     }
 }

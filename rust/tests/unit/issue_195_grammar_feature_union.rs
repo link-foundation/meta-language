@@ -17,7 +17,8 @@ use meta_language::grammar::feature::{
 use meta_language::{
     FeatureGrammarParser, FeatureParseOptions, Grammar, GrammarExpr, GrammarRuntimeError,
     ParseOutcome, RuleKind, compile_feature_grammar, deserialize_grammar, parse_grammar_links,
-    parse_native_grammar, render_grammar_links, render_native_grammar, serialize_grammar,
+    parse_native_grammar, render_flat_grammar_links, render_grammar_links, render_native_grammar,
+    serialize_grammar,
 };
 use regex::Regex;
 use serde_json::{Map, Value, json};
@@ -674,14 +675,14 @@ fn external_scanners_and_semantic_actions_are_executable_link_definitions() {
     // The layout scanner and the sum action are links of the links form, and
     // the grammar read back from those links runs them.
     let layout = by_id("layout");
-    let layout_links = render_grammar_links(&native(text(layout, "listing")));
+    let layout_links = render_flat_grammar_links(&native(text(layout, "listing")));
     let scanner_link = Regex::new(
         r"(?m)^\(scanner layout \(tokens newline indent dedent\) \(operations \(if \(valid newline\)",
     )
     .expect("pattern");
     assert!(scanner_link.is_match(&layout_links), "{layout_links}");
     let actions = by_id("actions");
-    let action_links = render_grammar_links(&native(text(actions, "listing")));
+    let action_links = render_flat_grammar_links(&native(text(actions, "listing")));
     assert!(
         action_links.contains("(action (setAttribute value (sumOf terms value))"),
         "{action_links}"
@@ -783,7 +784,7 @@ fn node_kinds_no_rule_defines_keep_their_source_names_in_the_links_form() {
             .collect::<Vec<_>>(),
         [("tree-sitter", "doc_comment")]
     );
-    assert_eq!(render_grammar_links(&grammar), links);
+    assert_eq!(render_flat_grammar_links(&grammar), links);
     // The kinds come before the rules, once each, with their source names.
     for (malformed, detail) in [
         (

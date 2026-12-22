@@ -81,7 +81,7 @@ export function parseLinoCst(text) {
 }
 
 /** Thrown where links nest deeper than `LINO_MAX_DEPTH`. */
-class NestingTooDeep extends Error {}
+class InvalidDocument extends Error {}
 
 class LinoGrammarParser {
   constructor(text, position, references) {
@@ -109,7 +109,7 @@ class LinoGrammarParser {
     try {
       this.links(this.rootLinks);
     } catch (error) {
-      if (!(error instanceof NestingTooDeep)) throw error;
+      if (!(error instanceof InvalidDocument)) throw error;
       return { complete: false, links: this.rootLinks, errorStart: this.rootLineStart };
     }
     this.whitespace();
@@ -169,7 +169,20 @@ class LinoGrammarParser {
   // element = anyLink CHECK_DEPTH (PUSH_INDENTATION links)?
   // A line is read once whether or not indented children follow it, and a
   // line that cannot be read is remembered as unreadable.
+  atLineStart(position) {
+    while (this.text[position - 1] === ' ' || this.text[position - 1] === '\t') position--;
+    return position === 0 || this.text[position - 1] === '\r' || this.text[position - 1] === '\n';
+  }
+
   element() {
+    if (this.text[this.position] === '\t' && this.atLineStart(this.position)) {
+      let after = this.position;
+      while (this.text[after] === ' ' || this.text[after] === '\t') after++;
+      const next = this.text[after];
+      if (next && next !== '\r' && next !== '\n' && !(this.contextStack.length && next === ')')) {
+        throw new InvalidDocument('use spaces for indentation');
+      }
+    }
     const start = this.position;
     const key = this.contextStack.length > 0 ? -1 - start : start;
     const link = this.unreadableLines.has(key) ? null : this.anyLink();
@@ -232,10 +245,17 @@ class LinoGrammarParser {
   nestedGroupBody() {
     const start = this.position;
     this.skipEmptyLines();
+    const inline = start === this.position;
     const links = this.links();
     if (links) {
       this.whitespace();
       const close = this.literal(')');
+      const head = links[0];
+      if (close && inline && !this.atLineStart(close.start) && head.term === 'link'
+        && !head.children.some(child => child.field === 'id')
+        && head.children.some(child => child.field === 'child')) {
+        throw new InvalidDocument('close an indented anonymous group on its own line');
+      }
       if (close) return [...links.map((link) => withField(link, 'link')), close];
     }
     this.position = start;
@@ -429,7 +449,7 @@ class LinoGrammarParser {
 
   checkDepth(levels, where) {
     if (levels > LINO_MAX_DEPTH) {
-      throw new NestingTooDeep(`nesting depth exceeds the maximum of ${LINO_MAX_DEPTH} at ${where}`);
+      throw new InvalidDocument(`nesting depth exceeds the maximum of ${LINO_MAX_DEPTH} at ${where}`);
     }
   }
 

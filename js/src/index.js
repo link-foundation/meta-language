@@ -1,3 +1,4 @@
+export { agreeWithNumber, analyzeMorphology, inflect } from './natural-language-morphology.js';
 import { projectTypeScriptTyping as projectTypeScriptTypingDetails } from './typescript-portable-typing.js';
 
 export * from './access.js';
@@ -15,7 +16,11 @@ export * from './grammar-lowering.js';
 export * from './grammar-reverse.js';
 export * from './grammar-runtime.js';
 export * from './graphql-adapter.js';
+export { recoverJson } from './json-recovery.js';
 export * from './language-catalog.js';
+export { identifyLanguage } from './language-identification.js';
+export { checkControlledLanguage, checkControlledLanguageWithMorphology,
+  loadControlledLanguageProfile, parseControlledLanguageProfile } from './controlled-language.js';
 export * from './concept-records.js';
 export * from './concept-distinctions.js';
 export * from './global-concept-space.js';
@@ -34,7 +39,7 @@ export * from './language-profile.js';
 export * from './language-support.js';
 export * from './network.js';
 export * from './parser-registry.js';
-export { grammarNames } from './programming-language-parser.js';
+export { grammarNames, checkLanguageAvailability } from './programming-language-parser.js';
 export * from './program-representation.js';
 export * from './program-snapshot.js';
 export * from './program-translation.js';

@@ -19,6 +19,7 @@ impl Executor<'_> {
             // Only the translated classifier decides which shapes are cacheable.
             let kind = match item {
                 Expr::Empty => "empty",
+                Expr::InputStart => "pestInputStart",
                 Expr::LexicalScope { .. } => "lexicalScope",
                 Expr::LexicalToken { .. } => "lexicalToken",
                 Expr::Terminal { .. } => "literal",

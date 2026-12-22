@@ -308,6 +308,8 @@ jobs:
     name: Cargo Check
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      test-matrix: ${{ steps.test-matrix.outputs.matrix }}
     concurrency:
       group: rust-${{ github.event_name == 'pull_request' && format('pull-{0}', github.event.pull_request.number) || github.run_id }}-check
       cancel-in-progress: true
@@ -325,8 +327,6 @@ jobs:
         needs.detect-changes.outputs.toml-changed == 'true' ||
         needs.detect-changes.outputs.workflow-changed == 'true'
       )
-    outputs:
-      test_matrix: ${{ steps.test-matrix.outputs.matrix }}
     steps:
       - uses: actions/checkout@v7
 
@@ -336,7 +336,7 @@ jobs:
       - name: Setup Node.js for independent grammar sources
         uses: actions/setup-node@v7
         with:
-          node-version: 26.13.1
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
@@ -344,7 +344,7 @@ jobs:
         working-directory: js
         run: npm ci --ignore-scripts
 
-      - name: Select native test platforms before matrix expansion
+      - name: Select active native test platforms
         id: test-matrix
         working-directory: ${{ github.workspace }}
         run: node js/scripts/rust-test-shards.mjs --workflow-matrix test
@@ -406,7 +406,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 26.13.1
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
@@ -500,7 +500,7 @@ jobs:
       - name: Setup Node.js for independent grammar sources
         uses: actions/setup-node@v7
         with:
-          node-version: 26.13.1
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
@@ -579,7 +579,7 @@ jobs:
       - name: Setup Node.js for independent grammar sources
         uses: actions/setup-node@v7
         with:
-          node-version: 26.13.1
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
@@ -707,7 +707,8 @@ jobs:
       )
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.check.outputs.test_matrix) }}
+      # Platform definitions and physical assignments are retained in parity/rust-test-physical-shards.lino.
+      matrix: ${{ fromJSON(needs.check.outputs.test-matrix) }}
     env:
       META_LANGUAGE_AUTOMATED_TRANSLATION: ${{ inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true' }}
       META_LANGUAGE_SHARD_PROFILE: test
@@ -1116,7 +1117,7 @@ jobs:
       - name: Setup Node.js for raw source observations
         uses: actions/setup-node@v7
         with:
-          node-version: 26.13.1
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 

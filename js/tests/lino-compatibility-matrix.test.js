@@ -11,6 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
+import peggy from 'peggy';
 import { Parser } from 'links-notation';
 
 import { LinkNetwork, LinkType } from '../src/index.js';
@@ -46,6 +47,12 @@ function ownReading(source) {
 }
 
 const hasErrorNode = (node) => node.term === 'ERROR' || node.children.some(hasErrorNode);
+
+test('Peggy reproduces the released Links Notation parser byte for byte', () => {
+  const grammar = readFileSync(repositoryFile(`parity/grammars/links-notation-${version}.pegjs`), 'utf8');
+  const parser = readFileSync(repositoryFile('js/node_modules/links-notation/src/parser-generated.js'), 'utf8');
+  assert.equal(peggy.generate(grammar, { format: 'es', output: 'source' }), parser);
+});
 
 test('both packages depend on the audited links-notation release', () => {
   const { npm } = matrix.releases;

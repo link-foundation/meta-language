@@ -4,11 +4,11 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { readProjectData } from './project-data.mjs';
-import {restoreCiIntegrationSource} from './ci-integration-source-history.mjs';
 import { verifyGitArtifactCertificate } from './git-object-certificate.mjs';
 import {restoreRequiredFieldNativeHostSource} from './required-field-native-host-succession.mjs';
 import {restoreScopedIterationNativeHostSource} from './scoped-iteration-native-host-source-history.mjs';
 import {restoreMutableArrayFrontendSource} from './javascript-mutable-array-frontend-source-history.mjs';
+import { restoreAutomatedTranslationPauseSource } from './automated-translation-pause-source-history.mjs';
 import { DecoratorSet } from '../src/decorators.js';
 import { decorateEmitted } from '../src/grammar-emitters/common.js';
 import { readRustLibraryItems } from './rust-library-packaging.mjs';
@@ -137,8 +137,9 @@ export function generateJavaScriptMutableArrayBindings({ check = false } = {}) {
     }
     assert.equal(inverse, row.source, 'the complete original module and context remain recoverable');
     const file = new URL(row.path, root), physical = readFileSync(file, 'utf8');
-    const integrated = restoreCiIntegrationSource(physical, row.path, 'dependencies');
-    const current = restoreRequiredFieldNativeHostSource(restoreScopedIterationNativeHostSource(integrated, row.path, 'mutable array binding host'), row.path, 'mutable array binding host');
+    const restored = row.path === 'rust/tests/unit/translation_javascript_array_bindings.rs'
+      ? restoreAutomatedTranslationPauseSource(physical, row.path) : physical;
+    const current = restoreRequiredFieldNativeHostSource(restoreScopedIterationNativeHostSource(restored, row.path, 'mutable array binding host'), row.path, 'mutable array binding host');
     if (check) assert.equal(current, generated, row.path);
     else assert.ok(current === row.source || current === generated, 'unknown current source ' + row.path);
     return { file, generated, protectedSource: current !== physical };

@@ -1,6 +1,8 @@
 //! Source-local lexer declaration transport; lexical decisions are generated
 //! from the shared JavaScript module and tested separately.
 
+mod grammar_documents;
+
 use meta_language::grammar::import::{GrammarImportError, import_antlr};
 use meta_language::grammar::interchange::{
     deserialize_grammar, parse_grammar_links, parse_native_grammar, render_grammar_links,

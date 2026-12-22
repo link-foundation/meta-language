@@ -23,8 +23,8 @@ The replaced parsers are independent development oracles; see
 
 ## Format
 
-Each file holds one link per line, in the canonical form `renderGrammarLinks`
-and `render_grammar_links` write:
+Each file holds one link per line, in the canonical form `renderFlatGrammarLinks`
+and `render_flat_grammar_links` write:
 
 ```text
 (grammar (start document))
@@ -33,7 +33,7 @@ and `render_grammar_links` write:
 (rule document normal (seq (optional (alias byte_order_mark (immediateToken (literal %EF%BB%BF)))) (repeat0 (ref _value))))
 ```
 
-`parseGrammarLinks` followed by `renderGrammarLinks` gives back the file byte
+`parseGrammarLinks` followed by `renderFlatGrammarLinks` gives back the file byte
 for byte. Literals are percent-encoded UTF-8, so a byte order mark is
 `%EF%BB%BF`.
 

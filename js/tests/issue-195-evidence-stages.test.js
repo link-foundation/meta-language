@@ -248,12 +248,12 @@ test('the acceptance Rust command reuses only the checked fresh-merge test optim
 });
 
 test('declared toolchains must match exactly; tools a stage does not use are not required', () => {
-  assert.deepEqual(toolchainProblems({ node: 'v26.13.1', rustc: 'rustc 1.100.0 (abc 2026-11-22)' }), []);
+  assert.deepEqual(toolchainProblems({ node: 'v26.13.1', rustc: 'rustc 1.100.1 (abc 2026-11-22)' }), []);
   assert.deepEqual(toolchainProblems({ rustc: 'rustc 1.99.0 (abc 2026-09-01)' }), [
-    'rustc version does not match declared toolchain 1.100.0: rustc 1.99.0 (abc 2026-09-01)',
+    'rustc version does not match declared toolchain 1.100.1: rustc 1.99.0 (abc 2026-09-01)',
   ]);
   assert.deepEqual(toolchainProblems({ lean: 'Lean (version 4.33.0)' }), [
-    'lean version does not match declared toolchain 4.36.0: Lean (version 4.33.0)',
+    'lean version does not match declared toolchain 4.37.1: Lean (version 4.33.0)',
   ]);
   for (const checkpoint of ['pre-merge', 'release-delivery']) {
     assert.deepEqual(toolchainProblems({ rustc: 'rustc 1.99.1 (abc 2026-10-16)' }, checkpoint), []);

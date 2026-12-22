@@ -2,12 +2,12 @@
 mod owned_auxiliary;
 
 use super::issue_195_translation_pairs::{TemporaryDirectory, run, sha256};
-use meta_language::translation::surface::External;
 use meta_language::{
     BinaryLinksOptions, LinkNetwork, ParseConfiguration, SelfTranslationOptions,
-    create_typed_program_links, decode_link_network_binary, decode_typed_program_links,
-    emit_typed_program_links, encode_link_network_binary, encode_typed_program_links,
-    read_structured_data_lino, self_translate, self_translate_with, self_translation_signatures,
+    SelfTranslationSignature, create_typed_program_links, decode_link_network_binary,
+    decode_typed_program_links, emit_typed_program_links, encode_link_network_binary,
+    encode_typed_program_links, read_structured_data_lino, self_translate, self_translate_with,
+    self_translation_signatures,
 };
 use serde_json::{Value, json};
 use std::fmt::Write as _;
@@ -94,16 +94,16 @@ fn javascript_fixture_program(source: &str, calls: &Value) -> String {
         .join("\n");
     format!("{source}\n{suffix}")
 }
-#[expect(
-    clippy::literal_string_with_formatting_args,
-    reason = "Preserve literal JavaScript source passed to the JavaScript runtime or translator"
-)]
 fn observe_javascript(source: &str, calls: &Value, expected: &str, script_mode: bool) {
     let source = javascript_fixture_program(source, calls);
     if script_mode {
         let directory = TemporaryDirectory::new("recursive-script-fixture");
         let file = directory.0.join("original-script.txt");
         fs::write(&file, source).unwrap();
+        #[allow(
+            clippy::literal_string_with_formatting_args,
+            reason = "The JavaScript source contains literal object syntax."
+        )]
         let runner = "import {readFileSync} from 'node:fs';import {runInNewContext} from 'node:vm';runInNewContext(readFileSync(process.argv[1],'utf8'),{console},{timeout:1000});";
         let output = run(Command::new("node")
             .args(["--input-type=module", "-e", runner])
@@ -225,8 +225,13 @@ fn every_shared_complete_module_fixture_keeps_atomic_results_actual_signatures_s
             self_translation_signatures(source, language, &SelfTranslationOptions::default())
                 .unwrap();
         assert_eq!(
-            serde_json::to_value(signatures.iter().map(External::name).collect::<Vec<_>>())
-                .unwrap(),
+            serde_json::to_value(
+                signatures
+                    .iter()
+                    .map(SelfTranslationSignature::name)
+                    .collect::<Vec<_>>()
+            )
+            .unwrap(),
             fixture["signatures"]
         );
         assert_eq!(
@@ -318,7 +323,7 @@ fn whole_module_writes_and_eval_cannot_leak_a_recursive_owner_through_either_ret
                     &SelfTranslationOptions::default()
                 )
                 .unwrap(),
-                [] as [External; 0]
+                Vec::<SelfTranslationSignature>::new()
             );
             assert_eq!(
                 self_translate(&actual.code, "Rust", "JavaScript")
@@ -458,7 +463,7 @@ fn ordinary_and_public_module_signatures_use_actual_owner_counts_and_preserve_ev
     assert_eq!(
         self_translation_signatures(original, "JavaScript", &SelfTranslationOptions::default())
             .unwrap(),
-        [] as [External; 0]
+        Vec::<SelfTranslationSignature>::new()
     );
     assert_eq!(
         self_translate(&native.code, "Rust", "JavaScript")
@@ -776,8 +781,8 @@ fn the_complete_original_shared_algorithm_and_every_three_node_graph_execute_thr
     let mut expected = String::new();
     for mask in 0..512 {
         let (starts, counts, targets, leaders) = graph_case(mask);
-        write!(source, "\nconst case{mask}=readDeclarationDependencyComponents({starts:?},{counts:?},{targets:?});console.log(case{mask}[0],case{mask}[1],case{mask}[2]);\n").unwrap();
-        write!(expected, "{} {} {}\n", leaders[0], leaders[1], leaders[2]).unwrap();
+        writeln!(source, "\nconst case{mask}=readDeclarationDependencyComponents({starts:?},{counts:?},{targets:?});console.log(case{mask}[0],case{mask}[1],case{mask}[2]);").unwrap();
+        writeln!(expected, "{} {} {}", leaders[0], leaders[1], leaders[2]).unwrap();
     }
     source.push_str("\nconsole.log(acceptDeclarationModuleScope(['comment','named function declaration','named import','primitive literal binding'],false));\n");
     expected.push_str("true\n");
@@ -791,13 +796,13 @@ fn the_complete_original_shared_algorithm_and_every_three_node_graph_execute_thr
         "unknown module form",
     ] {
         let literal = serde_json::to_string(form).unwrap();
-        write!(source, "\nconsole.log(acceptDeclarationModuleScope(['named function declaration',{literal}],false));console.log(acceptDeclarationModuleScope(['named function declaration',{literal}],true));\n").unwrap();
+        writeln!(source, "\nconsole.log(acceptDeclarationModuleScope(['named function declaration',{literal}],false));console.log(acceptDeclarationModuleScope(['named function declaration',{literal}],true));").unwrap();
         expected.push_str("false\ntrue\n");
     }
     source.push_str("\nconsole.log(acceptDeclarationModuleScope(['empty class declaration'],false));console.log(acceptDeclarationSignatureBinding(true,1));\n");
     expected.push_str("true\ntrue\n");
     for count in [0, 2] {
-        write!(source, "\nconsole.log(acceptDeclarationSignatureBinding(true,{count}));console.log(acceptDeclarationSignatureBinding(false,{count}));\n").unwrap();
+        writeln!(source, "\nconsole.log(acceptDeclarationSignatureBinding(true,{count}));console.log(acceptDeclarationSignatureBinding(false,{count}));").unwrap();
         expected.push_str("false\nfalse\n");
     }
     source.push_str("\nconsole.log(acceptDeclarationSignatureBinding(false,1));\n");

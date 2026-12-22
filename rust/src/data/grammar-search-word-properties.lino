@@ -1,0 +1,7 @@
+(1: 2 3 4 5 6 (meta: (t: semantic) (n: 1) (term: array%20value) (lang: meta-language%20structured%20data)))
+(2: (meta: (t: semantic) (n: 1) (term: string%20value) (def: LETTER) (lang: meta-language%20structured%20data)))
+(3: (meta: (t: semantic) (n: 1) (term: string%20value) (def: MARK) (lang: meta-language%20structured%20data)))
+(4: (meta: (t: semantic) (n: 1) (term: string%20value) (def: NUMBER) (lang: meta-language%20structured%20data)))
+(5: (meta: (t: semantic) (n: 1) (term: string%20value) (def: CONNECTOR_PUNCTUATION) (lang: meta-language%20structured%20data)))
+(6: (meta: (t: semantic) (n: 1) (term: string%20value) (def: JOIN_CONTROL) (lang: meta-language%20structured%20data)))
+(7: 1 (meta: (t: semantic) (n: 1) (term: structured%20data) (def: 1) (lang: meta-language%20structured%20data)))

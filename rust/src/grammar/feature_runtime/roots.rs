@@ -51,9 +51,32 @@ impl Executor<'_> {
         trailing: &[Rc<Tree>],
         several: bool,
     ) -> Tree {
+        self.root_for_span(
+            start_rule,
+            result,
+            trailing,
+            several,
+            (self.begin, self.end),
+        )
+    }
+
+    pub(super) fn root_for_span(
+        &self,
+        start_rule: usize,
+        result: &Res,
+        trailing: &[Rc<Tree>],
+        several: bool,
+        (start, end): (usize, usize),
+    ) -> Tree {
         let ambiguous = several || result.ambiguous;
         if self.separator_taken.is_empty() {
-            return self.built_root(start_rule, &result.children, trailing, ambiguous);
+            return self.built_root(
+                start_rule,
+                &result.children,
+                trailing,
+                ambiguous,
+                (start, end),
+            );
         }
         let children = self.widen_tokens(&result.children, &[]);
         let widened = self.widen_tokens(trailing, &[]);
@@ -62,6 +85,7 @@ impl Executor<'_> {
             children.as_deref().unwrap_or(&result.children),
             widened.as_deref().unwrap_or(trailing),
             ambiguous,
+            (start, end),
         )
     }
 
@@ -71,18 +95,19 @@ impl Executor<'_> {
         children: &[Rc<Tree>],
         trailing: &[Rc<Tree>],
         ambiguous: bool,
+        (start, end): (usize, usize),
     ) -> Tree {
         match children {
             [only] if only.ty == TreeType::Node => {
                 let mut root = (**only).clone();
-                root.end = self.end;
+                root.end = end;
                 root.children = concat(&only.children, trailing);
                 root.ambiguous = only.ambiguous || ambiguous;
                 root
             }
             children => {
                 let kind = &self.program.rules[start_rule].node_kind;
-                let mut root = Tree::node(kind, self.begin, self.end, concat(children, trailing));
+                let mut root = Tree::node(kind, start, end, concat(children, trailing));
                 root.ambiguous = ambiguous;
                 root
             }

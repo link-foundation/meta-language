@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -10,8 +10,9 @@ import { runInNewContext } from 'node:vm';
 
 import { captureDiagnosticDependencyProfile, diagnosticFixturePath } from '../../experiments/grammar-outcome-network/native-transport/diagnostic-order/generate.mjs';
 import { parseWorkflow } from '../../scripts/check-cache-policy.mjs';
-import { restoreAutomatedTranslationPauseSource } from '../scripts/automated-translation-pause-source-history.mjs';
-import { ciIntegrationParents, restoreCiIntegrationSource } from '../scripts/ci-integration-source-history.mjs';
+import { nativeLintCaptureSources, nativePlatformPausePredecessor, restoreAutomatedTranslationPauseSource } from '../scripts/automated-translation-pause-source-history.mjs';
+import { collectDependencies } from '../scripts/dependency-inventory.mjs';
+import { supportedPlatformCoverage } from '../scripts/issue-195-delivery.mjs';
 import { readProjectData } from '../scripts/project-data.mjs';
 import { executePhysicalHarness, matchesLogicalFilters, nativeTestArguments, nativeTestMatrix, readPhysicalShardPolicy, readShardAdmission, verifyHarnessExecution, verifyWorkflowPlatforms } from '../scripts/rust-test-shards.mjs';
 import { partitionGroupFiles, partitionTests, testFiles } from '../scripts/test-groups.mjs';
@@ -33,16 +34,35 @@ const step = (job, name) => {
 test('native CI uses the covered toolchain for test harnesses, grammar artifacts and frozen compiler profiles', () => {
   const experiment = rust['native-grammar-outcome-experiment'];
   for (const job of [rust.check, rust['fresh-merge'], rust.test, rust.coverage, rust['original-link-raw-observations'], experiment, ci['rust-suite']]) {
-    assert.match(step(job, 'Setup Rust').text, /^\s*uses: dtolnay\/rust-toolchain@1\.99\.1$/mu, job.id);
+    assert.match(step(job, 'Setup Rust').text, /^\s*uses: dtolnay\/rust-toolchain@1\.99\.0$/mu, job.id);
   }
   assert.match(step(rust.lint, 'Setup Rust').text, /^\s*uses: dtolnay\/rust-toolchain@stable$/mu);
   assert.match(step(experiment, 'Compile and execute the bounded frozen native candidate').run,
     /native-transport\/runner\/run\.mjs --native$/mu);
 });
 
+test('native job-scoped cache assertions cover the toolchain-specific target keys', () => {
+  const oracle = read('rust/tests/unit/ci-cd/workflow_release.rs');
+  const cacheTest = oracle.split('fn cargo_cache_keys_are_scoped_by_job() {')[1].split('\n#[test]')[0];
+  for (const cache of [
+    step(rust.check, 'Cache cargo registry'),
+    step(rust.test, 'Cache cargo registry and target on Unix'),
+  ]) {
+    const key = cache.text.split('\n').find(line => line.trimStart().startsWith('key: ')).trim();
+    assert.ok(key.includes('-1.99.0-'), cache.name);
+    assert.ok(cacheTest.includes(`"${key}"`), cache.name);
+    assert.ok(!cacheTest.includes(`"${key.replace('-1.99.0-', '-')}"`), cache.name);
+  }
+});
+
 test('the native diagnostic fixture authenticates the active manifest and lock', () => {
   const fixture = readProjectData(new URL(diagnosticFixturePath, root));
-  assert.deepEqual(fixture.dependencyProfile, captureDiagnosticDependencyProfile(fileURLToPath(root)));
+  const expected = fixture.dependencyProfile;
+  if (fixture.packageRelease?.version === JSON.parse(read('js/package.json')).version) {
+    expected.lock.sha256 = fixture.packageRelease.lock;
+    expected.manifest.sha256 = fixture.packageRelease.manifest;
+  }
+  assert.deepEqual(expected, captureDiagnosticDependencyProfile(fileURLToPath(root)));
   assert.equal(fixture.cases.length, 2);
 });
 
@@ -61,123 +81,183 @@ test('the two new tooling tests preserve all established shard assignments', () 
   assert.deepEqual(partitions.flat().sort(), files);
   assert.ok(partitions[2].includes(pauseTests[0]));
   assert.ok(partitions[3].includes(pauseTests[1]));
-  for (const file of ['project-data-fixture-links-storage.test.js', 'issue-195-acceptance-gate-mutations.test.js']) {
-    assert.equal(partitions.filter(partition => partition.includes(file)).length, 1);
-  }
-  const subset = [...pauseTests, 'issue-195-evidence-tooling-partitions.test.js', 'project-data-fixture-links-storage.test.js'].sort();
-  const subsetPartitions = [1, 2, 3, 4].map(index => partitionGroupFiles(subset, `${index}/4`));
-  assert.ok(subsetPartitions.every(partition => partition.length === 1));
-  assert.deepEqual(subsetPartitions.flat().sort(), subset);
-});
-
-test('the certified translation pause preserves its complete original modulo assignments', () => {
-  const path = 'js/scripts/test-groups.mjs';
-  const source = restoreCiIntegrationSource(read(path), path, 'translationPause');
-  const start = source.indexOf('export function partitionGroupFiles');
-  const end = source.indexOf('\nif (process.argv', start);
-  assert.ok(start >= 0 && end > start);
-  const partition = runInNewContext(`(${source.slice(start + 'export '.length, end)})`);
-  const previousFiles = execFileSync('git', ['--no-replace-objects', 'ls-tree', '-r', '--name-only',
-    ciIntegrationParents.translationPause, '--', 'js/tests'], { cwd: root, encoding: 'utf8' })
-    .trim().split('\n').filter(file => /^js\/tests\/[^/]+\.test\.js$/u.test(file)).map(file => file.slice('js/tests/'.length));
-  const { tooling } = partitionTests(previousFiles.sort()).groups;
-  const pause = 'issue-195-evidence-automated-translation-pause.test.js';
-  const rollout = 'issue-195-evidence-automated-translation-rollout.test.js';
-  const established = tooling.filter(file => file !== pause && file !== rollout);
-  const shards = [1, 2, 3, 4].map(index => Array.from(partition(tooling, `${index}/4`)));
-  for (const [index, shard] of shards.entries()) {
-    assert.deepEqual(shard.filter(file => file !== pause && file !== rollout), Array.from(partition(established, `${index + 1}/4`)));
-  }
-  assert.deepEqual(shards.flat().sort(), tooling);
-  assert.ok(shards[2].includes(pause));
-  assert.ok(shards[3].includes(rollout));
-  assert.ok(shards[1].includes('project-data-fixture-links-storage.test.js'));
-  assert.ok(shards[3].includes('issue-195-acceptance-gate-mutations.test.js'));
+  assert.ok(partitions[1].includes('project-data-fixture-links-storage.test.js'));
+  assert.ok(partitions[3].includes('issue-195-acceptance-gate-mutations.test.js'));
 });
 const observe = (scope, assertions, name) =>
   recordIssue195DirectiveObservation(`I195-AUTOMATED-TRANSLATION-PAUSE-${scope}`, assertions, name);
 
-test('workflow scheduling uses Linux while preserving every original platform cell', (context) => {
-  const rustFile = '.github/workflows/rust.yml';
-  const previousWorkflow = restoreAutomatedTranslationPauseSource(workflow('rust'), rustFile);
-  assert.notEqual(previousWorkflow, workflow('rust'));
-  const original = parseWorkflow(previousWorkflow).find(({ id }) => id === 'test').header;
-  const [, platforms] = /^        os: \[([^\]]+)\]$/mu.exec(original);
-  const [, suites] = /^        suite: \[([^\]]+)\]$/mu.exec(original);
-  const originalPlatforms = platforms.split(', ');
-  const primary = originalPlatforms.flatMap(os => suites.split(', ').map(suite => {
-    const [, filters] = new RegExp(`^          - suite: ${suite}\\n            filters: (.+)$`, 'mu').exec(original);
-    return { os, suite, filters };
-  }));
-  const explicit = [...original.matchAll(/^          - suite: physical\n            os: (.+)\n            logical_suite: (.+)\n            physical_shard: (\d+)\n            filters: (.+)$/gmu)]
+test('retained matrix runners keep their workflow dependency ownership during the pause', () => {
+  const collected = collectDependencies(fileURLToPath(root)).filter(item => item.category === 'runner');
+  const inventory = readProjectData(new URL('parity/dependency-inventory.lino', root));
+  const fields = ({ id, declaredIn, pinned, compare, source }) => ({ id, declaredIn, pinned, compare, source });
+  for (const platform of readPhysicalShardPolicy().platforms) {
+    const stored = inventory.items.find(item => item.category === 'runner' && item.name === platform);
+    const runner = collected.find(item => item.name === platform);
+    assert.ok(runner, `${platform} remains a declared workflow runner`);
+    assert.ok(stored, `${platform} retains its audited inventory entry`);
+    assert.ok(runner.declaredIn.includes('.github/workflows/ci.yml'));
+    assert.ok(runner.declaredIn.includes('.github/workflows/rust.yml'));
+    assert.deepEqual(fields(runner), fields(stored));
+  }
+});
+
+test('Linux scheduling preserves every native platform definition and all strict evidence requirements', (context) => {
+  const previousJobs = name => {
+    const file = `.github/workflows/${name}.yml`;
+    const previous = restoreAutomatedTranslationPauseSource(workflow(name), file, nativePlatformPausePredecessor);
+    assert.notEqual(previous, workflow(name));
+    return Object.fromEntries(parseWorkflow(previous).map(job => [job.id, job]));
+  };
+  const savedRust = previousJobs('rust').test;
+  const savedConsumer = previousJobs('ci').consumers;
+  const platforms = /^ {8}os: \[([^\]]+)\]$/mu;
+  const originalPlatforms = platforms.exec(savedRust.header)[1].split(', ');
+  assert.deepEqual(originalPlatforms, platforms.exec(savedConsumer.header)[1].split(', '));
+  const suites = [...savedRust.header.matchAll(/^ {10}- suite: ((?!physical$)[\w-]+)\n {12}filters: (.+)$/gmu)];
+  const baseCells = originalPlatforms.flatMap(os => suites.map(([, suite, filters]) => ({ os, suite, filters })));
+  const extraCells = [...savedRust.header.matchAll(/^ {10}- suite: physical\n {12}os: (.+)\n {12}logical_suite: (.+)\n {12}physical_shard: (\d+)\n {12}filters: (.+)$/gmu)]
     .map(([, os, logical_suite, shard, filters]) => ({ os, suite: 'physical', logical_suite, physical_shard: Number(shard), filters }));
-  const cells = [...primary, ...explicit];
-  assert.equal(cells.length, 82);
-  const encode = rows => rows.map(({ os, suite, logical_suite, physical_shard, filters }) =>
-    JSON.stringify([os, suite, logical_suite, physical_shard, filters])).sort();
+  assert.equal(baseCells.length, 15);
+  assert.equal(extraCells.length, 67);
   const policy = readPhysicalShardPolicy();
-  assert.deepEqual(policy.platforms, originalPlatforms);
-  assert.deepEqual(encode(nativeTestMatrix(policy).include), encode(cells));
-  const oldCi = restoreAutomatedTranslationPauseSource(workflow('ci'), '.github/workflows/ci.yml');
-  const originalConsumers = parseWorkflow(oldCi).find(({ id }) => id === 'consumers').header;
-  assert.deepEqual(/^        os: \[([^\]]+)\]$/mu.exec(originalConsumers)[1].split(', '), policy.platforms);
+  const retained = nativeTestMatrix(policy).include;
+  const sorted = cells => cells.map(cell => JSON.stringify(cell)).sort();
+  assert.deepEqual(sorted(retained), sorted([...baseCells, ...extraCells]));
+  assert.deepEqual(rust.test.steps, savedRust.steps);
+  assert.deepEqual(ci.consumers.steps, savedConsumer.steps);
 
-  const selection = step(rust.check, 'Select native test platforms before matrix expansion');
-  const consumers = step(ci.candidates, 'Select active clean consumer platforms');
-  assert.equal(selection.run.trim(), 'node js/scripts/rust-test-shards.mjs --workflow-matrix test');
-  assert.equal(consumers.run.trim(), 'node js/scripts/rust-test-shards.mjs --workflow-matrix consumer');
-  assert.match(rust.check.header, /test_matrix: \$\{\{ steps\.test-matrix\.outputs\.matrix \}\}/u);
-  assert.match(rust.test.header, /matrix: \$\{\{ fromJSON\(needs\.check\.outputs\.test_matrix\) \}\}/u);
+  const selector = 'node js/scripts/rust-test-shards.mjs --workflow-matrix ';
+  assert.equal(step(rust.check, 'Select active native test platforms').run.trim(), selector + 'test');
+  assert.equal(step(ci.candidates, 'Select active clean consumer platforms').run.trim(), selector + 'consumer');
+  assert.match(rust.check.header, /test-matrix: \$\{\{ steps\.test-matrix\.outputs\.matrix \}\}/u);
   assert.match(ci.candidates.header, /consumer-matrix: \$\{\{ steps\.consumer-matrix\.outputs\.matrix \}\}/u);
+  assert.match(rust.test.header, /matrix: \$\{\{ fromJSON\(needs\.check\.outputs\.test-matrix\) \}\}/u);
   assert.match(ci.consumers.header, /matrix: \$\{\{ fromJSON\(needs\.candidates\.outputs\.consumer-matrix\) \}\}/u);
-  assert.doesNotMatch(selection.text + consumers.text, /automated_translation|META_LANGUAGE_AUTOMATED_TRANSLATION/u);
-
-  const directory = mkdtempSync(path.join(tmpdir(), 'meta-language-workflow-platforms-'));
-  context.after(() => rmSync(directory, { recursive: true }));
-  const output = path.join(directory, 'output');
-  const command = 'js/scripts/rust-test-shards.mjs';
-  const linuxCells = cells.filter(({ os }) => os === 'ubuntu-latest');
+  const workflowFiles = readdirSync(new URL('.github/workflows/', root)).filter(file => /\.ya?ml$/u.test(file)).sort();
+  const dynamicRunners = workflowFiles.flatMap(file => parseWorkflow(read(`.github/workflows/${file}`)).flatMap(job => {
+    const runner = /^ {4}runs-on: (.+)$/mu.exec(job.header)?.[1];
+    return runner && runner !== 'ubuntu-latest' ? [[file, job.id, runner]] : [];
+  }));
+  assert.deepEqual(dynamicRunners, [['ci.yml', 'consumers', '${{ matrix.os }}'], ['rust.yml', 'test', '${{ matrix.os }}']]);
+  const linuxCells = retained.filter(cell => cell.os === 'ubuntu-latest');
   assert.equal(linuxCells.length, 30);
-  for (const automated of ['false', 'true']) {
-    for (const [job, expected] of [['test', { include: linuxCells }], ['consumer', { os: ['ubuntu-latest'] }]]) {
-      writeFileSync(output, '');
-      execFileSync(process.execPath, [command, '--workflow-matrix', job], {
-        cwd: root, env: { ...process.env, GITHUB_OUTPUT: output, META_LANGUAGE_AUTOMATED_TRANSLATION: automated },
-      });
-      const result = /^matrix=(.*)\n$/u.exec(readFileSync(output, 'utf8'))[1];
-      const actual = JSON.parse(result);
-      if (job === 'test') assert.deepEqual(encode(actual.include), encode(expected.include));
-      else assert.deepEqual(actual, expected);
+  const directory = mkdtempSync(path.join(tmpdir(), 'meta-language-ci-platforms-'));
+  try {
+    for (const translationMode of ['false', 'true']) {
+      for (const [job, matrix] of [['test', { include: linuxCells }], ['consumer', { os: ['ubuntu-latest'] }]]) {
+        const output = path.join(directory, `${job}-${translationMode}`);
+        const run = spawnSync(process.execPath, ['js/scripts/rust-test-shards.mjs', '--workflow-matrix', job], {
+          cwd: fileURLToPath(root), encoding: 'utf8',
+          env: { ...process.env, GITHUB_OUTPUT: output, META_LANGUAGE_AUTOMATED_TRANSLATION: translationMode },
+        });
+        assert.equal(run.status, 0, run.stderr);
+        assert.equal(readFileSync(output, 'utf8'), `matrix=${JSON.stringify(matrix)}\n`);
+      }
     }
+  } finally {
+    rmSync(directory, { recursive: true });
   }
 
-  const verification = step(ci.acceptance, 'Verify Linux-only workflow scheduling');
-  assert.match(verification.text, /if: \$\{\{ !cancelled\(\) && needs\.candidates\.result == 'success' \}\}/u);
-  assert.match(verification.run, /actions\/runs\/\$GITHUB_RUN_ID\/attempts\/\$GITHUB_RUN_ATTEMPT\/jobs\?per_page=100" --paginate --slurp/u);
-  assert.match(verification.run, /node js\/scripts\/rust-test-shards\.mjs --verify-workflow-platforms/u);
-  const completed = (name, labels = ['ubuntu-latest'], conclusion = 'success') =>
-    ({ name, labels, status: 'completed', conclusion });
-  const jobs = [
-    completed('Clean Consumer (ubuntu-latest)'),
-    completed('Rust / Cargo Check'),
-    ...linuxCells.map(row => completed(`Rust / Test (${row.os}, ${row.logical_suite ?? row.suite})`)),
-    completed('Clean Consumer (windows-latest)', [], 'skipped'),
+  const linuxJobs = linuxCells.map(({ os, suite, logical_suite }) => ({
+    name: `Rust / Test (${os}, ${logical_suite ?? suite})`, status: 'completed', conclusion: 'success',
+  }));
+  const settled = (name, conclusion = 'success', labels = ['ubuntu-latest']) => ({ name, status: 'completed', conclusion, labels });
+  const consumer = settled('Clean Consumer (ubuntu-latest)');
+  const selectedJobs = [consumer, settled('Rust / Cargo Check'), ...linuxJobs];
+  assert.deepEqual(verifyWorkflowPlatforms(selectedJobs, policy), { nativeTests: 30, cleanConsumers: 1 });
+  assert.deepEqual(verifyWorkflowPlatforms([consumer, settled('Rust / Cargo Check', 'skipped')], policy), { nativeTests: 0, cleanConsumers: 1 });
+  assert.throws(() => verifyWorkflowPlatforms(selectedJobs.slice(1), policy), /missing or extra Clean Consumer/u);
+  assert.throws(() => verifyWorkflowPlatforms(selectedJobs.slice(0, -1), policy), /missing or extra.*Test/u);
+  assert.throws(() => verifyWorkflowPlatforms([...selectedJobs, selectedJobs.at(-1)], policy), /missing or extra.*Test/u);
+  assert.throws(() => verifyWorkflowPlatforms([settled(consumer.name, 'failure'), ...selectedJobs.slice(1)], policy), /unsuccessful.*Consumer/u);
+  assert.throws(() => verifyWorkflowPlatforms([...selectedJobs, settled('Clean Consumer (macos-latest)')], policy), /runner work was admitted/u);
+  assert.throws(() => verifyWorkflowPlatforms([...selectedJobs, settled('Opaque job label', 'success', ['windows-2025'])], policy), /runner work was admitted/u);
+  const scheduling = step(ci.acceptance, 'Verify Linux-only workflow scheduling').run;
+  assert.match(scheduling, /attempts\/\$GITHUB_RUN_ATTEMPT\/jobs"/u);
+  assert.match(scheduling, /\?per_page=100" --paginate --slurp/u);
+  assert.match(scheduling, /--verify-workflow-platforms "\$jobs_file"/u);
+  assert.throws(() => readShardAdmission(linuxJobs, policy), /missing or duplicate scheduled physical jobs/u);
+  const corpus = readProjectData(new URL('parity/fixtures/issue-195-evidence.json', root));
+  const linuxReport = { platform: 'linux-x64', corpusSha256: 'fixture', agreement: { mismatches: [] } };
+  const coverage = supportedPlatformCoverage([linuxReport], [], {}, { corpus, corpusSha256: 'fixture' });
+  assert.deepEqual(coverage, { observed: false, failures: [
+    { platform: 'darwin-arm64', reason: 'no consumer report' }, { platform: 'win32-x64', reason: 'no consumer report' },
+  ] });
+  const assertions = [
+    'workflowsScheduleOnlyLinuxRunners', 'originalPlatformMatrixAndCommandsRetained', 'strictPlatformEvidenceStillRequired',
   ];
-  assert.deepEqual(verifyWorkflowPlatforms(jobs, policy), { nativeTests: 30, cleanConsumers: 1 });
-  assert.deepEqual(verifyWorkflowPlatforms([jobs[0]], policy), { nativeTests: 0, cleanConsumers: 1 });
-  assert.throws(() => readShardAdmission(jobs, policy), /missing or duplicate scheduled physical jobs/u);
-  assert.throws(() => verifyWorkflowPlatforms(jobs.slice(0, -2), policy), /missing or extra Rust \/ Test jobs/u);
-  assert.throws(() => verifyWorkflowPlatforms([...jobs, completed('Clean Consumer (macos-latest)')], policy), /macOS runner work was admitted/u);
-  assert.throws(() => verifyWorkflowPlatforms([...jobs.slice(0, -2), { ...jobs.at(-2), labels: ['windows-latest'] }], policy), /macOS runner work was admitted/u);
-  assert.throws(() => verifyWorkflowPlatforms([...jobs.slice(0, -2), { ...jobs.at(-2), labels: ['self-hosted'] }], policy), /missing Linux runner labels/u);
-  assert.throws(() => verifyWorkflowPlatforms([...jobs.slice(0, -2), { ...jobs.at(-2), conclusion: 'failure' }], policy), /unsuccessful Rust \/ Test jobs/u);
-  const metadata = path.join(directory, 'jobs.json');
-  writeFileSync(metadata, JSON.stringify([{ jobs: jobs.slice(0, 5) }, { jobs: jobs.slice(5) }]));
-  assert.match(execFileSync(process.execPath, [command, '--verify-workflow-platforms', metadata], { cwd: root, encoding: 'utf8' }),
-    /Verified 30 Linux native test jobs and 1 Linux clean consumer jobs/u);
-  recordIssue195DirectiveObservation('I195-ISSUE-197-CI-PLATFORMS',
-    ['workflowsScheduleOnlyLinux', 'policyRetainsOriginalPlatformCells', 'aggregateVerifiesExactPlatformJobs'],
-    'workflow scheduling uses Linux while preserving every original platform cell');
+  for (const requirementId of ['I195-CI-NATIVE-PLATFORM-PAUSE', 'I195-CI-NON-LINUX-PAUSE']) {
+    recordIssue195DirectiveObservation(requirementId, assertions, context.name);
+  }
+});
+
+test('Linux scheduling verifies the job inventory after a Jobs API page fails', (context) => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'meta-language-jobs-pages-'));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  writeFileSync(path.join(directory, 'gh'), `#!/usr/bin/env node
+const [command, url, ...flags] = process.argv.slice(2);
+const [endpoint, parameters] = url.split('?');
+if (command !== 'api' || endpoint !== 'repos/example/project/actions/runs/42/attempts/3/jobs') {
+  process.exit(2);
+}
+const pagination = new URLSearchParams(parameters);
+const size = Number(pagination.get('per_page'));
+const jobs = JSON.parse(process.env.WORKFLOW_JOBS);
+const scenario = process.env.JOBS_API_SCENARIO;
+function fail() {
+  console.error('Jobs API HTTP 502');
+  process.exit(1);
+}
+if (flags.join(' ') === '--paginate --slurp') {
+  if (size === 100) {
+    process.stdout.write('[{"jobs":[');
+    fail();
+  }
+  if (size !== 30 || scenario !== 'smaller-pages') fail();
+  console.log(JSON.stringify([{ jobs: jobs.slice(0, 30) }, { jobs: jobs.slice(30) }]));
+} else {
+  const page = Number(pagination.get('page'));
+  if (flags.length || page < 1 || ![25, 5, 1].includes(size)) process.exit(2);
+  const offset = (page - 1) * size;
+  if (scenario === 'unavailable' || (offset === 25 && size > 1)) fail();
+  const rows = jobs.slice(offset, offset + size);
+  if (scenario === 'partial' && offset === 30) rows.pop();
+  console.log(JSON.stringify({ total_count: jobs.length, jobs: rows }));
+}
+`, { mode: 0o755 });
+  const script = step(ci.acceptance, 'Verify Linux-only workflow scheduling').run.replace(/^\|\n/u, '');
+  const complete = (name) => ({ name, status: 'completed', conclusion: 'success' });
+  const nativeJobs = nativeTestMatrix(readPhysicalShardPolicy()).include
+    .filter(({ os }) => os === 'ubuntu-latest')
+    .map(({ os, suite, logical_suite }) => complete(`Rust / Test (${os}, ${logical_suite ?? suite})`));
+  const workflowJobs = [
+    ...nativeJobs,
+    complete('Rust / Cargo Check'),
+    complete('Clean Consumer (ubuntu-latest)'),
+  ];
+  const run = (scenario, jobs = workflowJobs) => spawnSync('bash', ['-e', '-c', script], {
+    cwd: fileURLToPath(root), encoding: 'utf8',
+    env: { ...process.env, PATH: `${directory}${path.delimiter}${process.env.PATH}`, RUNNER_TEMP: directory,
+      GITHUB_REPOSITORY: 'example/project', GITHUB_RUN_ID: '42', GITHUB_RUN_ATTEMPT: '3',
+      JOBS_API_SCENARIO: scenario, WORKFLOW_JOBS: JSON.stringify(jobs.map((job, index) => ({ id: index + 1, ...job }))) },
+  });
+
+  for (const scenario of ['smaller-pages', 'individual-pages']) {
+    const recovered = run(scenario);
+    assert.equal(recovered.status, 0, recovered.stderr);
+    assert.match(recovered.stderr, /Jobs API HTTP 502/u);
+    assert.match(recovered.stdout, /Verified 30 Linux native test jobs and 1 Linux clean consumer jobs/u);
+  }
+  const unavailable = run('unavailable');
+  assert.equal(unavailable.status, 1, unavailable.stderr);
+  assert.doesNotMatch(unavailable.stdout, /Verified/u);
+  const partial = run('partial');
+  assert.equal(partial.status, 1, partial.stderr);
+  assert.match(partial.stderr, /incomplete Jobs API page/u);
+  const forbidden = run('individual-pages', [...workflowJobs, { ...complete('Opaque job label'), labels: ['windows-2025'] }]);
+  assert.equal(forbidden.status, 1, forbidden.stderr);
+  assert.match(forbidden.stderr, /runner work was admitted/u);
 });
 
 function when(text, overrides = {}) {
@@ -270,7 +350,7 @@ test('ordinary workflows pause automated translation and fail on independent che
   assert.match(workflow('js'), /META_LANGUAGE_AUTOMATED_TRANSLATION: \$\{\{ inputs\.automated_translation \|\| vars\.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true' \}\}/u);
   assert.equal(when(js.publish.header, { github: { event_name: 'workflow_dispatch' } }), false);
   for (const [name, group, generated_slice] of [
-    ['Run generated owned Rust module experiment', 'generated', 'third'],
+    ['Run generated owned Rust module experiment', 'generated', 'second'],
     ['Run generated owned Rust literal value edit experiment', 'generated', 'first'],
     ['Run Boolean Rust const decision prototype checks', 'generated', 'second'],
     ['Run portable Rust text certificate feasibility checks', 'source-models'],
@@ -325,25 +405,25 @@ test('ordinary workflows pause automated translation and fail on independent che
   observe('DEFAULT', ['defaultPausesTranslation', 'explicitOptInRunsTranslation', 'independentFailuresRemainVisible'], context.name);
 });
 
+test('native host replays require the exact current lint-corrected source', () => {
+  for (const file of nativeLintCaptureSources) {
+    const current = read(file);
+    const predecessor = restoreAutomatedTranslationPauseSource(current, file);
+    assert.notEqual(predecessor, current, file);
+    for (const altered of [current + '\n', current.replace('fn ', '// Unreviewed edit\nfn ')]) {
+      assert.notEqual(altered, current, file);
+      assert.equal(restoreAutomatedTranslationPauseSource(altered, file), altered, file);
+    }
+    assert.equal(restoreAutomatedTranslationPauseSource(current, 'rust/tests/unit/unrelated.rs'), current);
+    assert.equal(restoreAutomatedTranslationPauseSource(predecessor, file), predecessor);
+  }
+});
+
 test('strict commands and native selectors remain available without claiming paused evidence', (context) => {
-  const dependencyCommands = {
-    consumers: ['Install and parse the exact artifacts in clean consumers'],
-    'formal-ai-workload-parts': ['Identify the exact Formal AI build cache'],
-    'native-translations': ['Setup Lean'],
-    'javascript-suite-independent': ['Setup Lean'],
-    'javascript-suite': ['Setup Lean'],
-    'rust-suite': ['Setup Lean'],
-    acceptance: ['Provision the authenticated grammar input for manifest validation'],
-    'translation-test-feedback': ['Merge exact-commit translation feedback without overwriting conflicts'],
-    'native-grammar-outcome-experiment': ['Compile and execute the bounded frozen native candidate'],
-  };
   for (const name of ['ci', 'js', 'rust']) {
     const file = `.github/workflows/${name}.yml`;
     const current = workflow(name);
     const predecessor = restoreAutomatedTranslationPauseSource(current, file);
-    const dependencyWorkflow = restoreCiIntegrationSource(current, file, 'dependencies');
-    const dependencyJobs = parseWorkflow(dependencyWorkflow);
-    assert.notEqual(dependencyWorkflow, current);
     assert.notEqual(predecessor, current);
     assert.equal(restoreAutomatedTranslationPauseSource(current + '\n', file), current + '\n');
     for (const oldJob of parseWorkflow(predecessor)) {
@@ -355,18 +435,11 @@ test('strict commands and native selectors remain available without claiming pau
         } else if (oldStep.name === 'Require every JavaScript test group') {
           const guarded = currentSteps.find((entry) => entry.name === oldStep.name).run;
           assert.equal(guarded.replaceAll('[ "$AUTOMATED_TRANSLATION" = true ] && ', ''), oldStep.run);
-        } else if (dependencyCommands[oldJob.id]?.includes(oldStep.name)) {
-          const previous = step(dependencyJobs.find(job => job.id === oldJob.id), oldStep.name);
-          const currentRun = step(jobs(name)[oldJob.id], oldStep.name).run.trim();
-          if (oldStep.name === 'Identify the exact Formal AI build cache') {
-            const newestInRange = "grep -Fx 'release: 1.99.1'";
-            assert.equal(currentRun.split(newestInRange).length, 2);
-            assert.equal(currentRun.replace(newestInRange, "grep -Fx 'release: 1.100.0'"), previous.run.trim());
-          } else {
-            assert.equal(currentRun, previous.run.trim());
-          }
-        } else if (oldStep.name === 'Check that every dependency, toolchain, action and image is inventoried at its current stable release or records why not') {
-          assert.equal(step(js['package-checks'], 'Check direct dependency freshness and the recorded dependency audit').run.trim(), oldStep.run.trim());
+        } else if (name === 'ci' && oldJob.id === 'acceptance' && oldStep.name === 'Require delivery candidates') {
+          // A verified placeholder update adds an early return. Preserve every command on the ordinary path.
+          const guarded = step(ci.acceptance, oldStep.name).run;
+          assert.match(oldStep.run, /^\|\n/u);
+          assert.ok(guarded.trimEnd().endsWith('\n' + oldStep.run.slice(2).trimEnd()));
         } else {
           assert.ok(currentSteps.some((entry) => entry.name === oldStep.name && entry.run.trim() === oldStep.run.trim()),
             `${name}/${oldJob.id}/${oldStep.name}`);
@@ -439,12 +512,17 @@ test('the case study captures exact issue input, baseline, alternatives and roll
   assert.equal(issue.url, source.url);
   assert.equal(createHash('sha256').update(issue.body).digest('hex'), source.sha256);
   assert.equal(Buffer.byteLength(issue.body), source.bytes);
+  const platformInstruction = evidence.platformInstruction;
+  const platformSource = register.requirementSources.find(({ id }) => id === platformInstruction.id);
+  assert.equal(platformInstruction.url, platformSource.url);
+  assert.equal(createHash('sha256').update(platformInstruction.body).digest('hex'), platformSource.sha256);
+  assert.equal(Buffer.byteLength(platformInstruction.body), platformSource.bytes);
   assert.ok(evidence.baseline.observations.every(({ job, url, excerpts }) =>
     url.endsWith('/job/' + job) && excerpts.every(({ line, text }) => line > 0 && text.length > 0)));
   const study = read(folder + 'README.md');
   for (const requirement of ['Pause required automated translation', 'Keep the code, checks, tests',
     'Disable failing automated translation', 'Permit manual translation', 'Apply the pause to all open pull requests',
-    'Capture data in the requested folder', 'Deliver all changes in one pull request']) {
+    'Pause Windows and macOS CI execution', 'Capture data in the requested folder', 'Deliver all changes in one pull request']) {
     assert.ok(study.includes('| ' + requirement), requirement);
   }
   for (const { number, url, headRefName } of evidence.openPullRequests) {

@@ -22,6 +22,7 @@ import {
   mergeGrammars,
   parseGrammarLinks,
   parseNativeGrammar,
+  renderFlatGrammarLinks,
   renderGrammarLinks,
   renderNativeGrammar,
   renderSyntaxTree,
@@ -284,10 +285,10 @@ test('external scanners and semantic actions are executable link definitions', (
   // The layout scanner and the sum action are links of the links form, and
   // the grammar read back from those links runs them.
   const layout = byId.get('layout');
-  const layoutLinks = renderGrammarLinks(parseNativeGrammar(layout.listing));
+  const layoutLinks = renderFlatGrammarLinks(parseNativeGrammar(layout.listing));
   assert.match(layoutLinks, /^\(scanner layout \(tokens newline indent dedent\) \(operations \(if \(valid newline\)/mu);
   const actions = byId.get('actions');
-  const actionLinks = renderGrammarLinks(parseNativeGrammar(actions.listing));
+  const actionLinks = renderFlatGrammarLinks(parseNativeGrammar(actions.listing));
   assert.match(actionLinks, /\(action \(setAttribute value \(sumOf terms value\)\)/u);
   const run = (links, feature, input) => outcome(compile(parseGrammarLinks(links), feature), { input });
   assert.deepEqual(run(layoutLinks, layout, layout.positive[0].input), expected(layout.positive[0]));
@@ -376,7 +377,7 @@ test('node kinds no rule defines keep their source names in the links form', () 
     + '(rule comment normal (literal %2F%2F))\n';
   const grammar = parseGrammarLinks(links);
   assert.deepEqual(grammar.kinds, [{ name: 'documentation_comment', sourceNames: [{ source: 'tree-sitter', name: 'doc_comment' }] }]);
-  assert.equal(renderGrammarLinks(grammar), links);
+  assert.equal(renderFlatGrammarLinks(grammar), links);
   // The kinds come before the rules, once each, with their source names.
   for (const [malformed, detail] of [
     ['(grammar)\n(rule a normal empty)\n(kind b (source-names (t c)))\n', 'unexpected link kind'],

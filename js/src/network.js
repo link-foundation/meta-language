@@ -32,8 +32,10 @@ import { annotateNaturalLanguage } from './natural-language.js';
 import { formatLinoReadings, insertLinoSemantics, linoReading } from './lino-semantics.js';
 import {
   decodeCanonicalStatements,
+  decodeNamedStatements,
   encodeNetworkLino,
   hasMetaSublinks,
+  hasNamedIdentities,
   parseLinoStatements,
 } from './lino-serialization.js';
 import { canonicalLanguageName, grammarProvenance } from './language-catalog.js';
@@ -44,6 +46,12 @@ import {
   readEmbeddedRegionDisposition,
 } from './translation/embedded-region-rules.js';
 import { acceptNetworkProjection, acceptNetworkProjectionLink } from './network-projection-rules.js';
+import { findEquivalentAnonymousLink, identifyLinkStructure } from './link-structure.js';
+import { linkNetworkVocabulary, selfDescriptionRoots } from './self-description.js';
+import {
+  attachPdfDocumentText, decodeDocumentMarkup, documentByteString, documentText, isDocumentPackage,
+  parseDocumentPackage,
+} from './document-projection.js';
 import { seedStatehoodWorkedExample } from './concept-ontology.js';
 import {
   CONCEPT_RECORDS,
@@ -58,7 +66,6 @@ const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
 // The type-point prefix of an external concept identifier vocabulary, as in Rust.
 const EXTERNAL_IDENTIFIER_VOCABULARY_PREFIX = 'external-identifier:';
 const FORMER_EXTERNAL_IDENTIFIER_VOCABULARY_PREFIX = 'external-id:';
-const FIELD_LABEL_DEFINITION = 'A field label names a relation between links.';
 
 // Derived only for a synchronous bulk seeding call, then discarded even when
 // it throws. The links remain authoritative, including their query order.
@@ -90,6 +97,8 @@ function externalVocabularyFromTerm(term) {
 }
 
 export class LinkNetwork {
+  #declaredNames;
+
   constructor() {
     this._links = new Map();
     this._nextId = 1;
@@ -99,8 +108,77 @@ export class LinkNetwork {
     this._conceptSyntax = new Map();
   }
 
+  /** Loads structural definitions and vocabulary from the packaged Links declarations. */
+  static selfDescribing({ legacyArchive = false } = {}) {
+    const network = new LinkNetwork();
+    const roots = selfDescriptionRoots();
+    for (const { term, linkType, references } of roots) {
+      network.insertTypedPoint(linkType, term, legacyArchive ? `(${term}: ${references.join(' ')})` : undefined);
+    }
+    for (const { term, references } of roots) {
+      const id = network.findTerm(term);
+      const targets = references.map(name => network.findTerm(name));
+      if (legacyArchive) network.insertRelation([id, ...targets]);
+      else network.link(id).setReferences(targets);
+    }
+    if (!legacyArchive) {
+      const groups = linkNetworkVocabulary().map(({ id: group, values }) => {
+        const entries = values.map(({ id: name, values: tokens }) => {
+          const entry = network.insertPoint(`${group} ${name}`);
+          network.link(entry).setReferences(tokens.map(token => network.insertPoint(`vocabulary token ${token.id}`)));
+          return entry;
+        });
+        const id = network.insertPoint(group);
+        network.link(id).setReferences(entries);
+        return id;
+      });
+      network.link(network.insertPoint('link network vocabulary')).setReferences(groups);
+    }
+    return network;
+  }
+
+  /** Returns the current display definitions from the self-description network. */
+  selfDescriptionText() {
+    const definitions = [];
+    for (const { term } of selfDescriptionRoots()) {
+      const id = this.findTerm(term);
+      if (id === undefined) continue;
+      const definition = this.definitionFor(id);
+      if (definition !== undefined) definitions.push(`${definition}\n`);
+      else {
+        const references = this.link(id).references().map(reference => this.link(reference)?.metadata().term);
+        if (references.length && references.every(reference => reference !== undefined)) {
+          definitions.push(`(${term}: ${references.join(' ')})\n`);
+        }
+      }
+    }
+    return definitions.join('');
+  }
+
   static parse(text, language, configuration = ParseConfiguration.default()) {
+    if (canonicalLanguageName(language) === 'DOCX' && isDocumentPackage(text)) {
+      return parseDocumentPackage(new LinkNetwork(), text, Buffer.from(text, 'latin1'), language);
+    }
     return LinkNetwork._parseWithLinks(text, language, configuration).network;
+  }
+
+  /** Parses PDF, DOCX, UTF-8 HTML or Markdown from file bytes. */
+  static parseDocumentBytes(bytes, language, configuration = ParseConfiguration.default()) {
+    const format = canonicalLanguageName(language);
+    if (format === 'HTML' || format === 'Markdown') {
+      const network = LinkNetwork.parse(decodeDocumentMarkup(bytes), language, configuration);
+      network.insertLink([], new LinkMetadata({ linkType: LinkType.Document, term: 'document text byte source', language }));
+      return network;
+    }
+    const source = documentByteString(bytes);
+    if (format === 'DOCX') return parseDocumentPackage(new LinkNetwork(), source, bytes, language);
+    if (format === 'PDF') {
+      const parsed = parseProgrammingLanguage(source, language, true);
+      const { network } = LinkNetwork._parseWithLinks(source, language, configuration, parsed, true);
+      network.insertLink([], new LinkMetadata({ linkType: LinkType.Document, term: 'document byte source', language }));
+      return network;
+    }
+    throw new RangeError('document byte parsing supports PDF, DOCX, HTML and Markdown');
   }
 
   /**
@@ -112,11 +190,14 @@ export class LinkNetwork {
     return LinkNetwork._parseWithLinks(text, 'LiNo', configuration);
   }
 
-  static _parseWithLinks(text, language, configuration, parsed = parseProgrammingLanguage(text, language)) {
+  static _parseWithLinks(text, language, configuration, parsed = parseProgrammingLanguage(text, language), byteString = false) {
     if (!parsed) return { network: LinkNetwork.parseLosslessText(text, language, configuration), links: [] };
     const network = new LinkNetwork();
     const { root: document } = network._insertProgrammingLanguage(parsed, language, configuration);
-    network._attachEmbeddedRegions(document, text, language, configuration, parsed);
+    if (!byteString) network._attachEmbeddedRegions(document, text, language, configuration, parsed);
+    if (parsed.canonical === 'PDF' && !parsed.tree.flags.hasError) {
+      attachPdfDocumentText(network, document, text, configuration.decodeDocumentStreams !== false, parsed.pdfSource);
+    }
     annotateNaturalLanguage(network, document, text, language);
     const links = parsed.canonical === 'LiNo' ? insertLinoSemantics(network, text, language) : [];
     return { network, links };
@@ -170,13 +251,16 @@ export class LinkNetwork {
       return network;
     }
     const statements = parseLinoStatements(source);
-    if (hasMetaSublinks(statements)) {
+    const named = hasNamedIdentities(statements);
+    if (named || hasMetaSublinks(statements)) {
       // The lossless form written by `toLino` (and Rust's `to_lino`).
-      for (const { id, references, metadata, registered } of decodeCanonicalStatements(statements)) {
+      for (const { id, references, metadata, registered, name } of (named
+        ? decodeNamedStatements(statements) : decodeCanonicalStatements(statements))) {
         const linkId = network.insertLinkWithOptionalId(id, references, metadata);
         if (registered && metadata.term !== undefined) {
           network._terms.set(metadata.term, linkId);
         }
+        if (name !== undefined) (network.#declaredNames ??= new Map()).set(name, linkId);
       }
       return network;
     }
@@ -188,6 +272,26 @@ export class LinkNetwork {
 
   insertLink(references = [], metadata = LinkMetadata.new()) {
     return this.insertLinkWithOptionalId(undefined, references, metadata);
+  }
+
+  /** Identifies a closed ordered link structure independently of its names and storage ids. */
+  structuralIdentity(id) {
+    return identifyLinkStructure(this, LinkId.from(id));
+  }
+
+  /** Finds an anonymous link with the given ordered structure. */
+  findStructuralLink(references = [], linkType = LinkType.Dynamic) {
+    if (!Object.values(LinkType).includes(linkType)) throw new TypeError('invalid structural link type');
+    const normalized = Array.from(references, reference => LinkId.from(reference));
+    const declared = new Set(Array.from(this.#declaredNames?.values() ?? [], id => id.asU64()));
+    return findEquivalentAnonymousLink(this, normalized, linkType, declared);
+  }
+
+  /** Interns a closed anonymous structure, retaining named and sourced occurrences. */
+  insertStructuralLink(references = [], linkType = LinkType.Dynamic) {
+    const ordered = Array.from(references);
+    return this.findStructuralLink(ordered, linkType)
+      ?? this.insertLink(ordered, LinkMetadata.new().withLinkType(linkType));
   }
 
   insertLinkWithOptionalId(preferredId, references = [], metadata = LinkMetadata.new()) {
@@ -258,8 +362,24 @@ export class LinkNetwork {
    * rust/src/link_network.rs.
    */
   insertFieldRelation(parent, label, child) {
-    const labelLink = this.insertTypedPoint(LinkType.Field, label, FIELD_LABEL_DEFINITION);
+    const labelLink = this.insertTypedPoint(LinkType.Field, label, 'A field label names a relation between links.');
     return this.insertLink([parent, labelLink, child], LinkMetadata.new().withLinkType(LinkType.Field));
+  }
+
+  /** Inserts a labeled relation whose label role is expressed by two self references. */
+  insertStructuralFieldRelation(parent, label, child) {
+    const source = LinkId.from(parent);
+    const target = LinkId.from(child);
+    const existing = this.findTerm(label);
+    const labelLink = existing ?? this.insertTypedPoint(LinkType.Field, label);
+    const point = this.link(labelLink);
+    const references = point.references();
+    if (point.metadata().linkType !== LinkType.Field || point.metadata().term !== label
+      || references.length === 0 || references.length > 2 || !references.every(reference => reference.equals(labelLink))) {
+      throw new TypeError(`name already identifies a different link: ${label}`);
+    }
+    if (references.length === 1) point.setReferences([labelLink, labelLink]);
+    return this.insertLink([source, labelLink, target], LinkMetadata.new().withLinkType(LinkType.Field));
   }
 
   /**
@@ -531,10 +651,8 @@ export class LinkNetwork {
 
   deleteLink(id) {
     this._links.delete(idKey(id));
-    for (const [term, termId] of this._terms) {
-      if (idKey(termId) === idKey(id)) {
-        this._terms.delete(term);
-      }
+    for (const index of [this._terms, this.#declaredNames]) {
+      for (const [term, termId] of index ?? []) if (idKey(termId) === idKey(id)) index.delete(term);
     }
   }
 
@@ -560,7 +678,7 @@ export class LinkNetwork {
   }
 
   findTerm(term) {
-    const interned = this._terms.get(term);
+    const interned = this.#declaredNames?.get(term) ?? this._terms.get(term);
     return interned !== undefined && this.link(interned) ? interned : undefined;
   }
 
@@ -661,9 +779,9 @@ export class LinkNetwork {
    * Serializes every link with its metadata, one statement per line, in the
    * byte-identical form Rust's `LinkNetwork::to_lino` writes.
    */
-  toLino() {
+  toLino({ namedIdentifiers = false } = {}) {
     const registered = new Set([...this._terms.values()].map((id) => LinkId.from(id).asU64()));
-    return encodeNetworkLino(this.links(), registered);
+    return encodeNetworkLino(this.links(), registered, namedIdentifiers, this.#declaredNames);
   }
 
   snapshot(version, provenance) {
@@ -699,6 +817,11 @@ export class LinkNetwork {
     return reconstructed.join('');
   }
 
+  /** Projects document text with UTF-8 output offsets and source byte ranges. */
+  visibleText(options = {}) {
+    return documentText(this, options);
+  }
+
   /** Returns mixed-language regions discovered and parsed into this network. */
   embeddedRegions() {
     return this.links()
@@ -710,8 +833,16 @@ export class LinkNetwork {
     return this.embeddedRegions();
   }
 
-  /** Reconstructs bytes stored by `parseBytes` in source order. */
+  /** Reconstructs bytes stored by `parseBytes` or `parseDocumentBytes` in source order. */
   reconstructBytes() {
+    const source = this.links().find((link) => {
+      const { linkType, term } = link.metadata();
+      return linkType === LinkType.Document && ['document byte source', 'document package', 'document text byte source'].includes(term);
+    })?.metadata().term;
+    if (source === 'document text byte source') return encoder.encode(this.reconstructText());
+    if (source) {
+      return Uint8Array.from(this.reconstructText(), (character) => character.charCodeAt(0));
+    }
     const result = [];
     for (const link of this._sourceTokenLinks().sort(sourceOrder)) {
       const term = link.metadata().term ?? '';
@@ -754,6 +885,7 @@ export class LinkNetwork {
     const clone = new LinkNetwork();
     clone._nextId = this._nextId;
     clone._terms = new Map(this._terms);
+    if (this.#declaredNames) clone.#declaredNames = new Map(this.#declaredNames);
     clone._conceptSyntax = new Map(this._conceptSyntax);
     for (const [key, link] of this._links) {
       clone._links.set(key, link.clone());
@@ -762,14 +894,30 @@ export class LinkNetwork {
   }
 
   capturedText(id) {
-    const link = this.link(id);
-    if (!link) {
-      return '';
+    const active = new Set();
+    const chunks = [];
+    const pending = [[idKey(id), false]];
+    while (pending.length > 0) {
+      const [current, leaving] = pending.pop();
+      if (leaving) {
+        active.delete(current);
+        continue;
+      }
+      if (active.has(current)) continue;
+      const link = this.link(current);
+      if (!link) continue;
+      if (link.metadata().linkType === LinkType.SourceToken) {
+        chunks.push(link.metadata().term ?? '');
+        continue;
+      }
+      active.add(current);
+      pending.push([current, true]);
+      const references = link.references();
+      for (let index = references.length - 1; index >= 0; index -= 1) {
+        pending.push([idKey(references[index]), false]);
+      }
     }
-    if (link.metadata().linkType === LinkType.SourceToken) {
-      return link.metadata().term ?? '';
-    }
-    return link.references().map((reference) => this.capturedText(reference)).join('');
+    return chunks.join('');
   }
 
   _allocateId() {
@@ -1264,4 +1412,3 @@ function offsetSpan(span, offset) {
     point(span.end),
   );
 }
-

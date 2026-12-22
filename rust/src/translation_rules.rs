@@ -4,6 +4,10 @@ use std::fmt;
 use std::sync::OnceLock;
 
 use crate::decorators::{DecoratorLevel, DecoratorSet, decorator_record, record_field};
+use crate::link_network::vocabulary::{
+    LANGUAGE_FALLBACK_LANGUAGE, MATCH_TERM, REFERENCE_CAPTURE_LANGUAGE, RULE_SET_TERM, RULE_TERM,
+    TEMPLATE_DEFINITION,
+};
 use crate::{
     FormalizationLevel, Link, LinkId, LinkMetadata, LinkNetwork, LinkQuery, LinkType,
     LinoSerializationError, NaturalizationDirection, ParseConfiguration, QueryParseError,
@@ -11,12 +15,6 @@ use crate::{
 
 mod renderer;
 
-const RULE_SET_TERM: &str = "translation-rule-set";
-const RULE_TERM: &str = "translation-rule";
-const MATCH_TERM: &str = "translation-rule-match";
-const REFERENCE_CAPTURE_LANGUAGE: &str = "translation-rule-reference-capture";
-const LANGUAGE_FALLBACK_LANGUAGE: &str = "translation-rule-language-fallback";
-const TEMPLATE_DEFINITION: &str = "translation-rule-template";
 const FORMAL_LEXICAL_TARGET: &str = "formal:lexical";
 const FORMAL_CONCEPT_TARGET: &str = "formal:concept";
 const FORMAL_LOGICAL_TARGET: &str = "formal:logical";

@@ -411,7 +411,7 @@ test('local declaration reconciliation retains audited releases and rejects unau
   const checkout = collected.find(({ id }) => id === 'action actions/checkout@v7');
   assert.deepEqual(checkout.source, { type: 'github-release', repository: 'actions/checkout' });
   assert.equal(checkout.compare, 'major');
-  const rust = collected.find(({ id }) => id === 'action dtolnay/rust-toolchain@1.100.0');
+  const rust = collected.find(({ id }) => id === 'action dtolnay/rust-toolchain@1.100.1');
   assert.deepEqual(rust.source, { type: 'github-release', repository: 'rust-lang/rust' });
   assert.equal(rust.compare, 'version');
 });

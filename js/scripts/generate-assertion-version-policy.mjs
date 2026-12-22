@@ -58,6 +58,11 @@ export function assertionVersionPolicy() {
         minimum: '7.0.2', maximum: '7.0.2', includeMinimum: true, includeMaximum: true,
         expected: ['TS2820'],
         evidence: 'js/package.json and js/package-lock.json pin TypeScript 7.0.2. This singleton specifies the required CI diagnostic for the same unchanged closed pure Rust const predicates 99 consumer; it is not a local TypeScript 7 execution observation.',
+      }, {
+        id: 'typescript-7-1-2-const-model-rejection',
+        minimum: '7.1.2', maximum: '7.1.2', includeMinimum: true, includeMaximum: true,
+        expected: ['TS2820'],
+        evidence: 'The TypeScript 7.1.2 package must retain TS2820 for the unchanged closed pure Rust const predicates 99 consumer in CI.',
       }],
     }, {
       id: 'agda-corrected-layout-oracle',

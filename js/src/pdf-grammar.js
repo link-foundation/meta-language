@@ -36,8 +36,15 @@ import {
  * counted in UTF-8 bytes, so the Rust port computes the same tree over UTF-8
  * byte offsets.
  */
-export function parsePdfCst(text) {
-  return new PdfGrammarParser(text).file();
+export function parsePdfCst(text, byteString = false) {
+  return new PdfGrammarParser(text, byteString).file();
+}
+
+/** Runs the same operator grammar over decoded stream bytes. */
+export function parsePdfContentCst(text) {
+  const parser = new PdfGrammarParser(text);
+  const content = parser.contentStream(0, text.length);
+  return content && fillExtras(content, (start, end) => parser.lexGap(start, end));
 }
 
 // Keywords of the COS file structure, kept as anonymous tokens.
@@ -60,8 +67,9 @@ const CONTENT_STREAM_KEYS = new Set([
 const HEADER = /^%PDF-[0-9]+\.[0-9]+$/u;
 
 class PdfGrammarParser {
-  constructor(text) {
+  constructor(text, byteString = false) {
     this.text = text;
+    this.byteString = byteString;
     this.position = 0;
     this.limit = text.length;
     this.content = false;
@@ -160,8 +168,12 @@ class PdfGrammarParser {
   streamExtent(dictionary, dataStart) {
     const length = directLength(dictionary, this.text);
     if (length !== null) {
-      const end = advanceUtf8(this.text, dataStart, length);
-      if (end >= 0) {
+      // Older callers also supply Unicode text with UTF-8 byte lengths. The
+      // binary string representation uses exactly one code unit per file byte.
+      const latinEnd = dataStart + length;
+      const utf8End = advanceUtf8(this.text, dataStart, length);
+      for (const end of this.byteString ? [latinEnd] : [utf8End, latinEnd]) {
+        if (end < 0 || end > this.limit) continue;
         let keyword = end;
         while (isWhite(this.char(keyword))) keyword += 1;
         if (this.atKeywordAt(keyword, 'endstream')) return [end, keyword];

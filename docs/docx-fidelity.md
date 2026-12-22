@@ -1,12 +1,13 @@
 # DOCX (OOXML) round-trip fidelity matrix
 
-DOCX is an OPC (ZIP) package of OOXML (WordprocessingML) parts, not a text
-markup language. A faithful, general DOCX reader — DEFLATE-compressed parts,
-themes, styles inheritance, sections, tables, drawings, footnotes, tracked
-changes — is out of scope for this crate. Instead `meta-language` defines a
-**constrained, self-describing OOXML profile** that maps document structure onto
+DOCX is an OPC ZIP package of OOXML parts. For cross-format formatting,
+`meta-language` defines a **constrained, self-describing OOXML profile** that maps document structure onto
 the shared, language-free formatting concept ontology (issue #83) and
 round-trips losslessly through the links network.
+
+The [document text projection](vision.md#document-text-and-source-offsets)
+reads visible text and byte offsets from stored or deflated DOCX packages.
+Its linked parts include the main document, headers, footers and notes.
 
 This document records exactly what the profile preserves, what it normalizes,
 and what a general (out-of-profile) DOCX loses, so the fidelity contract is
@@ -33,7 +34,8 @@ The DOCX support has two distinct, independently testable layers:
    wrap that `word/document.xml` together with the fixed packaging parts into a
    real `.docx` ZIP and read it back. Packages are written as **stored**
    (uncompressed) ZIP entries with a self-implemented CRC-32, so they open in
-   conformant word processors with no third-party dependency.
+   conformant word processors. The reader also opens DEFLATE-compressed XML
+   parts.
 
 The matrix below describes the **concept-tree** layer. The byte-exact layer is
 always lossless.
@@ -98,7 +100,6 @@ network (content layer), but `parse_docx_document` returns an **empty**
 
 | Feature                                       | Status | Rationale                                       |
 | --------------------------------------------- | :----: | ----------------------------------------------- |
-| DEFLATE-compressed package parts              |   ❌   | Package profile is stored (uncompressed) only.  |
 | Tables (`<w:tbl>`)                            |   ❌   | Not in the founding concept set for DOCX.       |
 | Images / drawings (`<w:drawing>`)            |   ❌   | `image` concept not emitted to OOXML.           |
 | Hyperlinks (`<w:hyperlink>`)                 |   ❌   | `hyperlink` text is kept but unstyled/unlinked. |

@@ -6,9 +6,11 @@ import {fileURLToPath} from 'node:url';
 import {captureGitArtifactCertificate} from '../../js/scripts/capture-git-artifact-certificate.mjs';
 import {verifyGitArtifactCertificate} from '../../js/scripts/git-object-certificate.mjs';
 import {readProjectData,serializeProjectData,writeProjectData,checkProjectData} from '../../js/scripts/project-data.mjs';
+import {restoreAutomatedTranslationPauseSource} from '../../js/scripts/automated-translation-pause-source-history.mjs';
 import {readStructuredDataLino} from '../../js/src/structured-data-links.js';
 import {restoreGlobalGrammarContextSource} from '../global-grammar-context-reuse/current-source.mjs';
-import {restoreDependencyWorkflowSource} from '../../js/scripts/dependency-workflow-source-history.mjs';
+import {javascriptCodecPath,restoreStructuredScalarSource} from '../grammar-outcome-network/native-transport/diagnostic-order/structured-scalar-source-view.mjs';
+import {restoreGrammarSearchSource} from '../grammar-outcome-network/native-transport/diagnostic-order/grammar-search-source-view.mjs';
 
 const root=new URL('../../',import.meta.url),revision='abde6ee604b914a895f23525946fab2234109e86';
 const output='parity/self-translation/grammar-context-source-metadata.lino';
@@ -53,6 +55,23 @@ export function checkGrammarContextMetadataPredecessor(file,current,previous) {
     assert.equal(current.cases.length,14);
     for(const [index,row]of inverse.inputs.entries()){
       assert.equal(row.path,previous.inputs[index].path);
+      if(row.path==='js/src/grammar-runtime.js'){
+        const source=readFileSync(new URL(row.path,root),'utf8');
+        assert.deepEqual(pin(source),{bytes:row.bytes,sha256:row.sha256});
+        const restored=restoreGrammarSearchSource(row.path,source);
+        if(restored){
+          assert.deepEqual(pin(restored.predecessorSource),{bytes:previous.inputs[index].bytes,sha256:previous.inputs[index].sha256});
+          Object.assign(row,previous.inputs[index]);
+        }
+        continue;
+      }
+      if(row.path===javascriptCodecPath){
+        const source=readFileSync(new URL(row.path,root),'utf8');
+        assert.deepEqual(pin(source),{bytes:row.bytes,sha256:row.sha256});
+        const restored=restoreStructuredScalarSource(row.path,source);
+        assert.deepEqual(pin(restored),{bytes:previous.inputs[index].bytes,sha256:previous.inputs[index].sha256});
+        Object.assign(row,previous.inputs[index]);
+      }
       if(row.path!=='js/src/grammar-runtime/grammar-selection.js')continue;
       const source=readFileSync(new URL(row.path,root),'utf8');assert.deepEqual(pin(source),{bytes:row.bytes,sha256:row.sha256});
       const restored=restoreGlobalGrammarContextSource(row.path,source);assert.equal(restored.changed,true);
@@ -60,8 +79,35 @@ export function checkGrammarContextMetadataPredecessor(file,current,previous) {
       Object.assign(row,previous.inputs[index]);
     }
   }else{
+    // Only the opening hash guard distinguishes this parser from the certified one.
+    const grammar=readFileSync(new URL('js/src/data/native-grammars/rust.lino',root),'utf8');
+    const guard='(if (equal (depth hashes) (integer 255)) (then fail)) ';
+    assert.equal(grammar.split(guard).length,2);
+    assert.equal(current.parserGrammarSha256,pin(grammar).sha256);
+    inverse.parserGrammarSha256=pin(grammar.replace(guard,'')).sha256;
     for(const [index,row]of inverse.inputs.entries()){
       assert.equal(row.file,previous.inputs[index].file);
+      if(row.file==='rust/src/grammar/feature_runtime/program.rs'){
+        const source=readFileSync(new URL(row.file,root));
+        assert.deepEqual(pin(source),{bytes:row.bytes,sha256:row.sha256});
+        const variant=Buffer.from('    InputStart,\n');
+        const start=source.indexOf(variant);
+        assert.ok(start>=0&&source.lastIndexOf(variant)===start,'the Pest input-start variant occurs exactly once');
+        const end=start+variant.length;
+        const original=Buffer.concat([source.subarray(0,start),source.subarray(end)]);
+        assert.deepEqual(pin(original),{bytes:previous.inputs[index].bytes,sha256:previous.inputs[index].sha256});
+        // Copied declarations must lie entirely outside the added variant.
+        for(const section of inverse.sections.filter(section=>section.file===row.file)){
+          assert.ok(section.end<=start||section.start>=end);
+          assert.equal(pin(source.subarray(section.start,section.end)).sha256,section.sha256);
+          if(section.start>=end){
+            section.start-=variant.length;
+            section.end-=variant.length;
+          }
+        }
+        Object.assign(row,previous.inputs[index]);
+        continue;
+      }
       if(row.file!=='rust/src/grammar/feature_runtime/grammar_selection.rs')continue;
       const source=readFileSync(new URL(row.file,root),'utf8');assert.deepEqual(pin(source),{bytes:row.bytes,sha256:row.sha256});
       const restored=restoreGlobalGrammarContextSource(row.file,source);assert.equal(restored.changed,true);
@@ -73,35 +119,44 @@ export function checkGrammarContextMetadataPredecessor(file,current,previous) {
   return inverse;
 }
 
+function describeSourceEdit(blob,actual) {
+  let start=0,end=actual.length,oldEnd=blob.length;
+  while(start<end&&start<oldEnd&&actual[start]===blob[start])start++;
+  while(start>0&&(actual[start]&192)===128)start--;
+  while(end>start&&oldEnd>start&&actual[end-1]===blob[oldEnd-1]){end--;oldEnd--;}
+  while(end<actual.length&&((actual[end]&192)===128||(blob[oldEnd]&192)===128)){end++;oldEnd++;}
+  const removed=blob.subarray(start,oldEnd),inserted=actual.subarray(start,end);
+  assert.deepEqual(Buffer.from(removed.toString()),removed);assert.deepEqual(Buffer.from(inserted.toString()),inserted);
+  assert.deepEqual(Buffer.concat([actual.subarray(0,start),removed,actual.subarray(end)]),blob);
+  return{current:pin(actual),edit:{offsetUnit:'UTF-8 bytes',start,end,removed:removed.toString(),inserted:inserted.toString()}};
+}
+
 /** Regeneration is performed by the original authors, each in its own bounded
  * process. This author only proves the full metadata inverse and source history. */
 export function generateGrammarContextSourceMetadata({check=false}={}) {
   const model=readProjectData(new URL('parity/self-translation/private-output-test-model.lino',root));
   const artifacts=[model.receipt];
+  const pausePredecessors=[];
   const rows=[...sources,...artifacts].map(file=>{
-    const{blob,certificate}=captureGitArtifactCertificate(revision,file),currentBytes=readFileSync(new URL(file,root));
-    const currentText=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(currentBytes);
-    const actual=Buffer.from(restoreDependencyWorkflowSource(currentText,file));
+    const{blob,certificate}=captureGitArtifactCertificate(revision,file),current=readFileSync(new URL(file,root));
     verifyGitArtifactCertificate(certificate,blob,{revision,path:file});
-    assert.deepEqual(Buffer.from(blob.toString()),blob);assert.deepEqual(Buffer.from(actual.toString()),actual);
+    assert.deepEqual(Buffer.from(blob.toString()),blob);assert.deepEqual(Buffer.from(current.toString()),current);
     if(artifacts.includes(file)){
       const previous=readStructuredDataLino(blob.toString()),current=readProjectData(new URL(file,root));
       const inverse=checkGrammarContextMetadataPredecessor(file,current,previous);
       assert.equal(serializeProjectData(inverse,file),blob.toString(),'every complete predecessor Links byte survives');
     }
-    let start=0,end=actual.length,oldEnd=blob.length;
-    while(start<end&&start<oldEnd&&actual[start]===blob[start])start++;
-    while(start>0&&(actual[start]&192)===128)start--;
-    while(end>start&&oldEnd>start&&actual[end-1]===blob[oldEnd-1]){end--;oldEnd--;}
-    while(end<actual.length&&((actual[end]&192)===128||(blob[oldEnd]&192)===128)){end++;oldEnd++;}
-    const removed=blob.subarray(start,oldEnd),inserted=actual.subarray(start,end);
-    assert.deepEqual(Buffer.from(removed.toString()),removed);assert.deepEqual(Buffer.from(inserted.toString()),inserted);
-    assert.deepEqual(Buffer.concat([actual.subarray(0,start),removed,actual.subarray(end)]),blob);
-    return{file,commit:revision,...pin(blob),sourceText:blob.toString(),certificate,current:pin(actual),
-      edit:{offsetUnit:'UTF-8 bytes',start,end,removed:removed.toString(),inserted:inserted.toString()}};
+    if(file==='js/tests/support/platform-test-deadline-history.js'){
+      // The deadline reader also reaches this history after authenticating the pause edits.
+      const predecessor=restoreAutomatedTranslationPauseSource(current.toString(),file);
+      assert.notEqual(predecessor,current.toString());
+      pausePredecessors.push({file,...describeSourceEdit(blob,Buffer.from(predecessor))});
+    }
+    return{file,commit:revision,...pin(blob),sourceText:blob.toString(),certificate,...describeSourceEdit(blob,current)};
   });
   const packet={schemaVersion:1,revision,sources:rows,
-    boundary:'Current metadata records actual current producers. Every complete predecessor retains independent Git membership and an exact byte inverse. Original parser expectations, selected native definitions, constructor bodies, numeric validation, outputs and all refusal assertions remain required. Source conservation supplies no native execution or semantic equivalence evidence.'};
+    boundary:'Current metadata records actual current producers. Every complete predecessor retains independent Git membership and an exact byte inverse. Original parser expectations, selected native definitions, constructor bodies, numeric validation, outputs and all refusal assertions remain required. Source conservation supplies no native execution or semantic equivalence evidence.',
+    pausePredecessors};
   const target=new URL(output,root);if(check)checkProjectData(target,packet);else writeProjectData(target,packet);
   const path=new URL(helper,root),source=readFileSync(path,'utf8');
   const expected=source.replace(/const archiveSha256='(?:PENDING|[a-f0-9]{64})';/u,"const archiveSha256='"+pin(readFileSync(target)).sha256+"';");

@@ -26,6 +26,7 @@ const toolingPauseTests = new Map([
   ['issue-195-evidence-automated-translation-pause.test.js', 3],
   ['issue-195-evidence-automated-translation-rollout.test.js', 4],
 ]);
+const grammarSchedulingFile = new URL('../../parity/fixtures/ci-47973738331-grammar-import-costs.lino', import.meta.url);
 const schedulingRevision='8bc0ef9725388c7927acf1854870bf46f5e365be';
 const workloadRevisions=new Map([
  [39615628279,schedulingRevision],
@@ -37,7 +38,7 @@ const schedulingDigest=value=>createHash('sha256').update(value).digest('hex');
 
 /** Balance observed durations and estimate changed or unsampled files by size.
  * Timing samples only choose owners. They never establish test completion. */
-export function partitionMeasuredWorkloads(files,count,{readSource,costs,prioritizeUnmeasured=false,retainObservedCost=false}={}){
+export function partitionMeasuredWorkloads(files,count,{readSource,costs,prioritizeUnmeasured=false,retainObservedCost=false,additionalEntries=[]}={}){
  assert.ok(Number.isSafeInteger(count)&&count>0&&count<=files.length);
  assert.equal(new Set(files).size,files.length,'workload source identities are unique');
  const measured=costs??readProjectData(schedulingFile);
@@ -45,8 +46,9 @@ export function partitionMeasuredWorkloads(files,count,{readSource,costs,priorit
  assert.ok(workloadRevisions.has(measured.run),'costs identify a recorded CI run');
  assert.equal(measured.revision,workloadRevisions.get(measured.run));
  assert.ok(Array.isArray(measured.entries)&&measured.entries.length<=2048);
+ assert.ok(Array.isArray(additionalEntries)&&additionalEntries.length<=2048-measured.entries.length);
  const known=new Map();
- for(const row of measured.entries){
+ for(const row of [...measured.entries,...additionalEntries]){
   assert.deepEqual(Object.keys(row).sort(),['bytes','file','milliseconds','sha256']);
   assert.ok(typeof row.file==='string'&&!known.has(row.file));assert.match(row.sha256,/^[a-f0-9]{64}$/u);
   assert.ok(Number.isSafeInteger(row.bytes)&&row.bytes>0&&Number.isSafeInteger(row.milliseconds)&&row.milliseconds>0);
@@ -132,7 +134,7 @@ export const TEST_GROUPS = Object.freeze({
     /^(?!self-translation-report-artifacts$)(?:translation|typed-program-|typescript-erasure$|issue-195-translation-|issue-195-binding-rename$|issue-195-structured-transformations$|issue-195-faithful-behavior$|issue-195-semantics-proof-preservation$|issue-195-project-semantics$|self-translation(?:-|$))/u,
   'report-artifacts': /^self-translation-report-artifacts$/u,
   conformance:
-    /^(?:four-language-conformance$|issue-195-conformance$|issue-195-generative$|parity$|issue-195-runtime-parity-evidence$|core$|structured-data-(?:links|records)$|decorators$|access$|query-|graphql-adapter$|concept-distinctions$|concept-records-lazy$|concept-records-seed-index$|global-concept-(?:space|archive-parser)$|discovered-concept-links$|concept-views$|link-network-binary$|network-projection$|link-id-boundaries$|resource-description-graphs$|resource-description-ntriples$|formal-concept-definition$|formal-function-links$|formal-function-declaration-values$|boolean-declaration-value-hosts$|shared-numeric-function-links$|foundation-models$|issue-195-concept-records$|issue-195-naming$|issue-195-naming-candidates$)/u,
+    /^(?:four-language-conformance$|issue-195-conformance$|issue-195-generative$|parity$|issue-195-runtime-parity-evidence$|core$|structured-data-(?:links|records)$|decorators$|access$|query-|graphql-adapter$|concept-distinctions$|concept-records-lazy$|concept-records-seed-index$|global-concept-(?:space|archive-parser)$|discovered-concept-links$|concept-views$|link-network-binary$|network-projection$|link-id-boundaries$|link-structure$|resource-description-graphs$|resource-description-ntriples$|formal-concept-definition$|formal-function-links$|formal-function-declaration-values$|boolean-declaration-value-hosts$|shared-numeric-function-links$|foundation-models$|issue-195-concept-records$|issue-195-naming$|issue-195-naming-candidates$)/u,
   downstream:
     /^(?:downstream-|formal-ai-semantic-projections$|issue-195-downstream-|issue-195-rml-|issue-195-formal-ai-|issue-195-delivery$|issue-195-dependency-current-stable-delivery$|dependency-delivery$|crate-package-include$|package-release$|prepare-npm-auth$)/u,
   tooling:
@@ -174,8 +176,14 @@ export function partitionGroupFiles(files, shard = '1/1') {
   if (!Number.isSafeInteger(index) || !Number.isSafeInteger(count) || index > count || count > files.length) {
     throw new Error('test group shard needs K/N with 1 <= K <= N <= the number of files');
   }
-  // Balance cohorts with observed file durations at the recorded widths.
-  if(count===6&&files.includes('issue-195-interchange-api-cli.test.js'))return partitionMeasuredWorkloads(files.map(file=>'js/tests/'+file),count)[index-1].map(file=>file.slice(9));
+  // Only the measured general-grammar cohort changes owners. Native and
+  // historical modulo cohorts retain their independent exact partition rules.
+  if (count === 6 && files.includes('issue-195-interchange-api-cli.test.js')) {
+    // Thin test files can import expensive suites. Use their measured times.
+    const { entries } = readProjectData(grammarSchedulingFile);
+    return partitionMeasuredWorkloads(files.map(file => 'js/tests/' + file), count, { additionalEntries: entries })[index - 1]
+      .map(file => file.slice(9));
+  }
   if ([6, 8, 10].includes(count) && files.includes('translation-native-library-receipt-history.test.js')) {
     const costs = readProjectData(count === 6 ? translationSchedulingFile : translationWallSchedulingFile);
     // Use the previous duration as a scheduling floor while changed tests await new CI measurements.

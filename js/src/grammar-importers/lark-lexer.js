@@ -110,7 +110,7 @@ function nextToken(stream) {
   if (character === '"' || character === "'") {
     return { kind: 'string', value: stringLiteral(stream, character) };
   }
-  if (character === '/') return { kind: 'regex', value: regexLiteral(stream) };
+  if (character === '/') return regexLiteral(stream);
   if (Object.hasOwn(PUNCTUATION, character)) {
     stream.advanceChar();
     return { kind: PUNCTUATION[character] };
@@ -156,9 +156,14 @@ function regexLiteral(stream) {
     } else if (character === '\\') {
       escaped = true;
     } else if (character === '/') {
-      return stream.slice(contentStart, stream.cursor - 1);
-    } else if (character === '\n' || character === '\r') {
-      throw errorAt(start, 'unterminated regex literal');
+      const value = stream.slice(contentStart, stream.cursor - 1);
+      const flagStart = stream.cursor;
+      while (/^[A-Za-z]$/.test(stream.peekChar() ?? '')) stream.advanceChar();
+      const flags = stream.slice(flagStart, stream.cursor);
+      if (!flags.includes('x') && /[\r\n]/.test(value)) {
+        throw errorAt(start, 'multiline regex literal requires flag x');
+      }
+      return { kind: 'regex', value, flags };
     }
   }
   throw errorAt(start, 'unterminated regex literal');

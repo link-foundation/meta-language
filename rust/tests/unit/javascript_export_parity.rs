@@ -230,6 +230,8 @@ const EXPORTS: &[(&str, &str, &str)] = &[
     ("accessModeIsMutable", "AccessMode::is_mutable", "method"),
     ("accessModeIsReadOnly", "AccessMode::is_read_only", "method"),
     ("accessModeLabel", "AccessMode::label", "method"),
+    ("agreeWithNumber", "agree_with_number", "function"),
+    ("analyzeMorphology", "analyze_morphology", "function"),
     ("analyzeProgram", "analyze_program", "function"),
     ("analyze_program", "analyze_program", "function"),
     ("asReadOnly", "LinkNetwork::as_read_only", "method"),
@@ -254,6 +256,16 @@ const EXPORTS: &[(&str, &str, &str)] = &[
         "check_concept_distinctions",
         "function",
     ),
+    (
+        "checkControlledLanguage",
+        "check_controlled_language",
+        "function",
+    ),
+    (
+        "checkControlledLanguageWithMorphology",
+        "check_controlled_language_with_morphology",
+        "function",
+    ),
     ("checkGrammarLowering", "check_grammar_lowering", "function"),
     (
         "checkGrammarReverseConversion",
@@ -268,6 +280,11 @@ const EXPORTS: &[(&str, &str, &str)] = &[
     (
         "checkGrammarSelectionMappedTree",
         "check_grammar_selection_mapped_tree",
+        "function",
+    ),
+    (
+        "checkLanguageAvailability",
+        "language_catalog::check_language_availability",
         "function",
     ),
     (
@@ -460,6 +477,7 @@ const EXPORTS: &[(&str, &str, &str)] = &[
     ),
     ("grammarProvenance", "grammar_provenance", "function"),
     ("idKey", "LinkId::as_u64", "method"),
+    ("identifyLanguage", "identify_language", "function"),
     ("importAbnf", "import_abnf", "function"),
     ("importAntlr", "import_antlr", "function"),
     ("importBnf", "import_bnf", "function"),
@@ -499,6 +517,7 @@ const EXPORTS: &[(&str, &str, &str)] = &[
         "import_tree_sitter_json",
         "function",
     ),
+    ("inflect", "inflect", "function"),
     (
         "insertConceptRecord",
         "LinkNetwork::insert_concept_record",
@@ -512,6 +531,11 @@ const EXPORTS: &[(&str, &str, &str)] = &[
     ("languageEntry", "language_entry", "function"),
     ("languageForPath", "language_for_path", "function"),
     ("languageSupport", "language_support", "function"),
+    (
+        "loadControlledLanguageProfile",
+        "load_controlled_language_profile",
+        "function",
+    ),
     ("lowerGrammar", "lower_grammar", "function"),
     ("lowerGraphQL", "lower_graphql", "function"),
     ("lowerGraphQl", "lower_graphql", "function"),
@@ -551,6 +575,11 @@ const EXPORTS: &[(&str, &str, &str)] = &[
     (
         "normalizedRuleDefinition",
         "normalized_rule_definition",
+        "function",
+    ),
+    (
+        "parseControlledLanguageProfile",
+        "parse_controlled_language_profile",
         "function",
     ),
     ("parseEngine", "LinkNetwork::parse_engine", "method"),
@@ -645,11 +674,17 @@ const EXPORTS: &[(&str, &str, &str)] = &[
         "function",
     ),
     ("reconstructGrammar", "reconstruct_grammar", "function"),
+    ("recoverJson", "transform::recover_json", "function"),
     ("rejectPredicateHost", "RejectPredicateHost", "type"),
     ("renameGrammarRule", "rename_grammar_rule", "function"),
     (
         "renderDeclarationLinks",
         "render_declaration_links",
+        "function",
+    ),
+    (
+        "renderFlatGrammarLinks",
+        "render_flat_grammar_links",
         "function",
     ),
     (

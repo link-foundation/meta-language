@@ -25,20 +25,73 @@ export function bytesAt(directory,file,maximum=policy.maximumFileBytes) {
   return readFileSync(path);
 }
 
+/** Authenticate the existing npm installation inputs against the frozen crate. */
+export function verifySharedJavaScriptDependencies(repository, {readWorking = bytesAt} = {}) {
+  const manifest = 'js/package.json';
+  const lockfile = 'js/package-lock.json';
+  const currentManifest = readWorking(repository, manifest);
+  const currentLockfile = readWorking(repository, lockfile);
+  const {version} = JSON.parse(currentManifest);
+  const stableVersionOne = typeof version === 'string' && /^1\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u.exec(version)?.[0] === version;
+  // Releases 9fa94f324, 8e7d40e39, 9d340618d, 4080b367e and 9d6f3bbfc changed only npm root versions.
+  // Release a742c9ad3 also changed only npm root versions. Issue #244 adds one
+  // checkout script to that release's manifest without changing dependencies.
+  // The 2.3.2, 2.4.0, 2.5.0, 3.0.0, 3.0.1 and 3.1.0 pairs change only the npm root version.
+  const qualifiedRelease = [
+    ['2.0.0', '3df852aeafd7bb6155a3be69bd7ae4ef5e098b30732a94f6c9d24f14d96a7ab4', '6979f8485afb013d39cffb7ce4eadd68e56953d33ee06bb94162dd13db71c4bf'],
+    ['2.1.0', '150e33b96438a872a4f298bf220cbd8377aa51aeb347f14cb9777c288f299316', '45cf13fa82724f366e0384a8d5b5b491b855b42cf7abfdfb0058fe6cf2c899d6'],
+    ['2.1.1', '5382e9ddfa2eebbfac9151444e399b49e618004beb5dea5c5c3be7b8bb3aecd4', 'e93abe46bc70137607d167c3913bf568d6e5e97639ee550950078075d5550388'],
+    ['2.2.0', '1ad7fe5d4233d9b85d0a5a7760eae8e7a293fa1fae5e86cc31a43267c985e7e0', '6a398ae9ba41449ef49f8345cc722ad462edc8515015ef59237f769539de0b2a'],
+    ['2.3.0', '874f65b854490da1fa8dfe6ee35fec86d9708b2bbeac1f1e4b56fbbdb06a035e', 'bb1c5b9e288185008be908b5b98d08f906a99a3c2b2c6c3488053d5d3b451906'],
+    ['2.3.1', '4486985ce57e42d983f8c82fb7829dd86b36ab5b23ad1c0af44bce2bc40e15b7', '8aaa50aaa07a3490bbf8cfacbcd72e6d262a5134620128311fc73d477f8b4f5b'],
+    ['2.3.1', 'a8f30eb8c6dc969e74e31b1321c94ff1d539e1a7d74a08f921907079f20d1660', '8aaa50aaa07a3490bbf8cfacbcd72e6d262a5134620128311fc73d477f8b4f5b', true],
+    ['2.3.2', 'd461122261df49f894dba24238c07212fa19c51e1ed6e25695294589e019aef9', '239289fc8c5e47ccc18b105f906ce69be2c0248e4f54aa84237aebf0187c5e3a', true],
+    ['2.4.0', 'd0d667fbf6397e5b40c018906d56bdaaeccab2969ff2deb802aa965b3c00efaf', 'c15994525a0f1e1bb6812f41e6efdf352c9c2b61b80449865e201b5b64b73b2c', true],
+    ['2.5.0', '79551df9b3f9f81c7e0af079c33ee43a2d30fe60190908f11f864d4504134805', '6bc7a7176adfbb7e36cb62edd71e3b486f28fd5331cf51366f063eb54c3ad830', true],
+    ['3.0.0', '1fc06aaf56145cd2d3941b11ae34371c6076a1c66d3d7b21681ba5091be5d3fb', '2348b4e61adb139b042b36ce3942e51cb3c9e06a1dd9b2ac76355f5bed5b120b', true],
+    ['3.0.1', '49de746e713002fca74ceac61d920be9af7388052e986656217ef88b5771917f', '799475ba49510588aed19c9828e4f37bfdd80312760f103a6c3fc9df0e579ffc', true],
+    ['3.1.0', 'cfb7ad75745f227445a7abbb7cf14c46eef6f488f9aec921949878ec78a5a057', 'c32a8446fe11f5dc86420567093a7479c26112eaba64f4729d674d247d6c3a0e', true],
+  ].find(([release, manifestHash, lockHash]) =>
+    version === release && sha256(currentManifest) === manifestHash && sha256(currentLockfile) === lockHash);
+  assert.ok(stableVersionOne || qualifiedRelease,
+    `uncovered JavaScript package version ${JSON.stringify(version)} (stable >=1.0.0 <2.0.0 or exact 2.0.0, 2.1.0, 2.1.1, 2.2.0, 2.3.0, 2.3.1, 2.3.2, 2.4.0, 2.5.0, 3.0.0, 3.0.1 and 3.1.0 dependency inputs)`);
+  const [, , , includesProvisioningScript] = qualifiedRelease ?? [];
+
+  for (const [file, current] of [[manifest, currentManifest], [lockfile, currentLockfile]]) {
+    const frozen = git(repository, ['show', `${policy.baseCommit}:${file}`]);
+    const expected = JSON.parse(frozen);
+    assert.equal(`${JSON.stringify(expected, null, 2)}\n`, frozen, `exact frozen JSON formatting: ${file}`);
+    expected.version = version;
+    if (file === lockfile) expected.packages[''].version = version;
+    if (file === manifest && includesProvisioningScript) {
+      expected.scripts = {'provision:grammars':'node scripts/provision-runtime-grammars.mjs', ...expected.scripts};
+    }
+    assert.ok(current.equals(Buffer.from(`${JSON.stringify(expected, null, 2)}\n`)),
+      `shared JavaScript dependencies differ from the frozen input beyond the qualified changes: ${file}`);
+  }
+}
+
 /** Compile the named frozen Git snapshot, retaining separate current-input
  * pins so publication metadata cannot silently replace a reviewed source.
  */
-export function frozenSourceBytes(repository,file,{readWorking=bytesAt,readBlob}={}) {
+export function frozenSourceBytes(repository,file,{readWorking=bytesAt,readBlob,allowReleasedAbsence=false}={}) {
   assert.match(file.gitObject,/^[0-9a-f]{40}$/u,'exact frozen Git object');
-  const current=readWorking(repository,file.path),workingSha256=sha256(current);
-  if(file.workingSha256)assert.equal(workingSha256,file.workingSha256,'production input changed after planning: '+file.path);
+  let current=null;
+  try {
+    current=readWorking(repository,file.path);
+  } catch(error) {
+    const releasedFragment=/^rust\/changelog\.d\/[^/]+\.md$/u.test(file.path);
+    if(error.code!=='ENOENT'||!releasedFragment||!(allowReleasedAbsence||file.workingSha256===null))throw error;
+  }
+  const workingSha256=current===null?null:sha256(current);
+  if(file.workingSha256!==undefined)assert.equal(workingSha256,file.workingSha256,'production input changed after planning: '+file.path);
   const object=bytes=>createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
-  const bytes=object(current)===file.gitObject?current:(readBlob?readBlob(repository,file.gitObject):execFileSync('git',
+  const bytes=current!==null&&object(current)===file.gitObject?current:(readBlob?readBlob(repository,file.gitObject):execFileSync('git',
     ['-C',repository,'cat-file','blob',file.gitObject],{shell:false,timeout:15000,maxBuffer:policy.maximumFileBytes}));
   assert.ok(bytes.length<=policy.maximumFileBytes,'bounded frozen source');
   assert.equal(object(bytes),file.gitObject,'frozen Git blob identity');
   if(file.sha256)assert.equal(sha256(bytes),file.sha256,'reviewed snapshot bytes');
-  return{bytes,workingSha256,workingBytes:current.length};
+  return{bytes,workingSha256,workingBytes:current?.length??null};
 }
 
 /** Reproduce ONLY the already CST-qualified source move, from receipt spans.
@@ -70,6 +123,15 @@ export function verifyParentInverse(original,proposed,receipt) {
   assert.deepEqual(Buffer.from(restored),original,'whole original parent inverse');
 }
 
+function collectReleasedChangelogFragments(repository) {
+  const release = '8fd7c884ecf8467fd85b6fd8b7db465b0e9b0a18';
+  const removed = ['diff', '--no-renames', '--diff-filter=D', '--name-only', '-z'];
+  const changelog = ['--', 'rust/changelog.d/'];
+  const published = new Set(git(repository, [...removed, `${release}^`, release, ...changelog]).split('\0').filter(Boolean));
+  const absentFromHead = git(repository, [...removed, policy.baseCommit, 'HEAD', ...changelog]).split('\0');
+  return new Set(absentFromHead.filter(path => published.has(path)));
+}
+
 /** Authenticate every selected tracked crate file against the frozen Git tree.
  * No ignored target/cache/workload files, symlinks, or hardlinks are copied.
  */
@@ -77,11 +139,13 @@ export function crateInventory(repository) {
   const format=git(repository,['rev-parse','--show-object-format']).trim();assert.equal(format,'sha1','explicit current Git object profile');
   const listing=git(repository,['ls-tree','-r','-z',policy.baseCommit,'--','rust',...policy.auxiliarySources]);
   const entries=listing.split('\0').filter(Boolean);assert.ok(entries.length>0&&entries.length<=policy.maximumFiles);
+  const releasedFragments=collectReleasedChangelogFragments(repository);
   let total=0;
   const files=entries.map(entry=>{
     const match=/^(100644|100755) blob ([0-9a-f]{40})\t([^\0]+)$/u.exec(entry);assert.ok(match,'ordinary tracked source blob required');
     const [,mode,oid,path]=match;
-    const {bytes,workingSha256,workingBytes}=frozenSourceBytes(repository,{path,gitObject:oid});
+    const {bytes,workingSha256,workingBytes}=frozenSourceBytes(repository,{path,gitObject:oid},
+      {allowReleasedAbsence:releasedFragments.has(path)});
     assert.ok(path.startsWith('rust/')||policy.auxiliarySources.includes(path),'exact build-helper source closure');
     const blob=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');assert.equal(blob,oid,'unchanged pinned crate: '+path);
     assert.ok(total<=policy.maximumCrateBytes-bytes.length,'bounded total crate copy');total+=bytes.length;
@@ -114,8 +178,7 @@ export async function createOverlayPlan({repository=fileURLToPath(new URL('../..
   // Future commits may publish experiment files. Core source/dependency drift
   // is authenticated by predecessor pins; the compiled full crate stays frozen.
   // Current source pins are retained separately and checked again after execution.
-  // The native runner separately checks the provisioned JavaScript manifests
-  // against the frozen dependency inputs in this inventory.
+  verifySharedJavaScriptDependencies(repository);
   const executionCommit=git(repository,['rev-parse','HEAD']).trim();
   const {readProjectData}=await import(pathToFileURL(resolve(repository,'js/scripts/project-data.mjs')));
   const generated=buildIntegration(repository);
@@ -125,7 +188,7 @@ export async function createOverlayPlan({repository=fileURLToPath(new URL('../..
   for(const input of receipt.predecessor.sourceViews.currentPins) assert.equal(sha256(bytesAt(repository,input.file)),input.sha256,'current authenticated source: '+input.file);
   const originalProducer=diagnosticOrderDecorator.inputs.find(input=>input.path==='rust/src/grammar/feature_runtime/grammar_selection.rs').source;
   const producerCorrection=applyFrozenOutcomeProducerCorrection(originalProducer,diagnosticOrderDecorator);
-  const original=bytesAt(repository,policy.parent),parent=candidateDirectory?bytesAt(candidateDirectory,'structured_data_links.proposed.rs'):Buffer.from(generated.parent.source);
+  const original=Buffer.from(generated.original),parent=candidateDirectory?bytesAt(candidateDirectory,'structured_data_links.proposed.rs'):Buffer.from(generated.parent.source);
   const child=candidateDirectory?bytesAt(candidateDirectory,'grammar_outcome.rs'):Buffer.from(generated.child);
   assert.deepEqual(parent,Buffer.from(generated.parent.source),'fresh mechanically generated parent');
   assert.deepEqual(child,Buffer.from(generated.child),'fresh mechanically generated child');

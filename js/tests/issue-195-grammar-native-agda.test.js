@@ -2,7 +2,7 @@ import { readProjectData, resolveProjectDataPath } from '../scripts/project-data
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { LinkNetwork, compileGrammar, parseGrammarLinks, renderGrammarLinks, renderSyntaxTree } from '../src/index.js';
+import { LinkNetwork, compileGrammar, parseGrammarLinks, renderFlatGrammarLinks, renderSyntaxTree } from '../src/index.js';
 import { NATIVE_GRAMMARS, buildNativeGrammarCorpusSources, buildNativeGrammarFixture, fixturePath, renderFixture } from '../scripts/generate-native-grammar-fixtures.mjs';
 import { nativeRows, oracleRows, oracleRecovers, nativeCorpusFailure } from '../scripts/native-grammar-rows.mjs';
 import { agdaLayoutOracleSnapshot } from '../scripts/agda-layout-oracle.mjs';
@@ -25,7 +25,7 @@ const observe = (assertions, testName) => recordIssue195Observations({
 
 test('native Agda grammar and scanners are canonical generated Links Notation', (context) => {
   selectAgdaReleasedOracleAssertion();
-  assert.equal(renderGrammarLinks(parseGrammarLinks(listing)), listing);
+  assert.equal(renderFlatGrammarLinks(parseGrammarLinks(listing)), listing);
   assert.deepEqual(fixture, buildNativeGrammarFixture(entry));
   checkAgdaLayoutOracleSources();
   observe(['nativeAgdaGrammarIsCanonicalLinks'], context.name);

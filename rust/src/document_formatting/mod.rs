@@ -16,7 +16,7 @@
 
 mod document;
 mod docx;
-mod opc;
+pub(crate) mod opc;
 mod pdf;
 mod profile;
 

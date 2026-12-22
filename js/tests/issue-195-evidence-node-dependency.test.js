@@ -33,7 +33,8 @@ test('one-source Node reconciliation retains every unrelated audit fact and exac
     assert.equal(createHash('sha256').update(source.sourceText).digest('hex'),source.sha256);
   }
   const collector=history.sources.find(row=>row.file==='js/scripts/dependency-inventory.mjs');
-  const actual=restoreDependencyWorkflowSource(readFileSync(new URL('../../'+collector.file,import.meta.url),'utf8'),collector.file);
+  const checkout=readFileSync(new URL('../../'+collector.file,import.meta.url),'utf8');
+  const actual=restoreAutomatedTranslationPauseSource(checkout,collector.file);
   assert.equal(actual,collector.sourceText.replace(history.before,history.after)+history.insertion);
   assert.equal(actual.replace(history.insertion,'').replace(history.after,history.before),collector.sourceText);
   const original=history.sources.find(row=>row.file==='parity/dependency-inventory.lino');

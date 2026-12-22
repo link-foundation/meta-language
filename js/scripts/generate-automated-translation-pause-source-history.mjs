@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 
-import { nativeRepairNamingSources } from './automated-translation-pause-source-history.mjs';
+import { nativeLintCaptureSources, nativePlatformPausePredecessor, nativeRepairNamingSources } from './automated-translation-pause-source-history.mjs';
 import { captureGitArtifactCertificate } from './capture-git-artifact-certificate.mjs';
 import { checkProjectData, writeProjectData } from './project-data.mjs';
 import { restoreCiIntegrationSource } from './ci-integration-source-history.mjs';
@@ -45,11 +45,21 @@ const files = [...new Set([
   'rust/src/translation/javascript/declarations.rs',
   'rust/tests/unit/translation_surface_reference_analysis.rs',
   ...nativeRepairNamingSources,
+  ...nativeLintCaptureSources,
 ])].map((file) => ({ file, revision }));
 files.push({ file: 'js/tests/test-groups.test.js', revision: '231c6610fc93225fccb1682ab2943729e0c0e52e' });
 files.push({ file: 'js/scripts/scheduling-source-history.mjs', revision: '15745ffcd322c48bdd537ccb48a5f7c9deb96917' });
 files.push({ file: 'js/scripts/tooling-frozen-source-history.mjs', revision: '269c48e497280025271ade3765f808b2f372d1b6' });
 files.push({ file: 'parity/fixtures/grammar-selection-diagnostic-order.lino', revision });
+for (const file of ['js/scripts/generate-modern-javascript-array-parity-fixtures.mjs',
+  'js/tests/support/modern-javascript-array-parity.js']) {
+  files.push({ file, revision: '8fd7c884ecf8467fd85b6fd8b7db465b0e9b0a18' });
+}
+for (const file of ['.github/workflows/ci.yml', '.github/workflows/rust.yml',
+  'js/scripts/rust-test-shards.mjs',
+  'js/tests/issue-195-evidence-node-dependency.test.js', 'rust/tests/unit/ci-cd/workflow_release.rs']) {
+  files.push({ file, revision: nativePlatformPausePredecessor });
+}
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const trees = {};
 const commits = {};

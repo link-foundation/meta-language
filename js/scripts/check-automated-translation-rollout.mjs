@@ -55,13 +55,13 @@ export async function inspectAutomatedTranslationRollout(repository, query = git
       .flatMap(page => page.jobs);
     const aggregate = jobs.find(job => job.name === FULL_REQUIREMENTS_CHECK);
     const pause = aggregate?.steps?.find(step => step.name === pauseStep);
-    const platform = aggregate?.steps?.find(step => step.name === platformStep);
+    const platforms = aggregate?.steps?.find(step => step.name === platformStep);
     const checkout = aggregate?.steps?.find(step => step.name === `Verify paused checkout for PR ${pull.number} at ${head} against ${base}`);
     observations.push({
       ...observation,
       aggregate: aggregate?.conclusion ?? null,
       pauseStep: pause?.conclusion ?? null,
-      platformStep: platform?.conclusion ?? null,
+      platformStep: platforms?.conclusion ?? null,
       checkoutStep: checkout?.conclusion ?? null,
     });
   }

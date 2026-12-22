@@ -106,7 +106,7 @@ fn observe(source: &str, expected: &str, native: bool) {
 
 fn inputs() -> Vec<String> {
     let mut values = [
-        "", "_", "a", "Z", "a0_", "0a", "-a", "a-b", "a\n", "a\r\n", "π", "aπ", "é", "\u{212a}",
+        "", "_", "a", "Z", "a0_", "0a", "-a", "a-b", "a\n", "a\r\n", "π", "aπ", "é", "\u{212A}",
         "İ", "a\u{301}", "😀", "a😀", "\0", "\u{7f}",
     ]
     .map(str::to_owned)
@@ -313,12 +313,12 @@ fn both_actual_whole_helpers_preserve_sources_cst_native_execution_and_bidirecti
 }
 
 #[test]
-#[expect(
-    clippy::literal_string_with_formatting_args,
-    reason = "Preserve the literal Rust source fixture consumed by the translator"
-)]
 fn pure_queries_keep_one_receiver_evaluation_hygiene_vacuity_and_actual_unicode_behavior() {
     assert_versions();
+    #[allow(
+        clippy::literal_string_with_formatting_args,
+        reason = "The fixture passes literal Rust source to the frontend."
+    )]
     let mut source = "fn provider(value:&str)->&str{value}
 fn first(value:&str)->bool{provider(value).starts_with(|c|c.is_ascii_digit())}
 fn all(value:&str)->bool{provider(value).chars().all(|c|c.is_ascii_digit())}

@@ -4271,7 +4271,7 @@
 (4271: (meta: (t: semantic) (n: 1) (term: string%20value) (def: native-rust) (lang: meta-language%20structured%20data)))
 (4272: 4273 4275 (meta: (t: semantic) (n: 1) (term: object%20value) (lang: meta-language%20structured%20data)))
 (4273: 19 20 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
-(4274: (meta: (t: semantic) (n: 1) (term: string%20value) (def: 829afcb5435b90255d3dfc11a096747a378ef17dca5c2b198d0744b0f6a152ce) (lang: meta-language%20structured%20data)))
+(4274: (meta: (t: semantic) (n: 1) (term: string%20value) (def: bc0e3bfe928f28587816d74228fa56d9f2f38ad65df571515b90cb96fab923fa) (lang: meta-language%20structured%20data)))
 (4275: 22 4274 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (4276: 4271 4272 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (4277: 15 4270 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))

@@ -1,6 +1,6 @@
 {
   "name": "meta-language",
-  "version": "1.0.0",
+  "version": "3.2.0",
   "description": "JavaScript implementation of the meta-language links-network core",
   "type": "module",
   "main": "./src/index.js",
@@ -19,6 +19,7 @@
     "README.md"
   ],
   "scripts": {
+    "provision:grammars": "node scripts/provision-runtime-grammars.mjs",
     "test": "node --test --test-concurrency=1 tests/*.test.js",
     "check": "npm run check:parity && npm run check:export-parity && npm run check:default-cst && npm run check:lino-grammar && npm run check:pdf-grammar && npm run check:native-imports && npm run check:native-grammars && npm run check:builtin-cst && npm run check:language-catalog && npm run check:concept-records && npm run check:concept-reuse && npm run check:merge-quality && npm run check:foundations && npm run check:issue-195 && npm run check:issue-195:sources && npm run check:downstream-consumers && npm run check:dependencies && npm run check:naming && npm run check:documentation && npm run check:self-translation && npm run check:frontend-rules",
     "check:parity": "node scripts/check-js-rust-parity.mjs",
@@ -76,14 +77,14 @@
     "node": ">=22"
   },
   "dependencies": {
-    "links-notation": "^0.31.8",
-    "web-tree-sitter": "0.27.2"
+    "links-notation": "^0.34.0",
+    "web-tree-sitter": "0.27.3"
   },
   "devDependencies": {
     "franc-min": "6.2.0",
     "pdf-lib": "1.17.1",
     "peggy": "5.1.1",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "wordnet-db": "3.1.14"
   },
   "overrides": {

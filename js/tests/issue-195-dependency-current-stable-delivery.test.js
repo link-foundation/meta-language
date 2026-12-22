@@ -195,12 +195,19 @@ test('toolchains, workflow actions, runners and build images are current, and th
     // Only an unversioned or floating pin has no release to compare with.
     if (status === 'not applicable') assert.equal(['unversioned', 'floating'].includes(entry.compare), true, entry.id);
   }
-  // Every workflow pins the Rust toolchain the audit found current.
-  const rust = item(tools, ({ category, name, compare }) => category === 'action' && name === 'dtolnay/rust-toolchain' && compare === 'version', 'the pinned Rust toolchain');
-  assert.equal(rust.pinned, rust.current);
-  assert.equal(verdicts.get(rust.id).status, 'current');
-  for (const workflow of ['.github/workflows/ci.yml']) {
-    for (const [, version] of read(workflow).matchAll(/dtolnay\/rust-toolchain@(\d[^\s]*)/gu)) assert.equal(version, rust.pinned, workflow);
+  // The post-merge report uses current Rust. Native evidence must use
+  // the newest release in the frozen assertion profile (docs/vision.md).
+  const workflow = read('.github/workflows/ci.yml');
+  const sections = workflow.split(/^  post-merge:$/mu);
+  assert.equal(sections.length, 2);
+  for (const [index, section] of sections.entries()) {
+    const status = index === 0 ? 'compatible' : 'current';
+    const rust = item(tools, entry => entry.name === 'dtolnay/rust-toolchain'
+      && entry.compare === 'version' && verdicts.get(entry.id).status === status, status + ' Rust toolchain');
+    assert.equal(rust.pinned, index === 0 ? rust.compatible : rust.current);
+    const pins = [...section.matchAll(/dtolnay\/rust-toolchain@(\d[^\s]*)/gu)];
+    assert.ok(pins.length > 0);
+    for (const [, version] of pins) assert.equal(version, rust.pinned, status);
   }
   // OCaml is held by the newest ocamlfind, which Rocq requires.
   const ocaml = item(tools, ({ category, name }) => category === 'toolchain' && name === 'ocaml', 'the OCaml toolchain');

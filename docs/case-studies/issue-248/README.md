@@ -288,22 +288,81 @@ even when it is added to both the current inventory and the declaration input.
 [fourth tooling job](https://github.com/link-foundation/meta-language/actions/runs/45288277212/job/138090162763),
 [historical inventory tests](../../../js/tests/issue-195-evidence-dependency-appends.test.js)
 
-PR #250's later Formal AI aggregate verified both workload partitions against
-the same installed package artifacts at log lines 341–346 and uploaded the
-combined report at line 369. It recorded 147 JavaScript passes, one paused
-JavaScript translation test and 134 Rust passes.
-[Formal AI aggregate](https://github.com/link-foundation/meta-language/actions/runs/45307026026/job/138305065744) ·
-[Combined report](https://github.com/link-foundation/meta-language/actions/runs/45307026026/artifacts/14903546654)
+On `7c0a19857`, stable Clippy reached the Rust unit tests and reported 56
+diagnostics at log lines 1655–2346. The corrections remove unnecessary copies
+and raw-string delimiters, clarify local names and assertion output, and
+write into existing buffers. The ASCII predicate input still uses the Kelvin
+sign U+212A, which differs from ASCII `K`. Narrow attributes identify embedded
+fixture code whose literal braces Clippy mistook for Rust format arguments.
+The historical source checks authenticate the complete current files before
+recovering the previous captures. The grammar mapping profile applies and
+reverses the exact clone removal, and the modern array fixture updates the
+current test capture with the original body and expected outputs preserved.
+The ASCII host replay also authenticates the rule artifact regenerated for
+the earlier lint repair and recovers its original pinned bytes from the
+certified prior partition. The Boolean source history reproduces its prior
+capture using complete authenticated sources. The host ABI and archived
+sources remain verifiable.
+[Rust lint job](https://github.com/link-foundation/meta-language/actions/runs/45307026026/job/138269579668),
+[grammar mapping profile](../../../parity/fixtures/grammar-selection-capture-source-profile.lino),
+[modern array fixture](../../../parity/fixtures/modern-javascript-array-parity.lino)
 
-The same PR's macOS grammar shard 5 reached the 30-minute job deadline. The
-compile took 15 minutes and 2 seconds at line 1490, and the determinism test
-was still running at cancellation at lines 1552 and 1603. A Linux fresh-merge
-shard ran that test for about 6 minutes and 32 seconds. Each native global
-concept-space build decoded and indexed the same 52,440,636-byte concept
-register. The default index now initializes once per process. Rust releases
-the decoded register after indexing, and both runtimes build a fresh index
-for each caller-supplied register. The regression checks default reuse,
-identical graph results and updated results after caller record mutation.
+The same revision verified the Rust 1.99.0 pin in the native grammar
+experiment. Its native report records 11 JavaScript outcome rows and three
+independent constructed rows, with text and binary archive replay. The first
+Windows translation partition filtered 1,757 cases and passed all three
+selected independent tests while automated translation was paused.
+[native grammar artifact](https://github.com/link-foundation/meta-language/actions/runs/45307026026/artifacts/14900795234),
+[Windows partition](https://github.com/link-foundation/meta-language/actions/runs/45307026026/job/138282886688)
+
+The Windows grammar shard passed 155 unit tests at log line 1933, and both
+Formal AI workload partitions passed. The corpus partition completed the native
+grammar projection ratchet at line 634 and recorded 147 of 148 JavaScript
+workload tests at line 644, with the translation workload paused. The two
+partition artifacts retain the installed-package observations for aggregation.
+[Windows grammar](https://github.com/link-foundation/meta-language/actions/runs/45307026026/job/138282886914),
+[Formal AI corpus](https://github.com/link-foundation/meta-language/actions/runs/45307026026/job/138253433300),
+[corpus partition artifact](https://github.com/link-foundation/meta-language/actions/runs/45307026026/artifacts/14901217236),
+[remaining partition artifact](https://github.com/link-foundation/meta-language/actions/runs/45307026026/artifacts/14898758155)
+
+The aggregate validated both partitions against the same package artifacts
+at log lines 341–346 and published the combined report at line 369. The report
+records 147 JavaScript passes, the one paused JavaScript translation test,
+134 Rust passes, and no failures.
+[Formal AI aggregate](https://github.com/link-foundation/meta-language/actions/runs/45307026026/job/138305065744),
+[combined report](https://github.com/link-foundation/meta-language/actions/runs/45307026026/artifacts/14903546654)
+
+Fresh Merge Simulation (6) reported a failed check at log line 2195. Its
+native test step had already passed 55 unit and six integration tests. Clippy
+1.99 had reported 53 diagnostics at lines 1226–1866. Fifty-one also appeared
+in stable Clippy. The two additional diagnostics both point to the grouped
+ASCII test import after a statement, which the test corrections move above
+the first assertion. Both compiler versions still run the existing lint gate.
+[Fresh Merge Simulation (6)](https://github.com/link-foundation/meta-language/actions/runs/45307026026/job/138282883746)
+
+Fresh Merge Simulation (4) also failed the job-scoped Cargo cache assertion
+at log lines 2232–2246. Cargo Check and the Unix test cache include the
+compiler pin because both archive target outputs. The native test now
+requires those exact keys and keeps its earlier assertions for the other
+jobs and the Windows registry. The JavaScript reproduction reads the native
+assertion and the workflow and detects the stale key before the repair.
+[Fresh Merge Simulation (4)](https://github.com/link-foundation/meta-language/actions/runs/45307026026/job/138282883797),
+[cache-key regression](../../../js/tests/issue-195-evidence-automated-translation-pause.test.js)
+
+macOS grammar shard 5 reached its 30-minute job deadline. Compilation took
+15 minutes 2 seconds at log line 1490. The determinism test was still running
+at cancellation at lines 1552 and 1603. The matching Linux fresh-merge test
+passed after approximately 6 minutes 32 seconds, based on its 60-second
+warning and eventual result at lines 2186 and 2201. Each native global concept
+space build decoded the same 52,440,636-byte shipped concept register and
+indexed it again. The default index now initializes once per process. Rust
+releases the decoded register after indexing, and caller-supplied records
+still receive a fresh index on each call. A bounded JavaScript regression
+observed two index builds before the change and one afterward, with the same
+default results and updated results after a caller record mutation.
+The original deadline and all grammar tests remain defined. The Linux grammar
+shards can measure the effect during the platform pause. Timing on the cancelled
+macOS shard requires a run after macOS scheduling resumes.
 [macOS grammar shard 5](https://github.com/link-foundation/meta-language/actions/runs/45307026026/job/138282887277) ·
 [Linux fresh merge](https://github.com/link-foundation/meta-language/actions/runs/45307026026/job/138282883844) ·
 [Index regression](../../../js/tests/global-concept-space.test.js)
@@ -316,6 +375,7 @@ identical graph results and updated results after caller record mutation.
 | Keep the code, checks, tests and strict results | Remove commands, move the whole translator to a different workflow, or retain the existing commands and artifact graph with opt-in conditions. | Retain the checked commands and strict evidence evaluator in place. Compare commands with their certified predecessors and verify that paused jobs cannot seal or supply complete translation evidence. |
 | Disable failing automated translation checks | Match failures by name, split shared jobs by role, or ignore entire shared jobs. | Gate translation execution and select native libtest exclusions. Keep parser, manifest, naming, packaging and downstream checks active. Clean consumers check installation, public entry points, and offline parse and program behavior. Run the actual gate script with fault inputs and inspect the latest PR checks for regressions. |
 | Permit manual translation between supported languages | Permit independent implementations without common tests, or keep the JavaScript-first batch and shared behavior contract. | Allow manual ports in the vision and contributor instructions. Use shared fixtures and independent native tests for affected runtimes. Maintain `parity/language-features.lino` when public behavior changes. |
+| Pause Windows and macOS CI execution and retain their definitions | Skip steps after occupying a runner, exclude only the base matrix rows, or select the active platform before expanding the job matrix. GitHub processes additional include rows after exclusions. | Use the same Linux scheduling selection for native tests and clean consumers. Regenerate the original native matrix from the existing platform and shard policy in the conservation test. Keep the full platform admission and consumer report validators. Verify the actual scheduled jobs on the updated PR. [PR feedback](https://github.com/link-foundation/meta-language/pull/250#issuecomment-7127536709) · [GitHub matrix syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idstrategymatrixexclude) |
 | Apply the pause to all open pull requests | Change repository branch rules, push each branch, or land one common base change and update each branch. | [PR #250](https://github.com/link-foundation/meta-language/pull/250) is the rollout source. After that commit enters the base, use each pull request's branch-update path and verify a fresh eligible run at its new head or test merge commit. Other refs remain outside this PR's push scope. |
 | Capture data in the requested folder and research each possible solution | Record only links, keep full CI logs in Git, or capture exact issue data and referenced excerpts. | Keep the source body, digests, branch inventory and selected log lines in [evidence.lino](evidence.lino). Retain full logs outside regenerable scratch. Review workflow condition semantics, same-revision reuse, dispatch and validation tooling. |
 | Deliver all changes in one pull request | Split the policy, CI and record changes across PRs, or review a single coordinated change. | Keep the implementation and case study in PR #250. Review the change against the default branch and verify the active checks at the exact PR revision. Record rollout only from observed runs on each PR. |
@@ -336,18 +396,23 @@ libtest names. Reusing them keeps each opted-in command and its scope available.
 contexts and YAML structure. Repository tests cover mode and artifact behavior
 using the workflows' current conditions and shell commands.
 
-## Operating the pause
+The Jobs API for the earlier PR run listed all 82 native test jobs and three
+clean consumer jobs. Their names and multiplicities matched the full matrix
+reconstructed from the retained policy. The Linux-only validator rejected
+that run because it scheduled Windows and macOS work.
+[Earlier PR run](https://github.com/link-foundation/meta-language/actions/runs/45307026026)
 
-GitHub schedules 30 Linux native test cells after Cargo Check passes and one
-Linux clean consumer. The policy preserves all 82 original native cells and
-the original three clean consumer platforms. The exact-run Jobs API check
-rejects Windows or macOS scheduling, missing Linux cells, and unsuccessful
-Linux jobs. The dependency audit follows both matrix declarations to the
-shared policy and retains their original runner records. Translation opt-in
-continues to run the original translation jobs while the platform pause is
-active. The strict evidence evaluator still requires all three platforms.
-[PR #249 maintainer feedback](https://github.com/link-foundation/meta-language/pull/249#issuecomment-7127808977) ·
-[PR #250 maintainer feedback](https://github.com/link-foundation/meta-language/pull/250#issuecomment-7127536709)
+The offline dependency audit initially reported that both paused runners had
+been removed. Its collector only recognized runner labels written in the
+workflow YAML. It now follows the native and clean-consumer matrix commands to
+the shared shard policy, which retains all three platforms. The regression test
+compares the collected runner entries with the existing audit, including their
+workflow ownership and release comparison. The naming check derives its
+original collector name from the complete Git-certified predecessor. The
+naming replay still verifies the original 68 source names and now checks the
+17 names contributed by the three archived native lint inputs.
+
+## Operating the pause
 
 Normal PR, push and release runs leave `automated_translation` off. Clean
 consumers still exercise the installed or published packages against parsing
@@ -363,7 +428,11 @@ ordinary CI. Strict acceptance requires the original full workload.
 
 The Rust coverage floor of 84.30% is calibrated for the full suite, including
 its translation shard. The opt-in still runs that entire coverage gate and the
-complete release-delivery translation checks. After the workflow is available on
+complete release-delivery translation checks. Both modes schedule native and
+consumer jobs on Linux during the platform pause. The strict platform admission
+and delivery validators still require Windows and macOS observations. Restoring
+the full platform schedule in `js/scripts/rust-test-shards.mjs` requires a
+maintainer decision before a strict run can meet those assertions. After the workflow is available on
 the default branch, a maintainer can run a diagnostic on a selected ref with this
 command.
 
@@ -393,14 +462,33 @@ ordinary and strict runs when recording findings.
 A rerun at an older commit uses the older workflow. Once the policy reaches
 the default branch, enumerate the open PRs again, update their branches through
 GitHub where necessary, and record the new head and eligible run for each PR.
-Confirm the translation stages are skipped and the applicable independent
-checks ran. A conflicting branch requires its own conflict resolution before
-it can be verified. The captured branch inventory is a rollout input.
+Confirm the translation stages are skipped, the applicable independent checks
+ran, and each run's platform audit reports only Linux scheduling. A conflicting
+branch requires its own conflict resolution before it can be verified. The
+captured branch inventory is a rollout input.
+
+The 2026-11-24 10:06 UTC audit from `fe27e9db9` found seven other open PRs
+targeting `main` at `ec9f4efb0e9ef936114e09823981352f6db13700`. The workflow
+files at all seven audited heads lacked the Linux scheduling check. The
+observed rollout report has SHA-256
+`6ad0ee29f1e0b6736bc0c3285d33357d7c58af74d10600676b1e4bc2a6d1dd52`.
+[Default branch commit](https://github.com/link-foundation/meta-language/commit/ec9f4efb0e9ef936114e09823981352f6db13700)
+
+| PR | Workflow at audited head | Eligible run observation |
+| --- | --- | --- |
+| #218 | [`896905cec`](https://github.com/link-foundation/meta-language/blob/896905cec33db402d9fe3f1a315340e714ea9c51/.github/workflows/ci.yml) | GitHub reported a merge conflict and the audit found no matching run. [Pull request](https://github.com/link-foundation/meta-language/pull/218) |
+| #228 | [`cdf531106`](https://github.com/link-foundation/meta-language/blob/cdf531106811596de3fa0a8aeaa8726b69c4e379/.github/workflows/ci.yml) | Aggregate failed. [Run](https://github.com/link-foundation/meta-language/actions/runs/45085724750) |
+| #229 | [`dc0a17bd1`](https://github.com/link-foundation/meta-language/blob/dc0a17bd1f9d0accbb0a5d91ebb83e04ebb3d855/.github/workflows/ci.yml) | Aggregate absent. [Run](https://github.com/link-foundation/meta-language/actions/runs/40304773051) |
+| #246 | [`fdec74850`](https://github.com/link-foundation/meta-language/blob/fdec748503360a6621f5cca0656c3af4150fd27a/.github/workflows/ci.yml) | Queued. [Run](https://github.com/link-foundation/meta-language/actions/runs/45336634236) |
+| #247 | [`e8bc968b4`](https://github.com/link-foundation/meta-language/blob/e8bc968b4fb55f02f34854eaf58f375ac715c34c/.github/workflows/ci.yml) | Queued at the updated head. [Run](https://github.com/link-foundation/meta-language/actions/runs/45359109686) |
+| #249 | [`61965b24f`](https://github.com/link-foundation/meta-language/blob/61965b24ff7888ea64f9cd118d02d88d737443de/.github/workflows/ci.yml) | Queued. [Run](https://github.com/link-foundation/meta-language/actions/runs/45332829639) |
+| #251 | [`f17ec763c`](https://github.com/link-foundation/meta-language/blob/f17ec763cebcd4c2fba918ce1255bc9ad11916b2/.github/workflows/ci.yml) | Queued at the updated head. [Run](https://github.com/link-foundation/meta-language/actions/runs/45369857807) |
 
 The post-merge report records the newest eligible workflow run and its latest
 attempt for each current pull request head and base pair. It requires a
-successful pause step and aggregate. It checks the workflow's pull request
-number and verified head and base parents even when GitHub omits the association
+successful pause step, Linux scheduling audit, aggregate and exact checkout
+step. It checks the workflow's pull request number and verified head and base
+parents even when GitHub omits the association
 for a fork. It reads the current base branch ref directly because an unmergeable
 pull request can report an older base commit. Run the same observation from a
 clean checkout with GitHub CLI access.

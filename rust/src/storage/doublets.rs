@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use ::doublets::mem::FileMapped;
 use ::doublets::{Doublets, DoubletsExt, Links};
-use platform_mem::FileMapped;
 
 use crate::link_flags::LinkFlags;
 use crate::link_network::{Link, LinkId, LinkMetadata, LinkNetwork, LinkType};

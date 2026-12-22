@@ -7,6 +7,7 @@ import { language, terms, encoder, fail, key, limitsOf, wellFormedString } from 
 export function decodeStructuredDataLinks(network, root, options = {}) {
   const limits = limitsOf(options);
   const links = network.links();
+  const structural = network.link(root)?.metadata().definition === undefined;
   if (links.length > limits.nodeLimit) fail('node resource limit exceeded');
   const active = new Set();
   const reached = new Set();
@@ -33,17 +34,27 @@ export function decodeStructuredDataLinks(network, root, options = {}) {
     }
     const data = link.metadata();
     const references = link.references();
-    const kind = readStructuredDataKind(data.term ?? '');
+    const kind = structural && data.term === terms.bit ? 'bit' : readStructuredDataKind(data.term ?? '');
+    const arity = references.length;
+    const validShape = structural
+      ? data.definition === undefined && (kind === 'bit' ? arity <= 1
+        : kind === 'boolean' || kind === 'root' ? arity === 1 : kind === 'number' ? arity === 64
+          : kind === 'unit' ? arity === 16 : kind !== 'string' && acceptStructuredDataShape(kind, String(arity), false))
+      : acceptStructuredDataShape(kind, String(arity), data.definition !== undefined);
     if (data.linkType !== LinkType.Semantic || data.language !== language || !data.named || data.span
-      || Object.values(data.flags ?? {}).some(Boolean) || !acceptStructuredDataShape(kind, String(references.length), data.definition !== undefined)) fail('invalid typed link');
+      || Object.values(data.flags ?? {}).some(Boolean) || !validShape) fail('invalid typed link');
     if (data.definition !== undefined) bytes += encoder.encode(data.definition).length;
     if (bytes > limits.byteLimit) fail('byte resource limit exceeded');
     reached.add(identity);
     active.add(identity);
     const child = reference => inspect(reference, depth + 1);
+    const readBits = () => references.reduce((value, reference) => {
+      if (network.link(reference)?.metadata().term !== terms.bit) fail('a structural scalar contains a foreign role');
+      return (value << 1n) | child(reference);
+    }, 0n);
     let value;
     if (kind === 'root') {
-      if (identity !== key(root) || data.definition !== '1') fail('invalid schema root');
+      if (identity !== key(root) || (!structural && data.definition !== '1')) fail('invalid schema root');
       value = child(references[0]);
     } else if (kind === 'array') value = references.map(child);
     else if (kind === 'object') {
@@ -74,16 +85,25 @@ export function decodeStructuredDataLinks(network, root, options = {}) {
       });
       value = units.map(unit => String.fromCharCode(unit)).join('');
     } else if (kind === 'unit') {
-      if (!/^(0|[1-9][0-9]*)$/u.test(data.definition)) fail('invalid Unicode code unit');
-      value = Number(data.definition);
+      if (!structural && !/^(0|[1-9][0-9]*)$/u.test(data.definition)) fail('invalid Unicode code unit');
+      value = Number(structural ? readBits() : data.definition);
       if (!Number.isInteger(value) || value > 65535) fail('invalid Unicode code unit');
     } else if (kind === 'number') {
-      if (!/^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:e[+-]?[0-9]+)?$/u.test(data.definition)) fail('invalid number');
-      value = Number(data.definition);
-      if (!Number.isFinite(value) || (Object.is(value, -0) ? '-0' : String(value)) !== data.definition) fail('number is not canonical finite binary64');
+      if (structural) {
+        const view = new DataView(new ArrayBuffer(8));
+        view.setBigUint64(0, readBits());
+        value = view.getFloat64(0);
+      } else {
+        if (!/^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:e[+-]?[0-9]+)?$/u.test(data.definition)) fail('invalid number');
+        value = Number(data.definition);
+      }
+      if (!Number.isFinite(value) || (!structural && (Object.is(value, -0) ? '-0' : String(value)) !== data.definition)) fail('number is not canonical finite binary64');
     } else if (kind === 'boolean') {
-      if (!['true', 'false'].includes(data.definition)) fail('invalid boolean');
-      value = data.definition === 'true';
+      if (!structural && !['true', 'false'].includes(data.definition)) fail('invalid boolean');
+      value = structural ? readBits() === 1n : data.definition === 'true';
+    } else if (kind === 'bit') {
+      if (arity === 1 && readBits() !== 0n) fail('a one digit must reference zero');
+      value = BigInt(arity);
     } else if (kind === 'null') value = null;
     else fail('unknown structured data kind');
     active.delete(identity);
@@ -97,10 +117,12 @@ export function decodeStructuredDataLinks(network, root, options = {}) {
   if (reached.size !== links.length) fail('unreachable data links');
   // Entry and code-unit records can occur only in their owning typed collections.
   for (const link of links) {
-    const role = readStructuredDataKind(link.metadata().term ?? '');
+    const role = link.metadata().term === terms.bit ? 'bit' : readStructuredDataKind(link.metadata().term ?? '');
     for (const reference of link.references()) {
-      const childRole = readStructuredDataKind(network.link(reference)?.metadata().term ?? '');
-      if ((childRole === 'pair' && role !== 'object') || (childRole === 'unit' && role !== 'units')) fail('misplaced structural role');
+      const term = network.link(reference)?.metadata().term;
+      const childRole = readStructuredDataKind(term ?? '');
+      if ((childRole === 'pair' && role !== 'object') || (childRole === 'unit' && role !== 'units')
+        || (term === terms.bit && !['bit', 'boolean', 'number', 'unit'].includes(role))) fail('misplaced structural role');
     }
   }
   return value;

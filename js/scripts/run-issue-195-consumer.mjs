@@ -122,6 +122,7 @@ async function npmConsumer() {
   ], { cwd: directory, env: { ...environment, NODE_OPTIONS: '' } });
   const observed = await consumeWorkloadWireData(observationPath, path.join(directory, 'observations.lino'));
   const consumerPackage = JSON.parse(await readFile(path.join(directory, 'package.json'), 'utf8'));
+  if (checkDependencyUpgrade) await exerciseReleaseTools(environment, installedPackage.version);
   const dependencyUpgrade = checkDependencyUpgrade ? observeNpmDependencyUpgrade(lock, installedPackage, consumerPackage) : undefined;
   return {
     version: installedPackage.version,
@@ -132,6 +133,51 @@ async function npmConsumer() {
     observations: observed.observations,
     ...(dependencyUpgrade && { dependencyUpgrade }),
   };
+}
+
+// Keep the codec compatibility probe separate from the override-free clean
+// install. command-stream 3.4.0 still selects meta-language ^0.46.0, so bind
+// only that edge to the candidate and verify Node actually loads the candidate.
+async function exerciseReleaseTools(environment, version) {
+  const directory = path.join(workDirectory, 'release-tools');
+  await mkdir(directory);
+  await writeFile(path.join(directory, 'package.json'), JSON.stringify({
+    private: true,
+    type: 'module',
+    dependencies: {
+      'command-stream': '3.4.0',
+      'lino-arguments': '0.4.1',
+      'meta-language': `file:${tarball}`,
+    },
+    overrides: { 'command-stream': { 'meta-language': '$meta-language' } },
+  }));
+  await run('release-tools-install', 'npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund'],
+    { cwd: directory, env: environment });
+  await writeFile(path.join(directory, '.lenv'), 'RELEASE_NAME: from-file\nRETRY_COUNT: 3\n');
+  await writeFile(path.join(directory, 'probe.mjs'), `
+    import assert from 'node:assert/strict';
+    import { createRequire } from 'node:module';
+    import { $ } from 'command-stream';
+    import { makeConfig } from 'lino-arguments';
+    const require = createRequire(import.meta.url);
+    const lock = require('./package-lock.json');
+    assert.deepEqual(Object.keys(lock.packages).filter(key => key.endsWith('/meta-language')),
+      ['node_modules/meta-language']);
+    assert.equal(require('./node_modules/meta-language/package.json').version, process.argv[2]);
+    const result = await $\`echo "release tools ready"\`.run({ capture: true });
+    assert.equal(result.code, 0);
+    assert.equal(result.stdout.trim(), 'release tools ready');
+    const config = makeConfig({
+      cwd: process.cwd(), env: { values: {}, autoMap: true },
+      argv: ['node', 'release.js', '--release-name', 'from-cli'],
+      yargs: ({ yargs }) => yargs.option('release-name', { type: 'string' })
+        .option('retry-count', { type: 'number' }),
+    });
+    assert.equal(config.releaseName, 'from-cli');
+    assert.equal(config.retryCount, 3);
+  `);
+  await run('release-tools', process.execPath, ['probe.mjs', version],
+    { cwd: directory, env: { ...environment, NODE_OPTIONS: '' } });
 }
 
 function observeNpmDependencyUpgrade(lock, installedPackage, consumerPackage) {

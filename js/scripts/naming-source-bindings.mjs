@@ -32,6 +32,21 @@ function uniqueNamingSourceBytes(source,pattern) {
   return{start,end:start+bytes.length};
 }
 
+function restoreConvertedNamingSource(source, continuation) {
+  assert.deepEqual(pin(source), continuation.current, 'unknown naming module edits cannot acquire an original source view');
+  const parts = [];
+  let end = 0;
+  for (const { start, before, after } of continuation.edits) {
+    const changed = Buffer.from(after);
+    assert.ok(Number.isSafeInteger(start) && start >= end && start + changed.length <= source.length, 'ordered and bounded naming edits');
+    assert.ok(source.subarray(start, start + changed.length).equals(changed), 'exact current naming edit');
+    parts.push(source.subarray(end, start), Buffer.from(before));
+    end = start + changed.length;
+  }
+  parts.push(source.subarray(end));
+  return Buffer.concat(parts);
+}
+
 /** Recreate every original module byte using only converted code and the
  * original data prefix; current appended bindings remain separate inputs. */
 export function verifyNamingSourceBindingData(rows,migration,currentModule) {
@@ -42,6 +57,7 @@ export function verifyNamingSourceBindingData(rows,migration,currentModule) {
   assert.equal(migration.baselineRows,specification.baselineRows);
   assert.ok(Number.isSafeInteger(migration.original.bytes)&&migration.original.bytes>0&&migration.original.bytes<=64*1024*1024,'bounded complete original source');
   assert.equal(migration.original.bytes,migration.certificate.blob.bytes);
+  if (migration.continuation) currentModule = restoreConvertedNamingSource(currentModule, migration.continuation);
   assert.deepEqual(pin(currentModule),migration.converted,'unknown naming module edits cannot acquire an original source view');
   const addition=uniqueNamingSourceBytes(currentModule,specification.importSource);
   const withoutImport=Buffer.concat([currentModule.subarray(0,addition.start),currentModule.subarray(addition.end)]);

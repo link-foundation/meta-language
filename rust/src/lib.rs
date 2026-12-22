@@ -7,10 +7,15 @@ mod concept_distinctions;
 mod concept_ontology;
 mod concept_records;
 pub mod configuration;
+mod controlled_language;
 pub mod decorators;
 mod discovered_concept_links;
 mod discovered_concept_rules;
+mod document_character_rules;
+mod document_deflate;
 pub mod document_formatting;
+mod document_markup;
+mod document_projection;
 mod docx_parser;
 mod embedded_region_parser;
 mod formal_concept_definition;
@@ -44,12 +49,16 @@ pub mod lino_serialization;
 pub mod mixed_regions;
 mod natural_language;
 mod natural_language_grammar;
+mod natural_language_morphology;
 mod network_projection;
 pub mod parity;
 mod parity_fixtures;
 pub mod parser_registry;
+mod pdf_document_text;
 mod pdf_grammar;
 mod pdf_parser;
+mod pdf_stream_filters;
+mod pdf_text_encoding;
 pub mod program_representation;
 pub mod program_translation;
 pub mod project_data;
@@ -109,6 +118,13 @@ pub use configuration::{
     AccessMode, FormalizationLevel, LanguageIdentificationDetector, NaturalizationDirection,
     ParseConfiguration, RegionDetectionPolicy, TriviaAttachmentPolicy,
 };
+pub use controlled_language::{
+    ControlledLanguageAnalysis, ControlledLanguageDiagnostic, ControlledLanguageError,
+    ControlledLanguageForm, ControlledLanguageProfile, ControlledLanguageProhibition,
+    ControlledLanguageReplacement, ControlledLanguageRules, ControlledLanguageUse,
+    ControlledLanguageWord, check_controlled_language, check_controlled_language_with_morphology,
+    load_controlled_language_profile, parse_controlled_language_profile,
+};
 pub use decorators::{
     DECORATOR_LEVELS, Decorator, DecoratorAction, DecoratorError, DecoratorLevel, DecoratorRecord,
     DecoratorSet, decorator_record, record_field,
@@ -124,6 +140,9 @@ pub use document_formatting::{
     docx_profile_is_recognized, parse_docx_document, parse_docx_package, parse_markup_document,
     parse_pdf_document, pdf_profile_is_recognized, render_docx_document, render_docx_package,
     render_pdf_document,
+};
+pub use document_projection::{
+    DocumentText, DocumentTextMapping, DocumentTextOptions, DocumentTextOrigin,
 };
 pub use formal_concept_definition::{
     FormalConceptArchive, FormalConceptDefinitionInput, FormalConceptDefinitionOptions,
@@ -151,6 +170,9 @@ pub use grammar::feature_runtime::{
     GrammarRuntimeError, GrammarSelection, GrammarSelectionAlternative, LeafText, OperationValue,
     ParseOutcome, ParseRejection, ParseWithGrammarError, SyntaxAttributes, SyntaxTree,
     check_grammar_selection_mapped_tree, compile_feature_grammar, parse_with_grammar,
+};
+pub use grammar::feature_runtime::{
+    GrammarCapture, GrammarMatch, GrammarSearchOptions, NetworkGrammarMatch,
 };
 pub use grammar::interchange::{
     GRAMMAR_LOWERING_FORMATS, GrammarLowering, GrammarLoweringEncoding, GrammarLoweringError,
@@ -198,8 +220,8 @@ pub use grammar::{
     deserialize_grammar, emit_grammar_lossless, grammar_emitter, grammar_importer,
     import_grammar_lossless, parse_grammar_layout_links, parse_grammar_links,
     parse_links_expression, parse_native_grammar, percent_decode_links_text,
-    percent_encode_links_text, render_grammar_layout_links, render_grammar_links,
-    render_links_expression, render_native_expression, render_native_feature,
+    percent_encode_links_text, render_flat_grammar_links, render_grammar_layout_links,
+    render_grammar_links, render_links_expression, render_native_expression, render_native_feature,
     render_native_grammar, render_rule_link, run_grammar_command, serialize_grammar,
     split_grammar_source,
 };
@@ -274,6 +296,9 @@ pub use mixed_regions::{
 };
 pub use natural_language_grammar::{
     NATURAL_LANGUAGE_GRAMMAR_FIXTURES, NaturalLanguageGrammarFixture,
+};
+pub use natural_language_morphology::{
+    MorphologyReading, agree_with_number, analyze_morphology, inflect,
 };
 pub use parity::{
     DATA_FORMAT_TARGETS, GRAMMAR_EMBEDDING_TARGETS, GrammarEmbeddingTarget, LANGUAGE_FIXTURES,

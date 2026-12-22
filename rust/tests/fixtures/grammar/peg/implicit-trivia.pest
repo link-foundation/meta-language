@@ -1,0 +1,7 @@
+r = { SOI ~ atom ~ repeated ~ EOI }
+atom = @{ nested ~ relaxed }
+nested = { "a" ~ "b" }
+relaxed = !{ "c" ~ "d" }
+repeated = { "e"{2,3} }
+WHITESPACE = _{ " " | "\t" }
+COMMENT = _{ "#" ~ (!NEWLINE ~ ANY)* ~ NEWLINE }

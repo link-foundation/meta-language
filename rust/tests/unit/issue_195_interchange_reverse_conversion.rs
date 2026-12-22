@@ -16,7 +16,7 @@ use meta_language::{
     GrammarReverseFailureKind, GrammarReverseStatus, GrammarRule, check_grammar_reverse_conversion,
     emit_grammar_lossless, grammar_emitter, grammar_importer, import_grammar_lossless,
     mutate_grammar_start_rule, parse_grammar_layout_links, parse_grammar_links,
-    rename_grammar_rule, render_grammar_layout_links, render_grammar_links,
+    rename_grammar_rule, render_flat_grammar_links, render_grammar_layout_links,
 };
 use serde_json::Value;
 
@@ -107,7 +107,11 @@ fn issue_195_grammars_export_from_their_native_links_without_the_source_in_every
         assert_eq!(report.exported, text(entry, "exported"), "{id}");
         // The links alone, with the source out of reach, give the same export.
         let decoded = parse_grammar_links(text(entry, "links")).expect("links parse");
-        assert_eq!(render_grammar_links(&decoded), text(entry, "links"), "{id}");
+        assert_eq!(
+            render_flat_grammar_links(&decoded),
+            text(entry, "links"),
+            "{id}"
+        );
         let (exported, _) = emit(&decoded).expect("decoded grammar emits");
         assert_eq!(exported, text(entry, "exported"), "{id}");
         assert_ne!(exported, text(entry, "source"), "{id}");
@@ -138,7 +142,7 @@ fn issue_195_reimported_exports_are_structurally_and_semantically_equivalent_to_
         let imported = import(text(entry, "source")).expect("source imports");
         let reimported = import(text(entry, "exported")).expect("export re-imports");
         assert_eq!(
-            render_grammar_links(&reimported),
+            render_flat_grammar_links(&reimported),
             text(entry, "reimportedLinks"),
             "{id}"
         );
@@ -203,7 +207,11 @@ fn issue_195_lossless_mode_reconstructs_every_source_exactly_from_links() {
         let import = grammar_importer(format).expect("importer");
         let (grammar, layout) =
             import_grammar_lossless(text(entry, "source"), format).expect("lossless import");
-        assert_eq!(render_grammar_links(&grammar), text(entry, "links"), "{id}");
+        assert_eq!(
+            render_flat_grammar_links(&grammar),
+            text(entry, "links"),
+            "{id}"
+        );
         assert_eq!(
             render_grammar_layout_links(&layout),
             text(entry, "layout"),
@@ -237,7 +245,7 @@ fn issue_195_lossless_mode_reconstructs_every_source_exactly_from_links() {
         ];
         for (edited, expected) in &edits {
             assert_eq!(
-                render_grammar_links(edited),
+                render_flat_grammar_links(edited),
                 text(expected, "links"),
                 "{id}"
             );
@@ -287,7 +295,7 @@ fn issue_195_lossless_mode_reconstructs_every_source_exactly_from_links() {
                 );
             }
             // Every definition the edit left alone keeps its original text.
-            let edited_links = render_grammar_links(edited);
+            let edited_links = render_flat_grammar_links(edited);
             let lines = edited_links.lines().collect::<Vec<_>>();
             let untouched = layout
                 .members

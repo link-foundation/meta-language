@@ -6,48 +6,15 @@ use super::common::{
     sequence,
 };
 use super::{GrammarImportError, parse_error, unsupported_error};
+use crate::grammar::pest_built_ins::{non_atomic_rule, stack_construct};
 use crate::grammar::{Grammar, GrammarExpr, GrammarFormat, GrammarRule, RuleKind};
 
 const FORMAT: GrammarFormat = GrammarFormat::Peg;
 
-/// The pest built-in rules a grammar may reference without defining them.
-const PEST_BUILTINS: &[&str] = &[
-    "ANY",
-    "SOI",
-    "EOI",
-    "ASCII_DIGIT",
-    "ASCII_NONZERO_DIGIT",
-    "ASCII_BIN_DIGIT",
-    "ASCII_OCT_DIGIT",
-    "ASCII_HEX_DIGIT",
-    "ASCII_ALPHA_LOWER",
-    "ASCII_ALPHA_UPPER",
-    "ASCII_ALPHA",
-    "ASCII_ALPHANUMERIC",
-    "ASCII",
-    "NEWLINE",
-    "UNICODE",
-    "LETTER",
-    "CASED_LETTER",
-    "UPPERCASE_LETTER",
-    "LOWERCASE_LETTER",
-    "TITLECASE_LETTER",
-    "MODIFIER_LETTER",
-    "OTHER_LETTER",
-    "MARK",
-    "NUMBER",
-    "PUNCTUATION",
-    "SEPARATOR",
-    "SYMBOL",
-    "CONTROL",
-    "XID_START",
-    "XID_CONTINUE",
-];
-
 /// Parses PEG `.pest` grammar text into the grammar IR.
 ///
 /// Rules are `name = modifier? { expression }` with the modifiers `_`
-/// (silent), `@` (atomic), `$` (token), and `!` (normal). Expressions use
+/// (silent), `@` (atomic), `$` (token), and `!` (non-atomic). Expressions use
 /// ordered choice `|`, sequence `~`, the predicates `&` and `!`, the postfix
 /// operators `?`, `*`, `+`, and counted repetition `{n}`, `{n,}`, `{,m}`,
 /// `{n,m}`, over strings, `^"…"` case-insensitive strings, `'a'..'z'` ranges,
@@ -65,7 +32,7 @@ pub fn import_pest(text: &str) -> Result<Grammar, GrammarImportError> {
         cursor: Cursor::with_comments(text, FORMAT),
     };
     let rules = parser.rules()?;
-    grammar_from_rules(FORMAT, rules, PEST_BUILTINS)
+    grammar_from_rules(FORMAT, rules, &[])
 }
 
 struct PestParser<'source> {
@@ -81,11 +48,17 @@ impl PestParser<'_> {
                 return Ok(rules);
             }
             let name = self.cursor.identifier()?;
+            if matches!(name.as_str(), "ANY" | "SOI" | "EOI" | "_")
+                || stack_construct(&name).is_some()
+            {
+                return Err(parse_error(FORMAT, format!("reserved rule name {name}")));
+            }
             if rules.iter().any(|rule| rule.name == name) {
                 return Err(parse_error(FORMAT, format!("duplicate rule {name}")));
             }
             self.cursor.consume("=")?;
             self.cursor.skip_space()?;
+            let explicit_non_atomic = self.cursor.peek() == Some('!');
             let kind = match self.cursor.peek() {
                 Some(modifier @ ('_' | '@' | '$' | '!')) => {
                     self.cursor.take();
@@ -99,8 +72,11 @@ impl PestParser<'_> {
                 _ => RuleKind::Normal,
             };
             self.cursor.consume("{")?;
-            let expr = self.alternation()?;
+            let mut expr = self.alternation()?;
             self.cursor.consume("}")?;
+            if explicit_non_atomic {
+                expr = non_atomic_rule(expr);
+            }
             rules.push(GrammarRule::new(name, expr).with_kind(kind));
         }
     }
@@ -193,11 +169,14 @@ impl PestParser<'_> {
         let name = self.cursor.identifier()?;
         self.cursor.skip_space()?;
         let next = self.cursor.peek();
-        if name == "PUSH" && next == Some('(') {
-            return Err(unsupported_error(FORMAT, "Push"));
+        if name == "PUSH_LITERAL" && next == Some('(') {
+            return Err(unsupported_error(FORMAT, "PushLiteral"));
         }
         if name == "PEEK" && next == Some('[') {
             return Err(unsupported_error(FORMAT, "PeekSlice"));
+        }
+        if let Some(construct) = stack_construct(&name) {
+            return Err(unsupported_error(FORMAT, construct));
         }
         Ok(if name == "ANY" {
             GrammarExpr::AnyChar

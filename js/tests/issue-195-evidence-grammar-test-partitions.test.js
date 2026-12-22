@@ -5,6 +5,7 @@ import {parseWorkflow} from '../../scripts/check-cache-policy.mjs';
 import {generateGrammarTestPartitionHistory} from '../scripts/generate-grammar-test-partition-history.mjs';
 import {restoreGrammarTestPartitionHistory} from '../scripts/grammar-test-partition-history.mjs';
 import {partitionTests,partitionGroupFiles,testFiles} from '../scripts/test-groups.mjs';
+import {readProjectData} from '../scripts/project-data.mjs';
 import {restoreRawOracleContractPartitionHistory} from '../scripts/raw-oracle-contract-partition-history.mjs';
 
 test('six required grammar cells preserve every file exactly once and every complete previous command and deadline',()=>{
@@ -41,4 +42,16 @@ test('unknown commands deadlines duplicate cells and partial matrices never acqu
   }
   assert.equal(restoreGrammarTestPartitionHistory(source,'unrelated.js'),source);
   assert.throws(()=>restoreGrammarTestPartitionHistory(null,path));
+});
+
+test('measured import costs spread expensive grammar suites across the six required cells', () => {
+  const { entries } = readProjectData(new URL('../../parity/fixtures/ci-47973738331-grammar-import-costs.lino', import.meta.url));
+  assert.equal(entries.length, 6);
+  const imports = new Set(entries.map(row => row.file));
+  const files = partitionTests(testFiles()).groups.grammar;
+  const shards = Array.from({ length: 6 }, (_, index) => partitionGroupFiles(files, `${index + 1}/6`));
+  const counts = shards.map(shard => shard.filter(file => imports.has('js/tests/' + file)).length);
+  assert.ok(Math.max(...counts) <= 2, `measured imports per shard: ${counts.join(', ')}`);
+  assert.equal(counts.reduce((total, count) => total + count, 0), entries.length);
+  assert.deepEqual(shards.flat().sort(), files);
 });

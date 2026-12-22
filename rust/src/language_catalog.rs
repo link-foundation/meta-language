@@ -11,6 +11,11 @@ use std::sync::OnceLock;
 
 use serde_json::Value;
 
+pub use crate::language_identification::{
+    InvalidLanguageIdentificationThreshold, LanguageCandidate, LanguageIdentification,
+    LanguageIdentificationSpan, identify_language_with_threshold,
+};
+
 const LANGUAGE_CATALOG_LINKS: &str = include_str!("data/language-catalog.lino");
 
 /// A grammar that parses a registered language by default.
@@ -67,6 +72,40 @@ pub fn language_entry(language: &str) -> Option<&'static LanguageEntry> {
                 .aliases
                 .iter()
                 .any(|alias| alias.eq_ignore_ascii_case(language))
+    })
+}
+
+/// Availability of the components of a catalog language's default parser.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LanguageAvailability {
+    /// Canonical catalog name.
+    pub name: &'static str,
+    /// Whether every default grammar component is available.
+    pub available: bool,
+    /// Catalog grammar components unavailable in this runtime.
+    pub unavailable_grammar_ids: Vec<&'static str>,
+}
+
+/// Checks the compiled default parser for a catalog language name or alias.
+#[must_use]
+pub fn check_language_availability(language: &str) -> Option<LanguageAvailability> {
+    let entry = language_entry(language)?;
+    let unavailable_grammar_ids: Vec<_> = entry
+        .grammars
+        .iter()
+        .map(|grammar| grammar.id.as_str())
+        .filter(|id| {
+            !matches!(
+                *id,
+                "links-notation" | "plain-text" | "pdf-cos" | "natural-language"
+            ) && native_grammar(id).is_none()
+                && crate::tree_sitter_adapter::grammar_by_id(id).is_none()
+        })
+        .collect();
+    Some(LanguageAvailability {
+        name: &entry.name,
+        available: unavailable_grammar_ids.is_empty(),
+        unavailable_grammar_ids,
     })
 }
 

@@ -101,6 +101,19 @@ description, an interactive WebAssembly demo, and the full
 - `NATURAL_LANGUAGE_GRAMMAR_FIXTURES` with pass/fail grammaticality fixtures
   for the ten natural-language targets, including provenance for the
   repo-authored sentences and UD-derived tag vocabulary.
+- `identify_language` ranks natural languages by confidence and reports each
+  script run with UTF-8 byte offsets. Read the optional verdict from the
+  report's `language` field, or call `language_catalog::identify_language_with_threshold` to
+  choose a threshold in `0.0..=1.0`. Trigram runs shorter than three letters
+  such as `Да` return `None`. Han and Bengali can be recognized from script
+  evidence alone. See the [identification policy](../docs/vision.md#natural-language-identification).
+- `check_controlled_language` checks generated prose for vocabulary, sentence
+  length, passive voice, multiple instructions and long noun clusters. Load the
+  English or Russian example vocabulary with `load_controlled_language_profile`
+  or pass your own Links profile through `parse_controlled_language_profile`.
+  Findings carry rule IDs, half-open UTF-8 byte offsets, guidance and optional
+  replacements. The `check_controlled_language_with_morphology` variant accepts
+  contextual word analyses. See the [controlled language rules](../docs/vision.md#controlled-language-checking).
 - Coverage targets for full `txt`, Markdown, HTML, PDF, and DOCX support, mixed
   grammar embedding, ten programming-language parser targets, and ten
   natural-language parser targets.
@@ -306,6 +319,25 @@ assert_eq!(
 );
 ```
 
+Use `visible_text` to search plain text while keeping the original byte ranges.
+
+```rust
+use meta_language::{DocumentTextOptions, LinkNetwork, ParseConfiguration};
+
+let source = "Read **A** &amp; B";
+let network = LinkNetwork::parse(source, "Markdown", ParseConfiguration::default());
+let projection = network.visible_text(DocumentTextOptions::default());
+assert_eq!(projection.text, "Read A & B");
+let amp = projection.map.iter()
+    .find(|span| &projection.text[span.text_start..span.text_end] == "&").unwrap();
+assert_eq!(&source[amp.source_start..amp.source_end], "&amp;");
+```
+
+HTML and Markdown share whitespace, entity, nonbreaking space, separator and
+bullet options. `LinkNetwork::parse_document_bytes` also accepts PDF and DOCX.
+Output ranges use UTF-8 bytes. For compressed content, `origin` gives the
+decoded range within the part or stream.
+
 The same `reconstruct_text_as` entry point translates a document parsed from one
 markup/document format into another over the shared formatting concept layer.
 Same-format targets stay byte-exact; cross-format targets carry the document's
@@ -330,6 +362,39 @@ let txt = network.reconstruct_text_as("txt", ParseConfiguration::default());
 assert!(txt.contains("The system is ready for launch"));
 assert!(!txt.contains('#'));
 ```
+
+### Analyze and inflect words
+
+```rust
+use meta_language::{agree_with_number, analyze_morphology, inflect};
+
+let readings = analyze_morphology("сервисы", "ru");
+let instrumental = inflect("сервис", &[("Case", "Ins"), ("Number", "Plur")], "ru");
+let quantity = agree_with_number("год", 5.0, "ru");
+assert_eq!(instrumental.as_deref(), Some("сервисами"));
+assert_eq!(quantity.as_deref(), Some("лет"));
+assert_eq!(readings.len(), 2);
+```
+
+Natural-language parses attach the same readings to the original word spans.
+
+### Recover malformed JSON
+
+```rust
+use meta_language::transform::{JsonRecoveryOptions, JsonRepairKind, recover_json};
+
+let options = JsonRecoveryOptions {
+    allow: vec![JsonRepairKind::CloseOpenContainers],
+    schema: Some(serde_json::json!({ "required": ["status", "evidence"] })),
+};
+let result = recover_json(r#"{"status":"met""#, &options);
+assert_eq!(result.text, r#"{"status":"met"}"#);
+assert!(!result.complete);
+```
+
+Missing required properties are reported by JSON Pointer. Edit ranges are
+half-open original UTF-8 byte offsets. `JsonRecoveryOptions::default()` enables
+all six operation kinds.
 
 ## CLI
 
@@ -382,9 +447,13 @@ a problem was found (a validation error, an unresolved required merge
 equivalence or a broken round trip) and 2 on a usage or input error.
 `grammar help` lists every option.
 
+`render_grammar_links` writes indented Links under one `grammar-document:` root.
+`parse_grammar_links` accepts both that document and flat records. For older
+readers, use `render_flat_grammar_links`.
+
 `check_grammar_reverse_conversion` checks the cycle source grammar -> native
 links -> exported grammar -> native links. The emitter only sees the grammar
-read back from `render_grammar_links`, and the re-imported export must keep
+read back from `render_flat_grammar_links`, and the re-imported export must keep
 every rule, kind, definition and documentation comment and give the same answers
 on the accept and reject samples. For an exact copy of the source,
 `import_grammar_lossless` also returns a `GrammarLayout` (definition texts,
@@ -513,3 +582,22 @@ cd web && cargo test && cargo clippy --all-targets
 
 This repository uses changelog fragments in `changelog.d/`; code changes should
 include a fragment with the intended semantic-version bump.
+
+### Read normalized values
+
+```rust
+use meta_language::{LinkNetwork, LinkType, ParseConfiguration};
+
+let network = LinkNetwork::parse("March 2020 – present", "English", ParseConfiguration::default());
+for link in network.links() {
+    let metadata = link.metadata();
+    if metadata.link_type() == Some(LinkType::Semantic)
+        && let Some(value) = metadata.term().and_then(|term| term.strip_prefix("value:"))
+    {
+        println!("{value} {:?}", metadata.span().unwrap().byte_range());
+    }
+}
+```
+
+A date range has a JSON payload such as `{"from":"2020-03","to":"open"}`.
+Each reading keeps its own half-open UTF-8 byte interval.

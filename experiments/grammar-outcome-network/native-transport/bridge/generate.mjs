@@ -10,6 +10,7 @@ import {writeProjectData} from '../../../../js/scripts/project-data.mjs';
 import {buildOutcomePacket} from '../wire/generate.mjs';
 import {repository,outcomeWirePolicy} from '../wire/wire-policy.mjs';
 import {explicitOutputDirectory} from '../wire/output.mjs';
+import {restoreStructuredScalarSource} from '../diagnostic-order/structured-scalar-source-view.mjs';
 
 const digest=source=>createHash('sha256').update(source).digest('hex');
 const parentPath='rust/src/structured_data_links.rs';
@@ -67,7 +68,7 @@ export function buildIntegration(root=repository) {
   // This reauthenticates all B94 source pins, aliases, imports, root paths and
   // every one of the nine declarations before emitting any private output.
   const packet=buildOutcomePacket(root);
-  const original=readFileSync(resolve(root,parentPath),'utf8');
+  const original=restoreStructuredScalarSource(parentPath,readFileSync(resolve(root,parentPath),'utf8'));
   const parent=proposeParent(original);
   const template=readFileSync(new URL('./sinks.rs',import.meta.url),'utf8');
   const oldNotice='// PRIVATE GENERATED PROPOSAL; no concrete sink or native execution.\n'

@@ -226,15 +226,10 @@ test('cleanup keeps the outputs of active builds', async (t) => {
   const flock = spawnSync('flock', ['--version'], { stdio: 'ignore' }).status === 0;
   if (flock) {
     const lockFile = path.join(fixture.caches.rustTarget, 'debug/.cargo-lock');
-    // A process group, so killing it also ends the `sleep` that inherited the lock.
-    const holder = spawn('flock', [lockFile, 'sleep', '30'], { stdio: 'ignore', detached: true });
-    const stop = () => {
-      try {
-        process.kill(-holder.pid, 'SIGKILL');
-      } catch {
-        // Already gone.
-      }
-    };
+    // Keep the lock in the watched process so its exit confirms release.
+    const holder = spawn('flock', ['--no-fork', lockFile, 'sleep', '30'], { stdio: 'ignore' });
+    const exited = new Promise((resolve) => holder.once('exit', resolve));
+    const stop = () => holder.kill('SIGKILL');
     t.after(stop);
     const deadline = Date.now() + 10000;
     while (spawnSync('flock', ['--nonblock', lockFile, 'true']).status === 0) {
@@ -247,7 +242,6 @@ test('cleanup keeps the outputs of active builds', async (t) => {
     assert.equal(reasons['rust/target/debug'], 'a running Cargo build holds its lock');
     assert.ok(existsSync(path.join(fixture.caches.rustTarget, 'debug/deps/libfixture.rlib')));
     assert.ok(!existsSync(fixture.caches.consumerTarget), 'unlocked targets are still cleaned');
-    const exited = new Promise((resolve) => holder.once('exit', resolve));
     stop();
     await exited;
   }

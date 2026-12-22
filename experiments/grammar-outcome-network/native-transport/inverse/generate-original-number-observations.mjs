@@ -9,7 +9,6 @@ import {readRustSourceItems} from '../../../../js/scripts/generate-private-outpu
 import {readSourceTextRustBlock} from '../../../../js/scripts/source-text-byte-library-style.mjs';
 import {readNativeSourceByteRange} from '../../../../js/scripts/native-source-byte-ranges.mjs';
 import {parseCargoLock} from '../../../../js/scripts/dependency-inventory.mjs';
-import {restoreDependencyWorkflowSource} from '../../../../js/scripts/dependency-workflow-source-history.mjs';
 import {tokenize} from '../../../../js/src/translation/lexer.js';
 import {DecoratorSet} from '../../../../js/src/decorators.js';
 import {checkProjectData,writeProjectData} from '../../../../js/scripts/project-data.mjs';
@@ -17,6 +16,7 @@ import {buildOutcomePacket} from '../wire/generate.mjs';
 import {outcomeWireEvents} from '../wire/events.mjs';
 import {proposeParent} from '../bridge/generate.mjs';
 import {projectHistoricalOutcomeInventory} from '../../../grammar-context-source-metadata/historical-inventory.mjs';
+import {restoreStructuredScalarSource} from '../diagnostic-order/structured-scalar-source-view.mjs';
 
 const root=new URL('../../../../',import.meta.url);
 const pin=source=>({bytes:Buffer.byteLength(source),sha256:createHash('sha256').update(source).digest('hex')});
@@ -53,7 +53,8 @@ function readOriginalNumberObservationSources() {
   assert.equal(pieces.length,5,'complete original depth helper, two storage declarations and both counter implementations');
   assert.equal(pieces.filter(row=>row.kind==='impl_item').length,2);
   const originalCounter=pieces.map(row=>row.sourceText).join('\n\n');
-  const parentFile='rust/src/structured_data_links.rs',parentBytes=readFileSync(new URL(parentFile,root));
+  const parentFile='rust/src/structured_data_links.rs';
+  const parentBytes=Buffer.from(restoreStructuredScalarSource(parentFile,readFileSync(new URL(parentFile,root),'utf8')));
   const parent=readNativeSourceByteRange(parentBytes,0,parentBytes.length);
   const proposal=proposeParent(parent),parentItems=readRustSourceItems(parentBytes);
   const helpers=['fail','write_number'].map(name=>{
@@ -182,12 +183,21 @@ ${sink.preflight}
 
 import {restoreCurrentCiRepairSource} from '../../../../js/scripts/current-ci-repair-source-history.mjs';
 
+export function originalNativeNumberLockPin(lockSource) {
+  const packages=parseCargoLock(lockSource).filter(row=>row.name==='serde_json');
+  assert.equal(packages.length,1);assert.equal(packages[0].version,'1.0.151','uncovered native number expectation dependency version');
+  // The v2.2.0 release changed only the workspace package version in the
+  // original 6fba3503 lock. Compare every dependency byte to that original.
+  const workspaceVersion=/^(\[\[package\]\]\nname = "meta-language"\nversion = ")(?:1\.0\.0|2\.2\.0)(")$/gmu;
+  assert.equal([...lockSource.matchAll(workspaceVersion)].length,1,'uncovered original number lock workspace version');
+  const original=pin(lockSource.replace(workspaceVersion,(_line,start,end)=>start+'1.0.0'+end));
+  assert.deepEqual(original,{bytes:69929,sha256:'e3cc68cba0628ea182dedea8f2243fb4a75a8acdc5f4144150fd22cdb5cd2f87'},
+    'the complete dependency lock matches the original number control');
+  return original;
+}
+
 export function generateOriginalNativeNumberObservations({check=false}={}) {
-  const lockSource=readFileSync(new URL('rust/Cargo.lock',root),'utf8'),packages=parseCargoLock(lockSource).filter(row=>row.name==='serde_json');
-  assert.equal(packages.length,1);
-  assert.ok(['1.0.151','1.0.154'].includes(packages[0].version),'uncovered native number expectation dependency version');
-  const originalLock=restoreDependencyWorkflowSource(lockSource,'rust/Cargo.lock');
-  assert.deepEqual(parseCargoLock(originalLock).filter(row=>row.name==='serde_json').map(row=>row.version),['1.0.151']);
+  const originalLock=originalNativeNumberLockPin(readFileSync(new URL('rust/Cargo.lock',root),'utf8'));
   const result=buildOriginalNativeNumberObservations();
   const styleFile=new URL('../../../../parity/self-translation/original-native-number-observation-decorators.lino',import.meta.url);
   if(check)assert.equal(readFileSync(styleFile,'utf8'),result.decorators.toLino());else writeFileSync(styleFile,result.decorators.toLino());
@@ -211,7 +221,7 @@ export function generateOriginalNativeNumberObservations({check=false}={}) {
     return{wireOccurrence:occurrences[index],signed:index<3,unsigned:index===0||index===2,floating:index>=3,
       signedDecimal:index<3?BigInt(value).toString():null,unsignedDecimal:index===0||index===2?BigInt(value).toString():null,floatingBits:buffer.toString('hex')};
   });
-  const fixture={schemaVersion:1,numberVersions:{minimum:'1.0.151',maximumExclusive:'1.0.152',excludedFeature:'arbitrary_precision',lockSource:pin(originalLock)},
+  const fixture={schemaVersion:1,numberVersions:{minimum:'1.0.151',maximumExclusive:'1.0.152',excludedFeature:'arbitrary_precision',lockSource:originalLock},
     observations,expandedOccurrences:ordinal,
     boundary:'Independent explicit native variant expectations for one constructed six-number lexical array. These are test inputs and expected observations, not actual native execution. Primitive usize positions are excluded; original native predicates and payloads require CI execution.'};
   const receiptFile=new URL('../../../../parity/self-translation/original-native-number-observations.lino',import.meta.url);
