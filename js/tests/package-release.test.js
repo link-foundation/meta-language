@@ -288,15 +288,17 @@ test('issue 195 acceptance workflow produces exact-checkpoint evidence with pinn
   assert.match(original, /dtolnay\/rust-toolchain@1\.99\.0/u);
   assert.match(original, /42b94d4244e8353142c456ec0e4ca6528fd898a6c604d4059f494e706e431f63/u);
   assert.match(original, /leanprover\/lean4:v4\.34\.1/u);
-  assert.match(workflow, /node-version:\s*26\.13\.1\s*\n/u);
-  assert.match(workflow, /dtolnay\/rust-toolchain@1\.100\.0\s*\n/u);
-  assert.match(workflow, /ELAN_VERSION: v4\.4\.0\s*\n/u);
-  assert.match(workflow, /0e8250aa2be86c7af929ade68db617af9edc8b9ccf6eaf5ece228250d0d032e2/u);
-  assert.match(workflow, /leanprover\/lean4:v4\.36\.0/u);
+  assert.match(workflow, /node-version:\s*26\.15\.1\s*\n/u);
+  assert.match(workflow, /dtolnay\/rust-toolchain@1\.100\.1\s*\n/u);
+  assert.match(workflow, /ELAN_VERSION: v4\.5\.0\s*\n/u);
+  assert.match(workflow, /797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4/u);
+  assert.match(workflow, /leanprover\/lean4:v4\.37\.1/u);
   for (const source of [original, workflow]) {
     assert.match(source, /ocaml\/setup-ocaml@v3/u);
     assert.match(source, /opam repository add rocq-released https:\/\/rocq-prover\.org\/opam\/released/u);
-    assert.match(source, /opam install[^\n]*rocq-core=9\.3\.0[^\n]*rocq-stdlib=9\.2\.0/u);
+    assert.match(source, source === original
+      ? /opam install[^\n]*rocq-core=9\.3\.0[^\n]*rocq-stdlib=9\.2\.0/u
+      : /opam install[^\n]*rocq-core=9\.3\.1[^\n]*rocq-stdlib=9\.2\.0/u);
     assert.match(source, /opam var bin >> "\$GITHUB_PATH"/u);
     assert.doesNotMatch(source, /leanprover\/lean-action/u);
     assert.match(source, /elan-x86_64-unknown-linux-gnu\.tar\.gz/u);

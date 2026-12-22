@@ -35,7 +35,7 @@ test('fresh merge restores the existing successful check cache before every unch
   const predecessor=removePartitionUploadRetry(historical.replace(block,'').replace(coverageProfile,''));
   assert.equal(predecessor,original.blob.toString('utf8'),'every original job, deadline, matrix cell, gate, command and artifact step remains exact');
   const node = fresh.steps.find(row=>row.name==='Setup Node.js for shared JavaScript reports');
-  assert.match(node.text,/node-version: 24\.22\.3/u);
+  assert.match(node.text,/node-version: 24\.24\.0/u);
   const originalFresh = parseWorkflow(restoreCiIntegrationSource(source,'.github/workflows/rust.yml','dependencies'))
     .find(row=>row.id==='fresh-merge');
   assert.match(originalFresh.steps.find(row=>row.name===node.name).text,/node-version: 26\.13\.1/u);

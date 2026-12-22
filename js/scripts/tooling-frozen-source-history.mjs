@@ -17,6 +17,7 @@ export const CURRENT_CONVERSATION_SOURCE={path:'js/scripts/issue-195-conversatio
 const policyPath='parity/self-translation/tooling-frozen-source-history.lino';
 const policySha256='8b602ac07193d0e927cb29ec0314f93af9bab6ec592ee5474f875814e3086790';
 const linkStructureClassifierSha256 = new Set([
+  '85bbd0697872288ce7d0fdb7097334918dda01f0556fc3241893f14974547c87',
   'b28e98616b706fb2a32ab3220ae867289b254d18c106b27e46935cad496a5486',
   'd995510ca10ffabd8be756085e620113e0790b8ecf22277399ecdd6a6a9806a6',
   'ff67062aa9fc400163049daa0dbfc88f0ddbdd0ca2f497de173712e8de8d697e',
@@ -151,7 +152,7 @@ export function verifyToolingFrozenSourceHistory(packet){
 
 // The frozen tooling packet includes the async array provenance check added
 // after the earlier dependency workflow snapshot.
-function toolingSource(source,file){
+export function toolingSource(source,file){
   return restoreDependencyWorkflowSource(source,file,file==='js/tests/ci-workflow-structure.test.js'
     ? 'ec9f4efb0e9ef936114e09823981352f6db13700' : undefined);
 }

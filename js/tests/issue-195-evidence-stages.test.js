@@ -305,11 +305,11 @@ test('CI runs each stage as its own job and the aggregate only merges and evalua
     assert.match(job(stage), /uses: dtolnay\/rust-toolchain@1\.99\.1/u, stage);
   }
   for (const stage of ['javascript-suite', 'javascript-suite-independent', 'rust-suite']) {
-    assert.match(job(stage), /node-version: 24\.22\.3\n/u, stage);
+    assert.match(job(stage), /node-version: 24\.24\.0\n/u, stage);
   }
   const nativeWorkflow = read('.github/workflows/rust.yml');
   for (const stage of ['fresh-merge', 'test', 'coverage']) {
-    assert.match(job(stage, nativeWorkflow), /node-version: 24\.22\.3\n/u, stage);
+    assert.match(job(stage, nativeWorkflow), /node-version: 24\.24\.0\n/u, stage);
   }
   assert.match(job('formal-ai-workload-parts'), /grep -Fx 'release: 1\.99\.1'/u);
   assert.match(job('formal-ai-workload-parts'), /CACHE_CONTEXT: .*rust1\.99\.1-/u);
@@ -319,7 +319,7 @@ test('CI runs each stage as its own job and the aggregate only merges and evalua
   assert.match(postMerge, /!\(inputs\.automated_translation \|\| vars\.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true'\) \|\| needs\.self-translation-report-validation\.result == 'success'/u);
   assert.match(postMerge, /continue-on-error: true/u);
   assert.match(postMerge, /--checkpoint post-merge/u);
-  assert.match(postMerge, /uses: dtolnay\/rust-toolchain@1\.100\.0/u);
+  assert.match(postMerge, /uses: dtolnay\/rust-toolchain@1\.100\.1/u);
   assert.ok(evidenceStage('post-merge', 'merge-enforcement').tools.includes('cargo'));
   assert.doesNotMatch(job('acceptance'), /post-merge/u);
   // A release reruns only the delivery stage.

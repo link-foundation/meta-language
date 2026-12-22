@@ -14,6 +14,10 @@ import {structuredDataToLino,readStructuredDataLino} from '../src/structured-dat
 const root=new URL('../../',import.meta.url);
 const actual=()=>readProjectData(new URL('parity/dependency-inventory.lino',root));
 const declarations=()=>collectDependencies(fileURLToPath(root));
+// The root runtime was added after the original dependency refresh snapshot.
+const documentRevision='dc466d06462e4b22031048e551e15f7f26bef57f';
+const documentInventory=()=>readStructuredDataLino(execFileSync('git',['show',documentRevision+':parity/dependency-inventory.lino'],
+  {cwd:root,encoding:'utf8',maxBuffer:2*1024*1024}));
 const flate2Id='crate rust/Cargo.lock flate2@1.1.10';
 
 test('every current dependency declaration remains checked while the complete original inventory is reconstructed',()=>{
@@ -27,7 +31,10 @@ test('every current dependency declaration remains checked while the complete or
   assert.equal(structuredDataToLino(original),history.inventory.source);
   assert.deepEqual(readNodeDependencyInventoryOriginalView(),original);
   const originalFlate2=original.items.find(row=>row.id===flate2Id);
-  const activeFlate2=declared.find(row=>row.id===flate2Id);
+  const document=documentInventory();
+  const documentDeclarations=collectDependencyDeclarationsBeforeRefresh(document,documentRevision);
+  assert.deepEqual(verifyDependencyInventoryAppends(document,documentDeclarations),original);
+  const activeFlate2=documentDeclarations.find(row=>row.id===flate2Id);
   assert.ok(originalFlate2.declaredIn.includes('rust/Cargo.lock'));
   assert.deepEqual(activeFlate2.declaredIn,[...originalFlate2.declaredIn,'rust/Cargo.toml'].sort());
   assert.equal(activeFlate2.requirement,'1; =1.1.10');
@@ -77,7 +84,7 @@ test('historical inventory selection refuses changed old facts missing declarati
     row=>row.declaredIn.push('rust/unreviewed/Cargo.toml'),
     row=>{row.requirement='1; ^1.1.10';},
   ]){
-    const changedInventory=structuredClone(original),changedDeclarations=structuredClone(declared);
+    const changedInventory=documentInventory(),changedDeclarations=collectDependencyDeclarationsBeforeRefresh(changedInventory,documentRevision);
     for(const items of [changedInventory.items,changedDeclarations]){
       mutate(items.find(row=>row.id===flate2Id));
     }

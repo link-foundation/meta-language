@@ -22,6 +22,12 @@ const schedulingFile=new URL('../../parity/fixtures/ci-39615628279-workload-cost
 const translationSchedulingFile=new URL('../../parity/fixtures/ci-45080642295-translation-costs.lino',import.meta.url);
 const translationWallSchedulingFile = new URL('../../parity/fixtures/ci-45186623729-translation-wall-costs.lino', import.meta.url);
 const toolingSchedulingFile = new URL('../../parity/fixtures/ci-45186623729-tooling-wall-costs.lino', import.meta.url);
+// Preserve the two measured owners even when dependency changes alter
+// estimates for the remaining files.
+const establishedToolingOwners = new Map([
+  ['project-data-fixture-links-storage.test.js', 2],
+  ['issue-195-acceptance-gate-mutations.test.js', 4],
+]);
 const toolingPauseTests = new Map([
   ['issue-195-evidence-automated-translation-pause.test.js', 3],
   ['issue-195-evidence-automated-translation-rollout.test.js', 4],
@@ -201,7 +207,11 @@ export function partitionGroupFiles(files, shard = '1/1') {
       costs, prioritizeUnmeasured: true, retainObservedCost: true,
     });
     const selected = partitions[index - 1].map(file => file.slice('js/tests/'.length));
-    return preservePauseOwners ? [...selected, ...files.filter(file => toolingPauseTests.get(file) === index)].sort() : selected;
+    if (!preservePauseOwners) return selected;
+    return [
+      ...selected.filter(file => !establishedToolingOwners.has(file)),
+      ...files.filter(file => (toolingPauseTests.get(file) ?? establishedToolingOwners.get(file)) === index),
+    ].sort();
   }
   return files.filter((_, offset) => offset % count === index - 1);
 }

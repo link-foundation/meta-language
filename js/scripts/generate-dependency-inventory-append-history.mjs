@@ -17,6 +17,7 @@ const revision='ec9f4efb0e9ef936114e09823981352f6db13700';
 /** Recollect from the complete declaration inputs before the release refresh. */
 export function collectDependencyDeclarationsBeforeRefresh(inventory, sourceRevision = revision) {
   const declaredPaths=new Set(inventory.items.flatMap(item=>item.declaredIn));
+  declaredPaths.add('parity/rust-test-physical-shards.lino');
   const packageInputs=/^(?:\.github\/workflows\/[^/]+\.ya?ml|(?:experiments|rust\/oracles)\/.+\/(?:Cargo\.toml|Cargo\.lock|package\.json|lean-toolchain)|js\/scripts\/(?:build|generate)-[^/]+\.mjs|rust\/scripts\/.+\.(?:sh|rs)|(?:js\/|rust\/)?Dockerfile)$/u;
   const files=execFileSync('git',['ls-tree','-r','--name-only','-z',sourceRevision],{cwd:root,encoding:'utf8',maxBuffer:16*1024*1024})
     .split('\0').filter(file=>declaredPaths.has(file)||packageInputs.test(file));

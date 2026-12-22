@@ -34,7 +34,7 @@ const step = (job, name) => {
 test('native CI uses the covered toolchain for test harnesses, grammar artifacts and frozen compiler profiles', () => {
   const experiment = rust['native-grammar-outcome-experiment'];
   for (const job of [rust.check, rust['fresh-merge'], rust.test, rust.coverage, rust['original-link-raw-observations'], experiment, ci['rust-suite']]) {
-    assert.match(step(job, 'Setup Rust').text, /^\s*uses: dtolnay\/rust-toolchain@1\.99\.0$/mu, job.id);
+    assert.match(step(job, 'Setup Rust').text, /^\s*uses: dtolnay\/rust-toolchain@1\.99\.1$/mu, job.id);
   }
   assert.match(step(rust.lint, 'Setup Rust').text, /^\s*uses: dtolnay\/rust-toolchain@stable$/mu);
   assert.match(step(experiment, 'Compile and execute the bounded frozen native candidate').run,
@@ -49,9 +49,9 @@ test('native job-scoped cache assertions cover the toolchain-specific target key
     step(rust.test, 'Cache cargo registry and target on Unix'),
   ]) {
     const key = cache.text.split('\n').find(line => line.trimStart().startsWith('key: ')).trim();
-    assert.ok(key.includes('-1.99.0-'), cache.name);
+    assert.ok(key.includes('-1.99.1-'), cache.name);
     assert.ok(cacheTest.includes(`"${key}"`), cache.name);
-    assert.ok(!cacheTest.includes(`"${key.replace('-1.99.0-', '-')}"`), cache.name);
+    assert.ok(!cacheTest.includes(`"${key.replace('-1.99.1-', '-')}"`), cache.name);
   }
 });
 
@@ -124,8 +124,18 @@ test('Linux scheduling preserves every native platform definition and all strict
   const retained = nativeTestMatrix(policy).include;
   const sorted = cells => cells.map(cell => JSON.stringify(cell)).sort();
   assert.deepEqual(sorted(retained), sorted([...baseCells, ...extraCells]));
-  assert.deepEqual(rust.test.steps, savedRust.steps);
-  assert.deepEqual(ci.consumers.steps, savedConsumer.steps);
+  // The merged refresh changes the exact toolchain, adds a dependency
+  // consumer probe and confines the live audit to pushes to main.
+  const refreshed = (steps, node) => steps.map(entry => {
+    const update = text => text.replaceAll('1.99.0', '1.99.1')
+      .replace('node-version: 24.22.0', node)
+      .replace('--out issue-195-artifacts/platform/report.lino', '--dependency-upgrade\n          --out issue-195-artifacts/platform/report.lino')
+      .replace("github.event_name != 'pull_request'", "github.event_name == 'push' && github.ref == 'refs/heads/main'");
+    return { ...entry, text: update(entry.text), run: update(entry.run) };
+  });
+  assert.deepEqual(rust.test.steps, refreshed(savedRust.steps,
+    '# Use one exact Node release within the supported assertion range.\n          node-version: 24.24.0'));
+  assert.deepEqual(ci.consumers.steps, refreshed(savedConsumer.steps, 'node-version: 26.15.1'));
 
   const selector = 'node js/scripts/rust-test-shards.mjs --workflow-matrix ';
   assert.equal(step(rust.check, 'Select active native test platforms').run.trim(), selector + 'test');
@@ -350,7 +360,7 @@ test('ordinary workflows pause automated translation and fail on independent che
   assert.match(workflow('js'), /META_LANGUAGE_AUTOMATED_TRANSLATION: \$\{\{ inputs\.automated_translation \|\| vars\.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true' \}\}/u);
   assert.equal(when(js.publish.header, { github: { event_name: 'workflow_dispatch' } }), false);
   for (const [name, group, generated_slice] of [
-    ['Run generated owned Rust module experiment', 'generated', 'second'],
+    ['Run generated owned Rust module experiment', 'generated', 'third'],
     ['Run generated owned Rust literal value edit experiment', 'generated', 'first'],
     ['Run Boolean Rust const decision prototype checks', 'generated', 'second'],
     ['Run portable Rust text certificate feasibility checks', 'source-models'],
@@ -441,7 +451,24 @@ test('strict commands and native selectors remain available without claiming pau
           assert.match(oldStep.run, /^\|\n/u);
           assert.ok(guarded.trimEnd().endsWith('\n' + oldStep.run.slice(2).trimEnd()));
         } else {
-          assert.ok(currentSteps.some((entry) => entry.name === oldStep.name && entry.run.trim() === oldStep.run.trim()),
+          const updated = oldStep.run.trim().replaceAll('1.99.0', '1.99.1')
+            .replace('leanprover/lean4:v4.34.1', 'leanprover/lean4:v4.37.1')
+            .replace('rocq-core=9.3.0', 'rocq-core=9.3.1')
+            .replace('--partitions 6 ', '--partitions 10 ')
+            .replace('--out issue-195-artifacts/platform/report.lino', '--dependency-upgrade\n          --out issue-195-artifacts/platform/report.lino')
+            .replace('links-notation-0.22.0.pegjs --materialize', 'links-notation-0.22.0.pegjs --asset parity/grammars/links-notation-0.34.0.pegjs --materialize');
+          if (oldStep.name === 'Compile and execute the bounded frozen native candidate') {
+            const command = step(jobs(name)[oldJob.id], oldStep.name).run;
+            assert.ok(command.trim().endsWith(updated));
+            assert.ok(command.includes('npm ci --prefix "$dependencies/js" --ignore-scripts'));
+            assert.ok(command.includes('cargo fetch --locked --manifest-path "$dependencies/rust/Cargo.toml"'));
+            continue;
+          }
+          const currentName = oldStep.name === 'Check that every dependency, toolchain, action and image is inventoried at its current stable release or records why not'
+            ? 'Check direct dependency freshness and the recorded dependency audit' : oldStep.name;
+          const normalize = oldStep.name === 'Provision the authenticated grammar input for manifest validation'
+            ? run => run.replace(/^>-\s+/u, '').replace(/\s+/gu, ' ') : run => run;
+          assert.ok(currentSteps.some((entry) => entry.name === currentName && normalize(entry.run.trim()) === normalize(updated)),
             `${name}/${oldJob.id}/${oldStep.name}`);
         }
       }

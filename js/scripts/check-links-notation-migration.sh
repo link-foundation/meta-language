@@ -12,9 +12,8 @@ restore_inputs() {
     if test -L js/node_modules/links-notation; then unlink js/node_modules/links-notation; fi
     mv "$scratch/current" js/node_modules/links-notation
   fi
-  rm -rf "$scratch"
 }
-trap restore_inputs EXIT
+trap 'restore_inputs; rm -rf "$scratch"' EXIT
 
 check_release() {
   local version=$1
@@ -22,8 +21,15 @@ check_release() {
   cargo tree --locked --manifest-path rust/Cargo.toml -i "links-notation@$version"
   node --test --test-concurrency=1 js/tests/translation{,-arrays,-strings}.test.js
   node --test --test-name-pattern='the LiNo grammar CST carries' js/tests/lino-grammar.test.js
+  local modules=(lino_grammar translation_rules translation_arrays translation_string_predicates
+    translation_string_maps translation_string_length translation_string_trim_semantics)
+  local module log
+  log="$scratch/results-$version"
   cargo test --manifest-path rust/Cargo.toml --locked --no-fail-fast --test unit -- \
-    lino_grammar:: translation_arrays:: translation_strings::
+    "${modules[@]/%/::}" --format pretty | tee "$log"
+  for module in "${modules[@]}"; do
+    grep -Eq "^test ${module}::.* \.\.\. ok$" "$log"
+  done
 }
 
 # The two releases share their grammar. Exercise each actual implementation.
@@ -35,5 +41,5 @@ sed -i 's/^links-notation = { version = "0.34.0"/links-notation = { version = "=
 cargo update --manifest-path rust/Cargo.toml -p links-notation --precise 0.33.0
 check_release 0.33.0
 restore_inputs
-trap - EXIT
+trap 'rm -rf "$scratch"' EXIT
 check_release 0.34.0

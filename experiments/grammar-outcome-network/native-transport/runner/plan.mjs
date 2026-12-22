@@ -51,11 +51,22 @@ export function verifySharedJavaScriptDependencies(repository, {readWorking = by
     ['3.0.0', '1fc06aaf56145cd2d3941b11ae34371c6076a1c66d3d7b21681ba5091be5d3fb', '2348b4e61adb139b042b36ce3942e51cb3c9e06a1dd9b2ac76355f5bed5b120b', true],
     ['3.0.1', '49de746e713002fca74ceac61d920be9af7388052e986656217ef88b5771917f', '799475ba49510588aed19c9828e4f37bfdd80312760f103a6c3fc9df0e579ffc', true],
     ['3.1.0', 'cfb7ad75745f227445a7abbb7cf14c46eef6f488f9aec921949878ec78a5a057', 'c32a8446fe11f5dc86420567093a7479c26112eaba64f4729d674d247d6c3a0e', true],
+    ['3.2.0', '57748a7edbcbe9a1eb20eb219e5c3db7e2aa9f5376b20f6c2b4c550680d6cfb6', 'ffc8226a96ea3fb638f7a1b2e0eb0e544b7ed2a50a2745931b8c99474792fecf', true],
+    ['3.2.0', '0118fac70902e5167fc75d2778a497c39811c8903f1969676cb5c64470c29bf6', '9450b31662f0b5486a47c8a6dcc00def3617b317e5153c99632c5a6fa691634f', true, '4bc2fae7e3cf4328a3c249d987cb291c0395aff4'],
   ].find(([release, manifestHash, lockHash]) =>
     version === release && sha256(currentManifest) === manifestHash && sha256(currentLockfile) === lockHash);
   assert.ok(stableVersionOne || qualifiedRelease,
-    `uncovered JavaScript package version ${JSON.stringify(version)} (stable >=1.0.0 <2.0.0 or exact 2.0.0, 2.1.0, 2.1.1, 2.2.0, 2.3.0, 2.3.1, 2.3.2, 2.4.0, 2.5.0, 3.0.0, 3.0.1 and 3.1.0 dependency inputs)`);
-  const [, , , includesProvisioningScript] = qualifiedRelease ?? [];
+    `uncovered JavaScript package version ${JSON.stringify(version)} (stable >=1.0.0 <2.0.0 or exact 2.0.0, 2.1.0, 2.1.1, 2.2.0, 2.3.0, 2.3.1, 2.3.2, 2.4.0, 2.5.0, 3.0.0, 3.0.1 3.1.0 and 3.2.0 dependency inputs)`);
+  const [, , , includesProvisioningScript, refresh] = qualifiedRelease ?? [];
+  if (refresh) {
+    // Authenticate both complete refreshed files and replay the unchanged
+    // release comparison independently against its original frozen inputs.
+    for (const [file, current] of [[manifest, currentManifest], [lockfile, currentLockfile]]) {
+      assert.equal(current.toString(), git(repository, ['show', refresh + ':' + file]));
+    }
+    return verifySharedJavaScriptDependencies(repository, {readWorking: (directory, file) =>
+      Buffer.from(git(directory, ['show', 'dc466d06462e4b22031048e551e15f7f26bef57f:' + file]))});
+  }
 
   for (const [file, current] of [[manifest, currentManifest], [lockfile, currentLockfile]]) {
     const frozen = git(repository, ['show', `${policy.baseCommit}:${file}`]);
