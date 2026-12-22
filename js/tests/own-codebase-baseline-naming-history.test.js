@@ -56,7 +56,15 @@ test('unknown whole current naming sources and driver bytes cannot borrow histor
     assert.equal(restoreCiIntegrationSource(original+'\n',file,'dependencies'),original+'\n');
     const witness=restoreAutomatedTranslationPauseSource(original,file,ciIntegrationParents.naming);
     const rows=expected.filter(row=>row.file===file&&row.record===record);
-    assert.equal(rows.length,1,record);
+    // B70 also registered the JavaScript validator on the dependency branch.
+    const inventories=['B63 actual source names for '+file];
+    if(file==='js/scripts/formal-ai-workload-partitions.mjs'){
+      inventories.push('B70 physical field source view names for '+file);
+      assert.equal(rows[1].sourceView.archive,'parity/self-translation/ci-integration-source-history.lino');
+      assert.equal(rows[1].sourceView.revision,ciIntegrationParents.dependencies);
+      assert.equal(rows[1].sourceView.sha256,dependencyDigest);
+    }
+    assert.deepEqual(rows.map(row=>row.inventory),inventories,record);
     assert.equal(rows[0].sourceView.archive,'parity/self-translation/automated-translation-pause-source-history.lino');
     assert.equal(rows[0].sourceView.revision,ciIntegrationParents.naming);
     assert.equal(rows[0].sourceView.sha256,digest(witness));
