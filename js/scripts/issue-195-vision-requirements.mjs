@@ -589,6 +589,7 @@ export const VISION_REQUIREMENTS = Object.freeze([
   {
     id: 'I195-ISSUE-197-MIGRATION',
     sourceKey: 'linksNotationMigration',
+    group: 'runtime-parity',
     area: 'dependency-freshness',
     specification: 'links-notation-fitness',
     fixture: 'parity/fixtures/lino-grammar-cases.lino',
@@ -612,6 +613,7 @@ export const VISION_REQUIREMENTS = Object.freeze([
   {
     id: 'I195-ISSUE-197-RELEASE-TOOLS',
     sourceKey: 'releaseToolConsumer',
+    group: 'delivery:npm',
     area: 'dependency-freshness',
     specification: 'dependencies',
     fixture: 'js/package.json',

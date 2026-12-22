@@ -68,6 +68,7 @@ test('complete raw planning uses blobless history and retains the required ten-m
   const previous=parseWorkflow(original.blob.toString('utf8')).find(row=>row.id===job.id);
   const freshMerge='Simulate fresh merge with base branch';
   assert.equal(job.steps.find(row=>row.name===freshMerge).text,previous.steps.find(row=>row.name===freshMerge).text);
-  assert.equal(plan.text,previous.steps.find(row=>row.name===plan.name).text);
+  const pause = " && env.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true'";
+  assert.equal(plan.text,previous.steps.find(row=>row.name===plan.name).text.replace("== 'source-model-raw' }}", "== 'source-model-raw'" + pause + " }}"));
   assert.match(job.header,/^    timeout-minutes: 10$/mu);
 });

@@ -17,6 +17,7 @@ export const CURRENT_CONVERSATION_SOURCE={path:'js/scripts/issue-195-conversatio
 const policyPath='parity/self-translation/tooling-frozen-source-history.lino';
 const policySha256='8b602ac07193d0e927cb29ec0314f93af9bab6ec592ee5474f875814e3086790';
 const linkStructureClassifierSha256 = new Set([
+  'b28e98616b706fb2a32ab3220ae867289b254d18c106b27e46935cad496a5486',
   'd995510ca10ffabd8be756085e620113e0790b8ecf22277399ecdd6a6a9806a6',
   'ff67062aa9fc400163049daa0dbfc88f0ddbdd0ca2f497de173712e8de8d697e',
 ]);
@@ -148,10 +149,17 @@ export function verifyToolingFrozenSourceHistory(packet){
   return outputs;
 }
 
+// The frozen tooling packet includes the async array provenance check added
+// after the earlier dependency workflow snapshot.
+function toolingSource(source,file){
+  return restoreDependencyWorkflowSource(source,file,file==='js/tests/ci-workflow-structure.test.js'
+    ? 'ec9f4efb0e9ef936114e09823981352f6db13700' : undefined);
+}
+
 export function readToolingFrozenSourceHistory(){
   const bytes=readFileSync(new URL(policyPath,root));assert.equal(toolingFrozenSourcePin(bytes).sha256,policySha256);
   const packet=readBootstrapStructuredDataLino(bytes.toString('utf8'));
-  for(const row of verifyToolingFrozenSourceHistory(packet))assert.equal(restoreDependencyWorkflowSource(readFileSync(new URL(row.path,root),'utf8'),row.path),row.current);
+  for(const row of verifyToolingFrozenSourceHistory(packet))assert.equal(toolingSource(readFileSync(new URL(row.path,root),'utf8'),row.path),row.current);
   return packet;
 }
 
@@ -159,7 +167,7 @@ export function readToolingFrozenSourceHistory(){
  * this packet. A selected unknown successor cannot acquire an older guard view. */
 export function restoreToolingFrozenHostSource(source,file){
   assert.equal(typeof source,'string');assert.equal(typeof file,'string');
-  source=restoreDependencyWorkflowSource(source,file);
+  source=toolingSource(source,file);
   if(!TOOLING_FROZEN_HOSTS.some(row=>row.path===file))return source;
   const packet=readToolingFrozenSourceHistory(),row=packet.hosts.find(candidate=>candidate.path===file);
   assert.ok(row);if(source===row.source)return source;

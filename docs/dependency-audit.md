@@ -60,15 +60,15 @@ they are.
 | Category | Items | Current | Behind | Not applicable |
 |---|---|---|---|---|
 | JavaScript engines | 1 | 1 | 0 | 0 |
-| npm packages | 39 | 38 | 1 | 0 |
+| npm packages | 39 | 39 | 0 | 0 |
 | Rust package settings | 9 | 9 | 0 | 0 |
-| Rust crates | 337 | 300 | 34 | 3 |
+| Rust crates | 337 | 305 | 29 | 3 |
 | Experiment manifests | 6 | 6 | 0 | 0 |
 | Downloaded generated parser sources | 5 | 5 | 0 | 0 |
 | Vendored runtime | 1 | 0 | 1 | 0 |
-| Downloaded WebAssembly grammars | 60 | 0 | 60 | 0 |
-| Generators | 260 | 253 | 7 | 0 |
-| Toolchains and tools | 22 | 15 | 4 | 3 |
+| Downloaded WebAssembly grammars | 60 | 60 | 0 | 0 |
+| Generators | 260 | 259 | 1 | 0 |
+| Toolchains and tools | 21 | 16 | 2 | 3 |
 | GitHub Actions | 23 | 22 | 1 | 0 |
 | Build images | 1 | 0 | 1 | 0 |
 | Runners | 3 | 3 | 0 | 0 |
@@ -99,7 +99,6 @@ they are.
 | `peggy` | `js/package-lock.json` | `js/package-lock.json`, `js/package.json` | `5.1.1` | direct, development | `5.1.1` | 5.1.1 (npm registry, peggy latest) | version | current |  |
 | `semver` | `js/package-lock.json` | `js/package-lock.json` | `7.8.6` | transitive, development |  | 7.8.6 (npm registry, semver latest) | version | current |  |
 | `tslib` | `js/package-lock.json` | `js/package-lock.json` | `2.9.1` | transitive, development |  | 2.9.1 (npm registry, tslib latest) | version | current |  |
-| `web-tree-sitter` | `js/package-lock.json` | `js/package-lock.json`, `js/package.json` | `0.27.2` | direct, runtime | `0.27.2` | 0.27.3 (npm registry, web-tree-sitter latest) | version | behind |  |
 | `@typescript/typescript-aix-ppc64` | `js/package-lock.json` | `js/package-lock.json` | `7.1.2` | transitive, development |  | 7.1.2 (npm registry, @typescript/typescript-aix-ppc64 latest) | version | current | Individually checked against the npm registry on 2026-10-13; the complete existing inventory audit date is retained. |
 | `@typescript/typescript-android-arm64` | `js/package-lock.json` | `js/package-lock.json` | `7.1.2` | transitive, development |  | 7.1.2 (npm registry, @typescript/typescript-android-arm64 latest) | version | current |  |
 | `@typescript/typescript-darwin-arm64` | `js/package-lock.json` | `js/package-lock.json` | `7.1.2` | transitive, development |  | 7.1.2 (npm registry, @typescript/typescript-darwin-arm64 latest) | version | current | Individually checked against the npm registry on 2026-10-13; the complete existing inventory audit date is retained. |
@@ -123,6 +122,7 @@ they are.
 | `@typescript/typescript-win32-x64` | `js/package-lock.json` | `js/package-lock.json` | `7.1.2` | transitive, development |  | 7.1.2 (npm registry, @typescript/typescript-win32-x64 latest) | version | current | Individually checked against the npm registry on 2026-10-13; the complete existing inventory audit date is retained. |
 | `links-notation` | `js/package-lock.json` | `js/package-lock.json`, `js/package.json` | `0.34.0` | direct, runtime | `^0.34.0` | 0.34.0 (npm registry, links-notation latest) | version | current |  |
 | `typescript` | `js/package-lock.json` | `js/package-lock.json`, `js/package.json` | `7.1.2` | direct, development | `7.1.2` | 7.1.2 (npm registry, typescript latest) | version | current | Individually checked against the npm registry on 2026-10-13; the complete existing inventory audit date is retained. |
+| `web-tree-sitter` | `js/package-lock.json` | `js/package-lock.json`, `js/package.json` | `0.27.3` | direct, runtime | `0.27.3` | 0.27.3 (npm registry, web-tree-sitter latest) | version | current |  |
 
 ## Rust package settings
 
@@ -368,19 +368,14 @@ they are.
 | `stacker` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.1.25` | transitive |  | 0.1.25 (crates.io, stacker) | version | current |  |
 | `syn` | `rust/Cargo.lock` | `rust/Cargo.lock` | `3.0.10` | transitive |  | 3.0.10 (crates.io, syn) | version | current |  |
 | `tinystr` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.8.5` | transitive |  | 0.8.5 (crates.io, tinystr) | version | current |  |
-| `tree-sitter-c-sharp` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.24.0` | direct, runtime | `=0.24.0` | 0.25.0 (crates.io, tree-sitter-c-sharp) | version | behind |  |
 | `tree-sitter-dart` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.3.0` | direct, development | `=0.3.0` | 0.3.0 (crates.io, tree-sitter-dart) | version | current |  |
-| `tree-sitter-erlang` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.22.0` | direct, development | `=0.22.0` | 0.23.0 (crates.io, tree-sitter-erlang) | version | behind |  |
 | `tree-sitter-json5-orchard` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.1.1` | direct, development | `=0.1.1` | 0.1.1 (crates.io, tree-sitter-json5-orchard) | version | current |  |
 | `tree-sitter-language` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml`, `rust/oracles/agda-layout-source-oracle/Cargo.toml`, `rust/oracles/cmake-source-oracle/Cargo.toml`, `rust/oracles/native-source-oracles/Cargo.toml` | `0.1.9` | direct, runtime | `0.1.9` | 0.1.9 (crates.io, tree-sitter-language) | version | current |  |
-| `tree-sitter-matlab` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `1.3.4` | direct, runtime | `=1.3.4` | 1.3.5 (crates.io, tree-sitter-matlab) | version | behind |  |
 | `tree-sitter-php` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.25.2` | direct, runtime | `=0.25.2` | 0.25.2 (crates.io, tree-sitter-php) | version | current |  |
 | `tree-sitter-powershell` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.26.6` | direct, development | `=0.26.6` | 0.26.6 (crates.io, tree-sitter-powershell) | version | current |  |
 | `tree-sitter-proto` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.6.1` | direct, development | `=0.6.1` | 0.6.1 (crates.io, tree-sitter-proto) | version | current |  |
-| `tree-sitter-scala` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.26.13` | direct, runtime | `=0.26.13` | 0.26.15 (crates.io, tree-sitter-scala) | version | behind |  |
 | `tree-sitter-scheme` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.25.0` | direct, development | `=0.25.0` | 0.25.0 (crates.io, tree-sitter-scheme) | version | current |  |
 | `tree-sitter-sequel` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.3.13` | direct, development | `=0.3.13` | 0.3.13 (crates.io, tree-sitter-sequel) | version | current |  |
-| `ts-parser-perl` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `2.1.2` | direct, runtime | `=2.1.2` | 2.1.4 (crates.io, ts-parser-perl) | version | behind |  |
 | `typed-path` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.13.0` | transitive |  | 0.13.0 (crates.io, typed-path) | version | current |  |
 | `ucd-trie` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.1.8` | transitive |  | 0.1.8 (crates.io, ucd-trie) | version | current |  |
 | `unicode-blocks` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.1.11` | transitive |  | 0.1.11 (crates.io, unicode-blocks) | version | current |  |
@@ -479,6 +474,11 @@ they are.
 | `flate2` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml`, `rust/oracles/agda-layout-source-oracle/Cargo.toml`, `rust/oracles/cmake-source-oracle/Cargo.toml`, `rust/oracles/native-source-oracles/Cargo.toml` | `1.1.11` | direct, build, runtime | `1; =1.1.11` | 1.1.11 (crates.io, flate2) | version | current |  |
 | `indexmap` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `2.15.0` | direct, runtime | `=2.15.0` | 2.15.0 (crates.io, indexmap) | version | current |  |
 | `walkdir` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `3.1.1` | direct, development | `3.1.1` | 3.1.1 (crates.io, walkdir) | version | current |  |
+| `tree-sitter-c-sharp` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.25.0` | direct, runtime | `=0.25.0` | 0.25.0 (crates.io, tree-sitter-c-sharp) | version | current |  |
+| `tree-sitter-erlang` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.23.0` | direct, development | `=0.23.0` | 0.23.0 (crates.io, tree-sitter-erlang) | version | current |  |
+| `tree-sitter-matlab` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `1.3.5` | direct, runtime | `=1.3.5` | 1.3.5 (crates.io, tree-sitter-matlab) | version | current |  |
+| `tree-sitter-scala` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.26.15` | direct, runtime | `=0.26.15` | 0.26.15 (crates.io, tree-sitter-scala) | version | current |  |
+| `ts-parser-perl` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `2.1.4` | direct, runtime | `=2.1.4` | 2.1.4 (crates.io, ts-parser-perl) | version | current |  |
 
 ## Experiment manifests
 
@@ -505,72 +505,72 @@ they are.
 
 | Item | Declared in | Pinned | Current stable release | Comparison | Status | Reason |
 |---|---|---|---|---|---|---|
-| `js/src/vendor/web-tree-sitter/web-tree-sitter.wasm.gz` | `js/src/vendor/web-tree-sitter/runtime-lock.lino` | `0.27.2` | v0.27.3 (GitHub release, tree-sitter/tree-sitter) | version | behind | Built from `image emscripten/emsdk@4.0.15`, which is behind (see its reason). |
+| `js/src/vendor/web-tree-sitter/web-tree-sitter.wasm.gz` | `js/src/vendor/web-tree-sitter/runtime-lock.lino` | `0.27.3` | v0.27.3 (GitHub release, tree-sitter/tree-sitter) | version | behind | Built from `image emscripten/emsdk@4.0.15`, which is behind (see its reason). |
 
 ## Downloaded WebAssembly grammars
 
 | Item | Declared in | Pinned | Current stable release | Comparison | Status | Reason |
 |---|---|---|---|---|---|---|
-| `js/oracles/grammars/agda.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `1.3.3` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/c.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.24.2` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/cpp.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.23.4` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/css.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.25.0` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/csv.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `f6bf6e35eb0b95fbadea4bb39cb9709507fcb181` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/diff.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.1.0` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/dtd.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.7.0` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/go.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.25.0` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/graphql.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.3.0` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/groovy.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.1.2` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/hcl.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `1.1.0` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/html.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.23.2` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/ini.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `1.4.0` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/java.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.23.5` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/javascript.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.25.0` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/json.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.24.8` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/lean.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `bd942cd2795016239be02b3b3d5ef635645ddd38` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/lua.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.5.0` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/make.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `1.1.1` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/nix.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.3.0` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/odin.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `1.3.0` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/pascal.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.10.2` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/python.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.25.0` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/r.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `1.3.0` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/racket.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.25.0` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/regex.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.25.0` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/rocq.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `300fe33fc299c30f736fd56d8ef8a28b08acd4e6` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/rust.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `v0.24.2` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/solidity.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `1.2.13` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/toml.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.7.0` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/tsx.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.23.2` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/typescript.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.23.2` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/vb.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.1.0` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/xml.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.7.0` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/zig.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `1.1.2` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/src/vendor/grammars/bash.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.25.1` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/src/vendor/grammars/elixir.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.3.5` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/src/vendor/grammars/elm.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `5.9.4` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/src/vendor/grammars/haskell.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.24.1` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/src/vendor/grammars/kotlin.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `1.1.0` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/src/vendor/grammars/markdown_inline.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.5.6` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/src/vendor/grammars/markdown.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.5.6` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/src/vendor/grammars/ocaml_interface.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.26.0` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/src/vendor/grammars/ocaml.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.26.0` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/src/vendor/grammars/ruby.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.23.1` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/src/vendor/grammars/swift.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.7.4` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/src/vendor/grammars/yaml.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.7.2` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/dart.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.3.0` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/erlang.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.22.0` |  | derived | behind | Built from `crate rust/Cargo.lock tree-sitter-erlang@0.22.0`, `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/json5.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.1.1` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/powershell.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.26.6` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/proto.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.6.1` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/scheme.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.25.0` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/sql.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.3.13` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/src/vendor/grammars/csharp.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.24.0` |  | derived | behind | Built from `crate rust/Cargo.lock tree-sitter-c-sharp@0.24.0`, `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/src/vendor/grammars/matlab.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `1.3.4` |  | derived | behind | Built from `crate rust/Cargo.lock tree-sitter-matlab@1.3.4`, `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/src/vendor/grammars/perl.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `2.1.2` |  | derived | behind | Built from `crate rust/Cargo.lock ts-parser-perl@2.1.2`, `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/src/vendor/grammars/php.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.25.2` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/src/vendor/grammars/scala.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.26.13` |  | derived | behind | Built from `crate rust/Cargo.lock tree-sitter-scala@0.26.13`, `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/oracles/grammars/cmake.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `v0.7.6` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
+| `js/oracles/grammars/agda.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `1.3.3` |  | derived | current |  |
+| `js/oracles/grammars/c.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.24.2` |  | derived | current |  |
+| `js/oracles/grammars/cpp.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.23.4` |  | derived | current |  |
+| `js/oracles/grammars/css.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.25.0` |  | derived | current |  |
+| `js/oracles/grammars/csv.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `f6bf6e35eb0b95fbadea4bb39cb9709507fcb181` |  | derived | current |  |
+| `js/oracles/grammars/diff.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.1.0` |  | derived | current |  |
+| `js/oracles/grammars/dtd.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.7.0` |  | derived | current |  |
+| `js/oracles/grammars/go.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.25.0` |  | derived | current |  |
+| `js/oracles/grammars/graphql.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.3.0` |  | derived | current |  |
+| `js/oracles/grammars/groovy.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.1.2` |  | derived | current |  |
+| `js/oracles/grammars/hcl.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `1.1.0` |  | derived | current |  |
+| `js/oracles/grammars/html.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.23.2` |  | derived | current |  |
+| `js/oracles/grammars/ini.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `1.4.0` |  | derived | current |  |
+| `js/oracles/grammars/java.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.23.5` |  | derived | current |  |
+| `js/oracles/grammars/javascript.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.25.0` |  | derived | current |  |
+| `js/oracles/grammars/json.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.24.8` |  | derived | current |  |
+| `js/oracles/grammars/lean.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `bd942cd2795016239be02b3b3d5ef635645ddd38` |  | derived | current |  |
+| `js/oracles/grammars/lua.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.5.0` |  | derived | current |  |
+| `js/oracles/grammars/make.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `1.1.1` |  | derived | current |  |
+| `js/oracles/grammars/nix.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.3.0` |  | derived | current |  |
+| `js/oracles/grammars/odin.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `1.3.0` |  | derived | current |  |
+| `js/oracles/grammars/pascal.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.10.2` |  | derived | current |  |
+| `js/oracles/grammars/python.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.25.0` |  | derived | current |  |
+| `js/oracles/grammars/r.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `1.3.0` |  | derived | current |  |
+| `js/oracles/grammars/racket.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.25.0` |  | derived | current |  |
+| `js/oracles/grammars/regex.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.25.0` |  | derived | current |  |
+| `js/oracles/grammars/rocq.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `300fe33fc299c30f736fd56d8ef8a28b08acd4e6` |  | derived | current |  |
+| `js/oracles/grammars/rust.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `v0.24.2` |  | derived | current |  |
+| `js/oracles/grammars/solidity.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `1.2.13` |  | derived | current |  |
+| `js/oracles/grammars/toml.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.7.0` |  | derived | current |  |
+| `js/oracles/grammars/tsx.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.23.2` |  | derived | current |  |
+| `js/oracles/grammars/typescript.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.23.2` |  | derived | current |  |
+| `js/oracles/grammars/vb.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.1.0` |  | derived | current |  |
+| `js/oracles/grammars/xml.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.7.0` |  | derived | current |  |
+| `js/oracles/grammars/zig.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `1.1.2` |  | derived | current |  |
+| `js/src/vendor/grammars/bash.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.25.1` |  | derived | current |  |
+| `js/src/vendor/grammars/elixir.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.3.5` |  | derived | current |  |
+| `js/src/vendor/grammars/elm.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `5.9.4` |  | derived | current |  |
+| `js/src/vendor/grammars/haskell.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.24.1` |  | derived | current |  |
+| `js/src/vendor/grammars/kotlin.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `1.1.0` |  | derived | current |  |
+| `js/src/vendor/grammars/markdown_inline.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.5.6` |  | derived | current |  |
+| `js/src/vendor/grammars/markdown.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.5.6` |  | derived | current |  |
+| `js/src/vendor/grammars/ocaml_interface.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.26.0` |  | derived | current |  |
+| `js/src/vendor/grammars/ocaml.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.26.0` |  | derived | current |  |
+| `js/src/vendor/grammars/ruby.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.23.1` |  | derived | current |  |
+| `js/src/vendor/grammars/swift.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.7.4` |  | derived | current |  |
+| `js/src/vendor/grammars/yaml.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.7.2` |  | derived | current |  |
+| `js/oracles/grammars/dart.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.3.0` |  | derived | current |  |
+| `js/oracles/grammars/json5.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.1.1` |  | derived | current |  |
+| `js/oracles/grammars/powershell.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.26.6` |  | derived | current |  |
+| `js/oracles/grammars/proto.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.6.1` |  | derived | current |  |
+| `js/oracles/grammars/scheme.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.25.0` |  | derived | current |  |
+| `js/oracles/grammars/sql.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.3.13` |  | derived | current |  |
+| `js/src/vendor/grammars/php.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.25.2` |  | derived | current |  |
+| `js/oracles/grammars/cmake.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `v0.7.6` |  | derived | current |  |
+| `js/oracles/grammars/erlang.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.23.0` |  | derived | current |  |
+| `js/src/vendor/grammars/csharp.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.25.0` |  | derived | current |  |
+| `js/src/vendor/grammars/matlab.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `1.3.5` |  | derived | current |  |
+| `js/src/vendor/grammars/perl.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `2.1.4` |  | derived | current |  |
+| `js/src/vendor/grammars/scala.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.26.15` |  | derived | current |  |
 
 ## Generators
 
@@ -591,8 +591,8 @@ they are.
 | `js/scripts/build-rust-unicode-escape-fixtures.mjs` | `js/scripts/build-rust-unicode-escape-fixtures.mjs` | `script` |  | derived | current |  |
 | `js/scripts/build-translation-stage-fixtures.mjs` | `js/scripts/build-translation-stage-fixtures.mjs` | `script` |  | derived | current |  |
 | `js/scripts/build-unicode-identifier-properties.mjs` | `js/scripts/build-unicode-identifier-properties.mjs` | `script` |  | derived | current |  |
-| `js/scripts/build-vendored-grammars.mjs` | `js/scripts/build-vendored-grammars.mjs` | `script` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/scripts/build-web-tree-sitter-runtime.mjs` | `js/scripts/build-web-tree-sitter-runtime.mjs` | `script` |  | derived | behind | Built from `image emscripten/emsdk@4.0.15`, `npm js/package-lock.json web-tree-sitter@0.27.2`, which is behind (see its reason). |
+| `js/scripts/build-vendored-grammars.mjs` | `js/scripts/build-vendored-grammars.mjs` | `script` |  | derived | current |  |
+| `js/scripts/build-web-tree-sitter-runtime.mjs` | `js/scripts/build-web-tree-sitter-runtime.mjs` | `script` |  | derived | behind | Built from `image emscripten/emsdk@4.0.15`, which is behind (see its reason). |
 | `js/scripts/generate-agda-oracle-profiles.mjs` | `js/scripts/generate-agda-oracle-profiles.mjs` | `script` |  | derived | current |  |
 | `js/scripts/generate-antlr-reverse-fixture.mjs` | `js/scripts/generate-antlr-reverse-fixture.mjs` | `script` |  | derived | current |  |
 | `js/scripts/generate-array-binding-rules.mjs` | `js/scripts/generate-array-binding-rules.mjs` | `script` |  | derived | current |  |
@@ -608,7 +608,7 @@ they are.
 | `js/scripts/generate-concept-view-fixture.mjs` | `js/scripts/generate-concept-view-fixture.mjs` | `script` |  | derived | current |  |
 | `js/scripts/generate-concept-view-rules.mjs` | `js/scripts/generate-concept-view-rules.mjs` | `script` |  | derived | current |  |
 | `js/scripts/generate-csharp-pattern-fixture.mjs` | `js/scripts/generate-csharp-pattern-fixture.mjs` | `script` |  | derived | current |  |
-| `js/scripts/generate-default-cst-expectations.mjs` | `js/scripts/generate-default-cst-expectations.mjs` | `script` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, `npm js/package-lock.json web-tree-sitter@0.27.2`, which is behind (see its reason). |
+| `js/scripts/generate-default-cst-expectations.mjs` | `js/scripts/generate-default-cst-expectations.mjs` | `script` |  | derived | current |  |
 | `js/scripts/generate-discovered-concept-fixture.mjs` | `js/scripts/generate-discovered-concept-fixture.mjs` | `script` |  | derived | current |  |
 | `js/scripts/generate-discovered-concept-rules.mjs` | `js/scripts/generate-discovered-concept-rules.mjs` | `script` |  | derived | current |  |
 | `js/scripts/generate-elm-candidate-fixtures.mjs` | `js/scripts/generate-elm-candidate-fixtures.mjs` | `script` |  | derived | current |  |
@@ -638,8 +638,8 @@ they are.
 | `js/scripts/generate-grammar-selection-mapping-rules.mjs` | `js/scripts/generate-grammar-selection-mapping-rules.mjs` | `script` |  | derived | current |  |
 | `js/scripts/generate-grammar-selection-rules.mjs` | `js/scripts/generate-grammar-selection-rules.mjs` | `script` |  | derived | current |  |
 | `js/scripts/generate-guarded-private-array-write-rules.mjs` | `js/scripts/generate-guarded-private-array-write-rules.mjs` | `script` |  | derived | current |  |
-| `js/scripts/generate-issue-195-conformance.mjs` | `js/scripts/generate-issue-195-conformance.mjs` | `script` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
-| `js/scripts/generate-issue-195-generative.mjs` | `js/scripts/generate-issue-195-generative.mjs` | `script` |  | derived | behind | Built from `toolchain tree-sitter-cli@0.27.2`, which is behind (see its reason). |
+| `js/scripts/generate-issue-195-conformance.mjs` | `js/scripts/generate-issue-195-conformance.mjs` | `script` |  | derived | current |  |
+| `js/scripts/generate-issue-195-generative.mjs` | `js/scripts/generate-issue-195-generative.mjs` | `script` |  | derived | current |  |
 | `js/scripts/generate-javascript-line-terminator-rules.mjs` | `js/scripts/generate-javascript-line-terminator-rules.mjs` | `script` |  | derived | current |  |
 | `js/scripts/generate-javascript-scoped-binding-emission-fixtures.mjs` | `js/scripts/generate-javascript-scoped-binding-emission-fixtures.mjs` | `script` |  | derived | current |  |
 | `js/scripts/generate-javascript-scoped-binding-emission-rules.mjs` | `js/scripts/generate-javascript-scoped-binding-emission-rules.mjs` | `script` |  | derived | current |  |
@@ -651,8 +651,8 @@ they are.
 | `js/scripts/generate-link-network-binary-rules.mjs` | `js/scripts/generate-link-network-binary-rules.mjs` | `script` |  | derived | current |  |
 | `js/scripts/generate-lino-grammar-cases.mjs` | `js/scripts/generate-lino-grammar-cases.mjs` | `script` |  | derived | current |  |
 | `js/scripts/generate-modern-javascript-array-parity-fixtures.mjs` | `js/scripts/generate-modern-javascript-array-parity-fixtures.mjs` | `script` |  | derived | current |  |
-| `js/scripts/generate-native-grammar-fixtures.mjs` | `js/scripts/generate-native-grammar-fixtures.mjs` | `script` |  | derived | behind | Built from `npm js/package-lock.json web-tree-sitter@0.27.2`, which is behind (see its reason). |
-| `js/scripts/generate-native-recovery.mjs` | `js/scripts/generate-native-recovery.mjs` | `script` |  | derived | behind | Built from `npm js/package-lock.json web-tree-sitter@0.27.2`, which is behind (see its reason). |
+| `js/scripts/generate-native-grammar-fixtures.mjs` | `js/scripts/generate-native-grammar-fixtures.mjs` | `script` |  | derived | current |  |
+| `js/scripts/generate-native-recovery.mjs` | `js/scripts/generate-native-recovery.mjs` | `script` |  | derived | current |  |
 | `js/scripts/generate-native-scanner-profile-fixtures.mjs` | `js/scripts/generate-native-scanner-profile-fixtures.mjs` | `script` |  | derived | current |  |
 | `js/scripts/generate-native-scanner-profiles.mjs` | `js/scripts/generate-native-scanner-profiles.mjs` | `script` |  | derived | current |  |
 | `js/scripts/generate-network-projection-rules.mjs` | `js/scripts/generate-network-projection-rules.mjs` | `script` |  | derived | current |  |
@@ -853,16 +853,15 @@ they are.
 | `rust-script` |  | `rust/scripts/install-rust-script.sh` | `latest` |  |  |  | floating | current |  |
 | `secretlint` |  | `.github/workflows/js.yml`, `.github/workflows/rust.yml` | `latest` |  |  |  | floating | current |  |
 | `wasm-pack` |  | `.github/workflows/rust.yml` | `latest` |  |  |  | floating | current |  |
-| `tree-sitter-cli` |  | `js/src/vendor/grammars/grammar-lock.lino`, `rust/src/data/grammar-lock.lino` | `0.27.2` |  |  | 0.27.3 (npm registry, tree-sitter-cli latest) | version | behind |  |
-| `lean` |  | `experiments/issue-195-projects/lean/lean-toolchain` | `v4.36.0` |  |  | v4.37.1 (GitHub release, leanprover/lean4) | version | behind |  |
 | `cargo-outdated` |  | `.github/workflows/dependency-refresh.yml` | `latest` |  |  |  | floating | current |  |
 | `rust/src/data/declaration-dependency-rules.lino` |  | `rust/src/data/declaration-dependency-rules.lino` | `profile` |  | `>=1.90.0 <1.100.0` |  | unversioned | not applicable |  |
 | `js/src/translation/data/ascii-text-predicate-rules.lino` |  | `js/src/translation/data/ascii-text-predicate-rules.lino` | `profile` |  | `>=22.15.0 <23.0.0 \|\| >=24.0.0 <25.0.0` |  | unversioned | not applicable |  |
-| `node` |  | `.github/workflows/ci.yml`, `.github/workflows/rust.yml` | `24.22.3` |  |  | 26.15.1 (nodejs.org, newest LTS release (Lithium)) | version | behind | The complete test jobs share an exact Node version, and the recorded JavaScript assertions only cover >=22.15.0 <23.0.0 \|\| >=24.0.0 <25.0.0. |
 | `elan` |  | `.github/workflows/ci.yml` | `v4.5.0` |  |  | v4.5.0 (GitHub release, leanprover/elan) | version | current |  |
-| `lean` |  | `.github/workflows/ci.yml`, `lean-toolchain` | `v4.37.1` |  |  | v4.37.1 (GitHub release, leanprover/lean4) | version | current |  |
+| `lean` |  | `.github/workflows/ci.yml`, `experiments/issue-195-projects/lean/lean-toolchain`, `lean-toolchain` | `v4.37.1` |  |  | v4.37.1 (GitHub release, leanprover/lean4) | version | current |  |
 | `node` |  | `.github/workflows/ci.yml`, `.github/workflows/dependency-refresh.yml`, `.github/workflows/js.yml`, `.github/workflows/rust.yml` | `26.15.1` |  |  | 26.15.1 (nodejs.org, newest LTS release (Lithium)) | version | current |  |
 | `rocq-core` |  | `.github/workflows/ci.yml` | `9.3.1` |  |  | V9.3.1 (GitHub release, rocq-prover/rocq) | version | current |  |
+| `tree-sitter-cli` |  | `js/src/vendor/grammars/grammar-lock.lino`, `rust/src/data/grammar-lock.lino` | `0.27.3` |  |  | 0.27.3 (npm registry, tree-sitter-cli latest) | version | current |  |
+| `node` |  | `.github/workflows/ci.yml`, `.github/workflows/rust.yml` | `24.24.0` |  |  | 26.15.1 (nodejs.org, newest LTS release (Lithium)) | version | behind | The complete test jobs share an exact Node version, and the recorded JavaScript assertions only cover >=22.15.0 <23.0.0 \|\| >=24.0.0 <25.0.0. |
 
 ## GitHub Actions
 
@@ -896,7 +895,7 @@ they are.
 
 | Item | Declared in | Pinned | Current stable release | Comparison | Status | Reason |
 |---|---|---|---|---|---|---|
-| `emscripten/emsdk` | `js/scripts/build-web-tree-sitter-runtime.mjs`, `js/src/vendor/web-tree-sitter/runtime-lock.lino` | `4.0.15` | 7.0.5 (Docker Hub, emscripten/emsdk tags) | version | behind | Held by tree-sitter v0.27.2, whose `crates/loader/emscripten-version` pins emscripten 4.0.15 for the web-tree-sitter 0.27.2 runtime; another emscripten produces a different runtime, so the image moves with tree-sitter. |
+| `emscripten/emsdk` | `js/scripts/build-web-tree-sitter-runtime.mjs`, `js/src/vendor/web-tree-sitter/runtime-lock.lino` | `4.0.15` | 7.0.5 (Docker Hub, emscripten/emsdk tags) | version | behind | Held by tree-sitter v0.27.3, whose `crates/loader/emscripten-version` pins emscripten 4.0.15 for the web-tree-sitter 0.27.3 runtime; another emscripten produces a different runtime, so the image moves with tree-sitter. |
 
 ## Runners
 
@@ -1017,9 +1016,9 @@ they are.
 
 ## Behind the current stable release
 
-42 retained items are behind their current stable release on 2026-12-22, each for the recorded reason.
-31 of them are at their newest compatible release, verified against the requirements that hold them;
-11 are stale and fail the delivery check.
+33 retained items are behind their current stable release on 2026-12-22, each for the recorded reason.
+33 of them are at their newest compatible release, verified against the requirements that hold them;
+0 are stale and fail the delivery check.
 
 - `foldhash` `0.1.5` → `0.2.0` (`rust/Cargo.lock`): Held by the requirement of `hashbrown` 0.15.5 (`^0.1.2`), which does not admit 0.2.0; it moves when that dependent does. Delivered at its newest compatible release `0.1.5`, held by `crate rust/Cargo.lock hashbrown@0.15.5` (`^0.1.2`).
 - `getrandom` `0.2.17` → `0.4.4` (`rust/Cargo.lock`): Held by the requirement of `ring` 0.17.14 (`^0.2.10`), which does not admit 0.4.4; it moves when that dependent does. Delivered at its newest compatible release `0.2.17`, held by `crate rust/Cargo.lock ring@0.17.14` (`^0.2.10`).
@@ -1047,19 +1046,10 @@ they are.
 - `windows-sys` `0.61.2` → `0.101.0` (`rust/Cargo.lock`): Held by the requirement of `errno` 0.3.15 (`>=0.52, <0.62`), `stacker` 0.1.25 (`>=0.60.0, <0.62.0`), `tempfile` 3.27.0 (`>=0.52, <0.62`), `winapi-util` 0.1.11 (`>=0.48.0, <=0.61`), which does not admit 0.101.0; it moves when that dependent does. Delivered at its newest compatible release `0.61.2`, held by `crate rust/Cargo.lock errno@0.3.15` (`>=0.52, <0.62`), `crate rust/Cargo.lock stacker@0.1.25` (`>=0.60.0, <0.62.0`), `crate rust/Cargo.lock tempfile@3.27.0` (`>=0.52, <0.62`), `crate rust/Cargo.lock winapi-util@0.1.11` (`>=0.48.0, <=0.61`).
 - `windows-targets` `0.52.6` → `0.53.5` (`rust/Cargo.lock`): Held by the requirement of `windows-sys` 0.52.0 (`^0.52.0`), which does not admit 0.53.5; it moves when that dependent does. Delivered at its newest compatible release `0.52.6`, held by `crate rust/Cargo.lock windows-sys@0.52.0` (`^0.52.0`).
 - `ocaml` `5.4` → `5.5.2` (`.github/workflows/ci.yml`): Held by ocamlfind 1.9.8, the newest ocamlfind release in opam-repository, which requires OCaml <5.5.0; rocq-runtime 9.3.1 needs ocamlfind (>=1.9.1), so the Rocq acceptance job builds with the newest OCaml it admits and moves when ocamlfind admits a newer line. Delivered at its newest compatible release `5.4.1`, held by `opam ocamlfind 1.9.8` (`<5.5.0`).
-- `emscripten/emsdk` `4.0.15` → `7.0.5` (`js/scripts/build-web-tree-sitter-runtime.mjs`, `js/src/vendor/web-tree-sitter/runtime-lock.lino`): Held by tree-sitter v0.27.2, whose `crates/loader/emscripten-version` pins emscripten 4.0.15 for the web-tree-sitter 0.27.2 runtime; another emscripten produces a different runtime, so the image moves with tree-sitter. Stale: the holder npm js/package-lock.json web-tree-sitter@0.27.2 is itself stale.
-- `web-tree-sitter` `0.27.2` → `0.27.3` (`js/package-lock.json`, `js/package.json`): no recorded reason Stale: no newest compatible release is recorded.
+- `emscripten/emsdk` `4.0.15` → `7.0.5` (`js/scripts/build-web-tree-sitter-runtime.mjs`, `js/src/vendor/web-tree-sitter/runtime-lock.lino`): Held by tree-sitter v0.27.3, whose `crates/loader/emscripten-version` pins emscripten 4.0.15 for the web-tree-sitter 0.27.3 runtime; another emscripten produces a different runtime, so the image moves with tree-sitter. Delivered at its newest compatible release `4.0.15`, held by `npm js/package-lock.json web-tree-sitter@0.27.3` (`=4.0.15`).
 - `bitflags` `1.3.2` → `2.13.2` (`rust/Cargo.lock`): Held by the requirement of `kanaria` 0.2.0 (`^1.2.1`), which does not admit 2.13.2; it moves when that dependent does. Delivered at its newest compatible release `1.3.2`, held by `crate rust/Cargo.lock kanaria@0.2.0` (`^1.2.1`).
 - `object` `0.39.1` → `0.41.1` (`rust/Cargo.lock`): Held by the requirement of `ar_archive_writer` 0.5.5 (`^0.39`), which does not admit 0.41.1; it moves when that dependent does. Delivered at its newest compatible release `0.39.1`, held by `crate rust/Cargo.lock ar_archive_writer@0.5.5` (`^0.39`).
 - `platform-mem` `0.4.0` → `0.9.0` (`rust/Cargo.lock`): Held by the requirement of `doublets` 0.21.0 (`^0.4.0`), which does not admit 0.9.0; it moves when that dependent does. Delivered at its newest compatible release `0.4.0`, held by `crate rust/Cargo.lock doublets@0.21.0` (`^0.4.0`).
-- `tree-sitter-c-sharp` `0.24.0` → `0.25.0` (`rust/Cargo.lock`, `rust/Cargo.toml`): no recorded reason Stale: no newest compatible release is recorded.
-- `tree-sitter-erlang` `0.22.0` → `0.23.0` (`rust/Cargo.lock`, `rust/Cargo.toml`): no recorded reason Stale: no newest compatible release is recorded.
-- `tree-sitter-matlab` `1.3.4` → `1.3.5` (`rust/Cargo.lock`, `rust/Cargo.toml`): no recorded reason Stale: no newest compatible release is recorded.
-- `tree-sitter-scala` `0.26.13` → `0.26.15` (`rust/Cargo.lock`, `rust/Cargo.toml`): no recorded reason Stale: no newest compatible release is recorded.
-- `ts-parser-perl` `2.1.2` → `2.1.4` (`rust/Cargo.lock`, `rust/Cargo.toml`): no recorded reason Stale: no newest compatible release is recorded.
-- `js/src/vendor/web-tree-sitter/web-tree-sitter.wasm.gz` `0.27.2` → `v0.27.3` (`js/src/vendor/web-tree-sitter/runtime-lock.lino`): no recorded reason Stale: no newest compatible release is recorded.
-- `tree-sitter-cli` `0.27.2` → `0.27.3` (`js/src/vendor/grammars/grammar-lock.lino`, `rust/src/data/grammar-lock.lino`): no recorded reason Stale: no newest compatible release is recorded.
-- `lean` `v4.36.0` → `v4.37.1` (`experiments/issue-195-projects/lean/lean-toolchain`): no recorded reason Stale: no newest compatible release is recorded.
-- `node` `24.22.3` → `26.15.1` (`.github/workflows/ci.yml`, `.github/workflows/rust.yml`): The complete test jobs share an exact Node version, and the recorded JavaScript assertions only cover >=22.15.0 <23.0.0 || >=24.0.0 <25.0.0. Stale: the newest compatible release is 24.24.0.
 - `dtolnay/rust-toolchain` `1.99.1` → `1.100.1` (`.github/workflows/ci.yml`, `.github/workflows/rust.yml`): Held by the native assertion profile, which covers Rust >=1.90.0 <1.100.0. The GitHub release list identifies 1.99.1 as its newest stable toolchain. Delivered at its newest compatible release `1.99.1`, held by `toolchain rust/src/data/declaration-dependency-rules.lino@profile` (`>=1.90.0 <1.100.0`).
 - `allocator-api2` `0.2.22` → `0.4.0` (`rust/Cargo.lock`): Held by the requirement of `hashbrown` 0.15.5 (`^0.2.9`), `hashbrown` 0.17.2 (`^0.2.9`), which does not admit 0.4.0; it moves when that dependent does. Delivered at its newest compatible release `0.2.22`, held by `crate rust/Cargo.lock hashbrown@0.15.5` (`^0.2.9`), `crate rust/Cargo.lock hashbrown@0.17.2` (`^0.2.9`).
+- `node` `24.24.0` → `26.15.1` (`.github/workflows/ci.yml`, `.github/workflows/rust.yml`): The complete test jobs share an exact Node version, and the recorded JavaScript assertions only cover >=22.15.0 <23.0.0 || >=24.0.0 <25.0.0. Delivered at its newest compatible release `24.24.0`, held by `toolchain js/src/translation/data/ascii-text-predicate-rules.lino@profile` (`>=22.15.0 <23.0.0 \|\| >=24.0.0 <25.0.0`).

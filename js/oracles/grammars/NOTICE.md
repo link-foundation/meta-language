@@ -8,7 +8,7 @@ development dependencies). Their `grammar-lock.json` entries have
 `"oracle": true`. They are compiled from exactly the generated parsers of
 `rust/Cargo.lock` crates or `rust/vendor`, and rebuilt by
 `node js/scripts/build-vendored-grammars.mjs` with tree-sitter CLI
-0.27.2 and verified against `grammar-lock.json` by
+0.27.3 and verified against `grammar-lock.json` by
 `--check`. Each file is a zero-mtime gzip of the `.wasm` whose SHA-256 is
 listed; the parser digest is of the generated `src/parser.c` (after the
 listed patch, if any).
@@ -24,7 +24,7 @@ listed patch, if any).
 | `dart.wasm.gz` | crate `tree-sitter-dart` 0.3.0 | `61920215ad3e3da74ced8c03df4704850384f8b9686b77309f06fc1be8d9de81` | `d9ad57ee81a346fce0b4dc0908b9e7dd2c76a167a04f7af5d8b53c53938e01d7` | [`dart.LICENSE`](dart.LICENSE) |
 | `diff.wasm.gz` | crate `tree-sitter-diff` 0.1.0 | `4c9e3e545073a7d93088f7d90b0ee89e56fb43ca751f25fa440c4a1906ecb3e6` | `8c32b60b7900e18ad10e2223e6311f4f1aff29b4d12226862a2a889a99596f29` | [`diff.LICENSE`](diff.LICENSE) |
 | `dtd.wasm.gz` | crate `tree-sitter-xml` 0.7.0 (`dtd`) | `79aa52e71ba9685115e2fc2742a3a30f91987f96fcf5ffbb7e34827155a6b932` | `2534944fea9484174b791535509c09a25fcd1c4099da9392056b009311dcfe81` | [`dtd.LICENSE`](dtd.LICENSE) |
-| `erlang.wasm.gz` | crate `tree-sitter-erlang` 0.22.0 | `750fcf8e461f5de5fdf0ec764aa0e55be3fe2faad693f0b2dfd1022156713f20` | `6c987c4fe875245f333c1e69b33a8f0bd8f34d07009a8bf069ca9e14ad44c925` | [`erlang.LICENSE`](erlang.LICENSE) |
+| `erlang.wasm.gz` | crate `tree-sitter-erlang` 0.23.0 | `f463c4621a1f9d66872fe5790c2c9439370bdb92635e36f46768fe920e66d73a` | `2149488cf5c14872176498597ebb1eceda24186b75d3b431cf4c31622457c2a0` | [`erlang.LICENSE`](erlang.LICENSE) |
 | `go.wasm.gz` | crate `tree-sitter-go` 0.25.0 | `3dbf6ed1238b5dfcf2be4d2f2d4cb27a14d34f34d7784eccccbfd532fd4a6d85` | `058a4f6c7cb7156c599c2ca07af9645f03b3f655b84bced9c72816e755c7030b` | [`go.LICENSE`](go.LICENSE) |
 | `graphql.wasm.gz` | crate `tree-sitter-graphql` 0.3.0 | `8b7ebff40dc5b802df9ec03b1570fd53d234300ac4705899643ae61dda77dc57` | `a9239652fcc467ec3bf9dbe7d5271ff3511c40c7dc9bba440667599dcfb608bc` | [`graphql.LICENSE`](graphql.LICENSE) |
 | `groovy.wasm.gz` | crate `tree-sitter-groovy` 0.1.2 | `786637c026add3b2112aa717fa17b34e3093ea291b3b46d60438ba84382fdb06` | `9c7236d8ab8c127a59644321213e479ab8ac0f53ac5720c1461ef406e46db4a6` | [`groovy.LICENSE`](groovy.LICENSE) |

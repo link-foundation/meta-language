@@ -3,7 +3,6 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import test from 'node:test';
-import {ciIntegrationParents} from '../scripts/ci-integration-source-history.mjs';
 import {readProjectData} from '../scripts/project-data.mjs';
 import {collectDependencies,checkInventory} from '../scripts/dependency-inventory.mjs';
 import {readDependencyInventoryAppendHistory,verifyDependencyInventoryAppends,
@@ -61,7 +60,7 @@ test('historical inventory selection refuses changed old facts missing declarati
   for(const mutate of mutations){const changed=structuredClone(original);mutate(changed);assert.throws(()=>verifyDependencyInventoryAppends(changed,declared));}
   const forged=structuredClone(history);forged.inventory.source+=' ';
   assert.throws(()=>verifyDependencyInventoryAppends(original,declared,forged));
-  const revision=ciIntegrationParents.translationPause;
+  const revision='7c0a19857db0a1646f0a96fb5ea5e718d8ad6865'; // Snapshot with the Rust 1.99.0 workflow append.
   const pinnedWorkflowInventory=readStructuredDataLino(execFileSync('git', ['--no-replace-objects', 'show',
     revision+':parity/dependency-inventory.lino'], {cwd:root,encoding:'utf8',maxBuffer:2*1024*1024}));
   const pinnedWorkflowDeclarations=collectDependencyDeclarationsBeforeRefresh(pinnedWorkflowInventory,revision);

@@ -186,7 +186,18 @@ async function produceStage(stage, failures) {
       '--artifacts-dir',
       parityDirectory,
     ]);
-    return new Map([['runtime-parity', bundle(runtimeParity, parityArtifacts())]]);
+    const migration = await runCommand('links-notation-migration', 'bash', [
+      path.join(root, 'js/scripts/check-links-notation-migration.sh'),
+    ]);
+    for (const runtime of ['javascript', 'rust']) {
+      const testId = `i195-issue-197-migration-${runtime}-behavior`;
+      if (!cellsByTestId.has(testId)) continue;
+      for (const assertion of ['quotedUrlsRoundTrip', 'anonymousGroupsMatchParser',
+        'spaceIndentationMatchesParser', 'translationFixturesMatchBothReleases']) {
+        observe(testId, assertion, 'Links Notation 0.33.0 and 0.34.0 grammar and translation fixtures');
+      }
+    }
+    return new Map([['runtime-parity', bundle(runtimeParity, migration, parityArtifacts())]]);
   }
   if (stage.target) return validateNativeTranslations(stage.target);
   if (stage.name === 'delivery') {
@@ -695,7 +706,7 @@ async function produceDeliveryEvidence(kind) {
     '--crate', candidates.crate,
     '--work-dir', consumerDirectory,
     '--out', localReport,
-    ...(kind === 'published' ? ['--dependency-upgrade'] : []),
+    ...(kind === 'published' ? ['--dependency-upgrade'] : ['--release-tools']),
   ], { allowFailure: true });
   const reports = await readPlatformReports(consumer.ok ? localReport : null);
   const crateSource = path.join(
@@ -714,6 +725,11 @@ async function produceDeliveryEvidence(kind) {
   const reportArtifacts = { commands: [], artifacts: reports.map(({ artifact }) => artifact) };
   const local = reports.find(({ file }) => file === localReport)?.report ?? null;
   if (kind === 'published') await recordDependencyUpgradeDelivery(local, candidates);
+  if (kind === 'candidate' && consumer.ok && local) {
+    const testId = 'i195-issue-197-release-tools-javascript-behavior';
+    observe(testId, 'commandExitAndOutputMatch', 'command-stream executes echo with the candidate package');
+    observe(testId, 'configurationPreservesCliPriority', 'lino-arguments reads file defaults and command-line overrides');
+  }
   const groups = [];
   for (const deliveryPackage of ['npm', 'crate', 'rml']) {
     for (const runtime of ['javascript', 'rust']) {

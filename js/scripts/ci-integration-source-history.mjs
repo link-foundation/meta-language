@@ -8,7 +8,7 @@ import { verifyGitArtifactCertificate } from './git-object-certificate.mjs';
 export const ciIntegrationHistoryPath = 'parity/self-translation/ci-integration-source-history.lino';
 export const ciIntegrationParents = Object.freeze({
   dependencies: 'a74478502d3d068c11b474fd7f0917f2103d80d9',
-  translationPause: '7c0a19857db0a1646f0a96fb5ea5e718d8ad6865',
+  translationPause: 'dc466d06462e4b22031048e551e15f7f26bef57f',
 });
 // These existing inventories identify complete source definitions changed by the merge.
 export const ciIntegrationNamingSources = Object.freeze({
@@ -31,7 +31,7 @@ export const ciIntegrationNamingSources = Object.freeze({
   'rust/tests/unit/typescript_erasure.rs': 'B70 physical field source view names',
 });
 const root = new URL('../../', import.meta.url);
-const archiveDigest = '9db5d3335dad184c2f62f5ceadf2a18b1208c4ee1fd1203c09dfeafc5458b97d';
+const archiveDigest = '00106a75a09f5c123aab390eab1aebad8d8fbce4b6ab11e169ef66977c0b2723';
 const digest = source => createHash('sha256').update(source).digest('hex');
 let archive;
 

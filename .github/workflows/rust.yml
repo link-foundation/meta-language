@@ -221,7 +221,7 @@ jobs:
         uses: actions/setup-node@v7
         with:
           # Use one exact Node release within the supported assertion range.
-          node-version: 24.22.3
+          node-version: 24.24.0
 
       - name: Cache cargo registry
         uses: actions/cache@v6
@@ -725,7 +725,7 @@ jobs:
         uses: actions/setup-node@v7
         with:
           # Use one exact Node release within the supported assertion range.
-          node-version: 24.22.3
+          node-version: 24.24.0
           cache: npm
           cache-dependency-path: js/package-lock.json
 
@@ -1280,7 +1280,7 @@ jobs:
         uses: actions/setup-node@v7
         with:
           # Use one exact Node release within the supported assertion range.
-          node-version: 24.22.3
+          node-version: 24.24.0
           cache: npm
           cache-dependency-path: js/package-lock.json
 

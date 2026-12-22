@@ -515,10 +515,10 @@ test('the complete test jobs share the newest stable Node release in the recorde
   const declarations = collectDependencies(root);
   const find = (category, name) => declarations.find(item => item.category === category && item.name === name);
   const holder = find('toolchain', 'js/src/translation/data/ascii-text-predicate-rules.lino');
-  const node = declarations.find(item => item.name === 'node' && item.pinned === '24.22.3');
+  const node = declarations.find(item => item.name === 'node' && item.pinned === '24.24.0');
   assert.ok(holder && node);
   assert.equal(holder.requirement, '>=22.15.0 <23.0.0 || >=24.0.0 <25.0.0');
-  const releases = ['26.13.1', '25.8.0', '24.22.4-rc.1', '24.22.3', '24.22.0', '22.23.5', '22.15.0']
+  const releases = ['26.13.1', '25.8.0', '24.24.1-rc.1', '24.24.0', '24.22.4-rc.1', '24.22.3', '24.22.0', '22.23.5', '22.15.0']
     .map(version => ({ version: `v${version}` }));
   const resolvers = releaseResolvers({ http: async url => {
     assert.equal(url, 'https://nodejs.org/dist/index.json');
@@ -527,10 +527,10 @@ test('the complete test jobs share the newest stable Node release in the recorde
   const pinned = { ...node, current: '26.13.1' };
   const resolve = resolvers.couplings['toolchain node'];
   const profile = await resolve(pinned, find);
-  assert.equal(profile.compatible, '24.22.3');
+  assert.equal(profile.compatible, '24.24.0');
   assert.deepEqual(profile.heldBy.map(({ id, requirement }) => ({ id, requirement })), [{ id: holder.id, requirement: holder.requirement }]);
   assert.equal(deliveredStatuses([holder, { ...pinned, ...profile }]).get(node.id).status, 'compatible');
-  for (const older of ['22.23.5', '24.22.0']) {
+  for (const older of ['22.23.5', '24.22.0', '24.22.3']) {
     const previous = { ...pinned, pinned: older, ...profile };
     assert.equal(deliveredStatuses([holder, previous]).get(node.id).status, 'behind');
   }

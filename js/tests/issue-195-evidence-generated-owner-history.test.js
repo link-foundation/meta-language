@@ -99,16 +99,20 @@ test('a third required generated slice keeps every command and feedback producer
     '          sparse-checkout-cone-mode: false',
     '',
   ].join('\n');
+  // Authenticate the paused step predicates before restoring the active view.
+  const pause = " && env.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true'";
+  assert.equal(createHash('sha256').update(checks.steps.map(step => step.text).join('')).digest('hex'),
+    '9fa369bcb55d8e873dcb92ecf642667387f7325f557e53c0a1549fe3f65abd3d');
   const previousSteps = checks.steps.map(step => {
     if (step.name === '- uses: actions/checkout@v7') {
       assert.equal(step.text.split(rawCheckoutSetup).length, 2, 'only raw planning uses the blobless checkout');
       return step.text.replace(rawCheckoutSetup, '');
     }
-    if (!moved.includes(step.name)) return step.text;
+    if (!moved.includes(step.name)) return step.text.replace(pause, '');
     assert.equal(step.text.split(thirdSlice).length, 2);
     assert.ok(step.afterFailure);
     const oldSlice = step.name === 'Authenticate reviewed generated-stage migration refreshes' ? 'first' : 'second';
-    return step.text.replace(thirdSlice, `matrix.generated_slice == '${oldSlice}'`);
+    return step.text.replace(pause, '').replace(thirdSlice, `matrix.generated_slice == '${oldSlice}'`);
   });
   // The timed-out run used 897b1f6b2ff7df5e094ca5d420b9c6e0057ef030.
   assert.equal(createHash('sha256').update(previousHeader + previousSteps.join('')).digest('hex'),
@@ -116,7 +120,13 @@ test('a third required generated slice keeps every command and feedback producer
     'the schedule preserves every original command, setup step, artifact and predicate');
   const aggregate = jobs.find(job => job.id === 'test');
   const gate = aggregate.steps.find(step => step.name === 'Require every JavaScript test group');
-  assert.equal(createHash('sha256').update(aggregate.header + gate.text).digest('hex'),
+  const pausedGate = aggregate.header + gate.text;
+  assert.equal(createHash('sha256').update(pausedGate).digest('hex'),
+    '98d8cd21a9d83a75d6ec835ab5927cb3425472d397b5f6be30a36823a4b21ffb');
+  const activeGate = pausedGate
+    .replace("          AUTOMATED_TRANSLATION: ${{ inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true' }}\n", '')
+    .replaceAll('if [ "$AUTOMATED_TRANSLATION" = true ] && [ ', 'if [ ');
+  assert.equal(createHash('sha256').update(activeGate).digest('hex'),
     'eeb8ab8db81f053f173fe98e55e847a990e04fabd038907e2ea287c614e8c7a6',
     'every generated slice feeds the same required package gate');
 });

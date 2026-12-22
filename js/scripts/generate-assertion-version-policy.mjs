@@ -110,6 +110,11 @@ export function assertionVersionPolicy() {
         minimum: '0.27.2', maximum: '0.27.2', includeMinimum: true, includeMaximum: true,
         expected: '0.27.0',
         evidence: 'The 0.27.2 dependency lock retains the original released Agda parser and WebAssembly hashes. The corrected scanner is built from the original certified source and CLI. All original focused oracle comparisons still run against the selected runtime.',
+      }, {
+        id: 'agda-tree-sitter-0-27-3',
+        minimum: '0.27.3', maximum: '0.27.3', includeMinimum: true, includeMaximum: true,
+        expected: '0.27.0',
+        evidence: 'The 0.27.3 dependency lock retains the original released Agda parser and WebAssembly hashes. The corrected scanner is built from the original certified source and CLI. All original focused oracle comparisons still run against the selected runtime.',
       }],
     }],
     observationBindings: [{

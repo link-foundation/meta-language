@@ -122,7 +122,7 @@ async function npmConsumer() {
   ], { cwd: directory, env: { ...environment, NODE_OPTIONS: '' } });
   const observed = await consumeWorkloadWireData(observationPath, path.join(directory, 'observations.lino'));
   const consumerPackage = JSON.parse(await readFile(path.join(directory, 'package.json'), 'utf8'));
-  if (checkDependencyUpgrade) await exerciseReleaseTools(environment, installedPackage.version);
+  if (checkDependencyUpgrade || process.argv.includes('--release-tools')) await exerciseReleaseTools(environment, installedPackage.version);
   const dependencyUpgrade = checkDependencyUpgrade ? observeNpmDependencyUpgrade(lock, installedPackage, consumerPackage) : undefined;
   return {
     version: installedPackage.version,

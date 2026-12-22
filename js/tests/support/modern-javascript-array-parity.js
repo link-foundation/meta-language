@@ -66,10 +66,13 @@ export function assertModernArrayIdentityTranslation(source,previousMessage){
    {id:'source-qualified reference implementation in 3.1.0',minimum:'3.1.0',maximum:'3.1.1',
     includeMinimum:true,includeMaximum:false,expected:true,
     evidence:'Release a35ef2b87 changes package versions and retains the reference rules and independent Node owner identity oracle below.'},
+   {id:'source-qualified reference implementation in 3.2.0',minimum:'3.2.0',maximum:'3.2.1',
+    includeMinimum:true,includeMaximum:false,expected:true,
+    evidence:'Release dc466d064 retains the pinned reference rules and the same independent JavaScript owner identity comparison.'},
   ],
  },active);
  assert.equal(selected.expected,true);
- const[major,minor]=process.versions.node.split('.').map(Number);assert.ok(major===22&&minor>=15||major===24,'uncovered Node '+process.versions.node+'; >=22.15 <23 || >=24 <25 required');
+ const[major,minor]=process.versions.node.split('.').map(Number);assert.ok(major===22&&minor>=15||major===24||process.versions.node==='26.15.1','uncovered Node '+process.versions.node+'; >=22.15 <23 || >=24 <25 || 26.15.1 required');
  const policy=readProjectData(new URL('js/src/translation/data/reference-identity-rules.lino',root));
  assert.equal(policy.model,'same-domain structural reference identity equality 1');
  assert.equal(policy.sourceClosure.sourceSha256,'31c61031a2b2bc4c856f85687f8195bb60f51edc823344711962966df39aae1e');
