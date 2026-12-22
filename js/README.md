@@ -293,3 +293,22 @@ npm test
 npm run check:parity
 npm pack --dry-run
 ```
+
+### Read normalized values
+
+```js
+import { LinkNetwork, LinkType } from 'meta-language';
+
+const network = LinkNetwork.parse('Опыт — 3,5 года', 'Russian');
+for (const link of network.links()) {
+  const { linkType, term, span } = link.metadata();
+  if (linkType === LinkType.Semantic && term?.startsWith('value:')) {
+    const split = term.indexOf(' ');
+    console.log(term.slice(6, split), JSON.parse(term.slice(split + 1)), span.byteRange);
+  }
+}
+```
+
+The duration covers `3,5 года` and contains `{"months":42}`. The number
+`3,5` also has a reading. Byte ranges are half-open UTF-8 offsets.
+Keep all readings for a span when the source is ambiguous.

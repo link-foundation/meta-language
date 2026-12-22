@@ -582,3 +582,22 @@ cd web && cargo test && cargo clippy --all-targets
 
 This repository uses changelog fragments in `changelog.d/`; code changes should
 include a fragment with the intended semantic-version bump.
+
+### Read normalized values
+
+```rust
+use meta_language::{LinkNetwork, LinkType, ParseConfiguration};
+
+let network = LinkNetwork::parse("March 2020 – present", "English", ParseConfiguration::default());
+for link in network.links() {
+    let metadata = link.metadata();
+    if metadata.link_type() == Some(LinkType::Semantic)
+        && let Some(value) = metadata.term().and_then(|term| term.strip_prefix("value:"))
+    {
+        println!("{value} {:?}", metadata.span().unwrap().byte_range());
+    }
+}
+```
+
+A date range has a JSON payload such as `{"from":"2020-03","to":"open"}`.
+Each reading keeps its own half-open UTF-8 byte interval.

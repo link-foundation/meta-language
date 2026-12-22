@@ -1,3 +1,4 @@
+import { extractNaturalLanguageValues } from './natural-language-values.js';
 import {
   ByteRange,
   LinkFlags,
@@ -172,6 +173,9 @@ export function annotateNaturalLanguage(network, document, text, language) {
     ...unicodeAnnotations(text).map((term) =>
       insertSemanticAnnotation(network, languageLink, term, detectedLanguage, documentSpan)),
   );
+  for (const { start, end, term } of extractNaturalLanguageValues(text, declaredLanguage)) {
+    annotations.push(insertSemanticAnnotation(network, languageLink, term, declaredLanguage, lines.span(start, end)));
+  }
   const workedExample = insertWorkedExampleAnnotation(network, text, declaredLanguage, documentSpan);
   if (workedExample) annotations.push(workedExample);
 

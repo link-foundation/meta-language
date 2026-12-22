@@ -140,6 +140,7 @@ export const ISSUE_195_SOURCES = Object.freeze({
   grammarSearch: 'https://github.com/link-foundation/meta-language/issues/235',
   runtimeGrammarAvailability: 'https://github.com/link-foundation/meta-language/issues/244',
   visibleText: 'https://github.com/link-foundation/meta-language/issues/238',
+  naturalLanguageValues: 'https://github.com/link-foundation/meta-language/issues/242',
   documentText: 'https://github.com/link-foundation/meta-language/issues/239',
 });
 
@@ -1390,6 +1391,7 @@ export async function buildIssue195Manifest(root) {
     ...buildRuntimeGrammarAvailabilityRequirements(fixtureCatalog),
     ...buildDocumentTextRequirements(fixtureCatalog),
     ...buildVisibleTextRequirements(fixtureCatalog),
+    ...buildValueRequirements(fixtureCatalog),
   ];
   const consumersByRow = downstreamByRow(parseConsumerMatrix(consumerMatrixText));
   for (const entry of requirements) {
@@ -1434,4 +1436,35 @@ export async function buildIssue195Manifest(root) {
     fixtureCatalog,
     atomicRequirements: requirements.sort((left, right) => left.id.localeCompare(right.id)),
   };
+}
+
+function buildValueRequirements(fixtureCatalog) {
+  const runtimes = ['javascript', 'rust'];
+  return Object.entries({
+    digits: 'Normalize decimal commas and grouped digits with ordinary, nonbreaking and narrow spaces, dots and commas.',
+    words: 'Evaluate cardinal phrases and inflected forms including fractional Russian cardinals.',
+    money: 'Normalize currency symbols, codes and scaled monetary bounds with shared or repeated units.',
+    duration: 'Convert fractional years and counted units to months while preserving comparisons.',
+    dates: 'Normalize calendar dates and named months at their written precision.',
+    interval: 'Preserve both endpoints of closed and open calendar intervals.',
+    ambiguity: 'Emit both the numeric range and partial date reading of the same ambiguous text.',
+  }).map(([group, behavior]) => {
+    const id = 'I195-VALUES-' + group.toUpperCase();
+    const fixtureId = 'values:' + group;
+    fixtureCatalog[fixtureId] = pinnedFixture('parity/fixtures/natural-language-values.lino', group);
+    return requirement({
+      id, source: ISSUE_195_SOURCES.naturalLanguageValues, area: 'natural-language-values',
+      scope: { language: 'Natural language', version: '1', edition: 'Shared value grammar',
+        aliases: ['English', 'Russian', 'French', 'Spanish'], extensions: ['.txt'], construct: group },
+      expectedBehavior: behavior + ' Attach semantic links to exact source bytes.',
+      requiredRuntimes: runtimes,
+      implementationEntryPoints: {
+        javascript: ['js/src/natural-language.js', 'js/src/natural-language-values.js'],
+        rust: ['rust/src/natural_language.rs', 'rust/src/natural_language_values.rs'],
+      },
+      verifications: runtimes.map(runtime => verification({
+        requirementId: id, runtime, suffix: 'behavior', fixtureIds: [fixtureId], assertions: [group],
+      })),
+    });
+  });
 }
