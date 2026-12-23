@@ -244,18 +244,21 @@ impl DoubletsLinkStore {
         let nonce = self.store.create_point()?;
         let id_link = self.store.create_link(nonce, id.as_u64())?;
         let header = self.store.create_link(TAG_HEADER, id_link)?;
+        // The unit store indexes pairs by their endpoints. Reuse identical
+        // field and value pairs across records so each stays addressable.
+        // Headers and their associations remain specific to this revision.
         for (position, reference) in references.iter().enumerate() {
             let position = stored_position(position)?;
-            let entry = self.store.create_link(TAG_REFERENCE, position)?;
-            let value = self.store.create_link(entry, reference.as_u64())?;
+            let entry = self.store.get_or_create(TAG_REFERENCE, position)?;
+            let value = self.store.get_or_create(entry, reference.as_u64())?;
             self.store.create_link(header, value)?;
         }
 
         let metadata = encode_metadata(metadata, registered_term, deleted)?;
         for (position, byte) in metadata.iter().enumerate() {
             let position = stored_position(position)?;
-            let entry = self.store.create_link(TAG_METADATA_BYTE, position)?;
-            let value = self.store.create_link(entry, u64::from(*byte) + 1)?;
+            let entry = self.store.get_or_create(TAG_METADATA_BYTE, position)?;
+            let value = self.store.get_or_create(entry, u64::from(*byte) + 1)?;
             self.store.create_link(header, value)?;
         }
         Ok(())
