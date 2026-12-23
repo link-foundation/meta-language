@@ -242,7 +242,13 @@ impl DoubletsLinkStore {
         deleted: bool,
     ) -> Result<(), StorageError> {
         let nonce = self.store.create_point()?;
-        let id_link = self.store.create_link(nonce, id.as_u64())?;
+        // A new point already represents (nonce, nonce), including (1, 1)
+        // for the first logical record in an empty store.
+        let id_link = if nonce == id.as_u64() {
+            nonce
+        } else {
+            self.store.create_link(nonce, id.as_u64())?
+        };
         let header = self.store.create_link(TAG_HEADER, id_link)?;
         // The unit store indexes pairs by their endpoints. Reuse identical
         // field and value pairs across records so each stays addressable.
@@ -250,7 +256,7 @@ impl DoubletsLinkStore {
         for (position, reference) in references.iter().enumerate() {
             let position = stored_position(position)?;
             let entry = self.store.get_or_create(TAG_REFERENCE, position)?;
-            let value = self.store.get_or_create(entry, reference.as_u64())?;
+            let value = self.reference_value(entry, reference.as_u64())?;
             self.store.create_link(header, value)?;
         }
 
@@ -262,6 +268,22 @@ impl DoubletsLinkStore {
             self.store.create_link(header, value)?;
         }
         Ok(())
+    }
+
+    fn reference_value(&mut self, entry: u64, target: u64) -> Result<u64, StorageError> {
+        let any = self.store.constants().any;
+        if target != any {
+            return Ok(self.store.get_or_create(entry, target)?);
+        }
+        // A logical id can equal the query wildcard. Compare it as data.
+        let existing = self
+            .store
+            .each_iter([any, entry, any])
+            .find(|pair| pair.target == target);
+        if let Some(pair) = existing {
+            return Ok(pair.index);
+        }
+        Ok(self.store.create_link(entry, target)?)
     }
 
     fn decode_all_records(&self) -> Result<Vec<StoredLinkRecord>, StorageError> {
