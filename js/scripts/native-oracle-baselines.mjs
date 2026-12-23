@@ -29,6 +29,6 @@ export function nativeOracleBaselineRustSource() {
     + Object.values({ ...baselines, ...profileBaselines }).map(({ grammar, archiveName, archivePath, symbol }) =>
       `    (\n        ${JSON.stringify(grammar.id)},\n        ${JSON.stringify(grammar.version)},\n`
       + `        ${JSON.stringify(archiveName)},\n        ${JSON.stringify(archivePath)},\n`
-      + `        ${JSON.stringify(symbol)},\n        ${symbol}_baseline,\n    ),\n`).join('')
+      + `        ${JSON.stringify(symbol)},\n        ${symbol}_baseline\n    ),\n`).join('')
     + '}\n';
 }

@@ -10,7 +10,7 @@ import {
   formatLanguageCatalog,
   nativeGrammarRustSource,
 } from '../scripts/build-language-catalog.mjs';
-import { nativeOracleBaseline } from '../scripts/native-oracle-baselines.mjs';
+import { nativeOracleBaseline, nativeOracleBaselineRustSource } from '../scripts/native-oracle-baselines.mjs';
 import { GRAMMAR_LOCK } from '../src/programming-language-parser.js';
 import {
   LANGUAGE_CATALOG,
@@ -23,6 +23,15 @@ import {
 } from '../src/index.js';
 
 const inventory = readProjectData(new URL('../../parity/language-grammar-inventory.json', import.meta.url));
+
+test('native oracle tuples end with the identifier expected by both Rust macros', async () => {
+  const generated = nativeOracleBaselineRustSource();
+  const directory = new URL('../../rust/oracles/native-source-oracles/', import.meta.url);
+  assert.equal(await readFile(new URL('baselines.rs', directory), 'utf8'), generated);
+  const tuples = generated.split('    (\n').slice(1);
+  assert.ok(tuples.length > 0);
+  for (const tuple of tuples) assert.match(tuple, /\n        \w+_baseline\n    \),/u);
+});
 
 test('the Rust native grammar embedding is generated for every inventory entry', async () => {
   const generated = nativeGrammarRustSource(inventory);

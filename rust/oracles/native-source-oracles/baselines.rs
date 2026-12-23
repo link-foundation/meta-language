@@ -6,7 +6,7 @@ native_oracle_baselines! {
         "tree-sitter-dart-0.2.0",
         "rust/vendor/tree-sitter-oracle-baselines/tree-sitter-dart-0.2.0.crate",
         "tree_sitter_dart",
-        tree_sitter_dart_baseline,
+        tree_sitter_dart_baseline
     ),
     (
         "erlang",
@@ -14,7 +14,7 @@ native_oracle_baselines! {
         "tree-sitter-erlang-0.20.0",
         "rust/vendor/tree-sitter-oracle-baselines/tree-sitter-erlang-0.20.0.crate",
         "tree_sitter_erlang",
-        tree_sitter_erlang_baseline,
+        tree_sitter_erlang_baseline
     ),
     (
         "json5",
@@ -22,7 +22,7 @@ native_oracle_baselines! {
         "tree-sitter-json5-orchard-0.1.0",
         "rust/vendor/tree-sitter-oracle-baselines/tree-sitter-json5-orchard-0.1.0.crate",
         "tree_sitter_json5_orchard",
-        tree_sitter_json5_orchard_baseline,
+        tree_sitter_json5_orchard_baseline
     ),
     (
         "powershell",
@@ -30,7 +30,7 @@ native_oracle_baselines! {
         "tree-sitter-powershell-0.26.4",
         "rust/vendor/tree-sitter-oracle-baselines/tree-sitter-powershell-0.26.4.crate",
         "tree_sitter_powershell",
-        tree_sitter_powershell_baseline,
+        tree_sitter_powershell_baseline
     ),
     (
         "proto",
@@ -38,7 +38,7 @@ native_oracle_baselines! {
         "tree-sitter-proto-0.6.0",
         "rust/vendor/tree-sitter-oracle-baselines/tree-sitter-proto-0.6.0.crate",
         "tree_sitter_proto",
-        tree_sitter_proto_baseline,
+        tree_sitter_proto_baseline
     ),
     (
         "scheme",
@@ -46,7 +46,7 @@ native_oracle_baselines! {
         "tree-sitter-scheme-0.24.7",
         "rust/vendor/tree-sitter-oracle-baselines/tree-sitter-scheme-0.24.7.crate",
         "tree_sitter_scheme",
-        tree_sitter_scheme_baseline,
+        tree_sitter_scheme_baseline
     ),
     (
         "sql",
@@ -54,7 +54,7 @@ native_oracle_baselines! {
         "tree-sitter-sequel-0.3.11",
         "rust/vendor/tree-sitter-oracle-baselines/tree-sitter-sequel-0.3.11.crate",
         "tree_sitter_sql",
-        tree_sitter_sql_baseline,
+        tree_sitter_sql_baseline
     ),
     (
         "csharp",
@@ -62,6 +62,6 @@ native_oracle_baselines! {
         "tree-sitter-c-sharp-0.23.5",
         "rust/vendor/tree-sitter-oracle-baselines/tree-sitter-c-sharp-0.23.5.crate",
         "tree_sitter_c_sharp",
-        tree_sitter_c_sharp_baseline,
+        tree_sitter_c_sharp_baseline
     ),
 }
