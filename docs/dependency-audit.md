@@ -6,7 +6,7 @@
 
 # Dependency audit
 
-Audit date: 2026-12-22
+Audit date: 2026-12-23
 
 This inventory lists every runtime, development, build and optional dependency
 of the two published packages and the website crate, every lockfile
@@ -246,8 +246,6 @@ they are.
 | `synstructure` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.14.0` | transitive |  | 0.14.0 (crates.io, synstructure) | version | current |  |
 | `tap` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.0.1` | transitive |  | 1.0.1 (crates.io, tap) | version | current |  |
 | `tempfile` | `rust/Cargo.lock` | `rust/Cargo.lock` | `3.27.0` | transitive |  | 3.27.0 (crates.io, tempfile) | version | current |  |
-| `thiserror-impl` | `rust/Cargo.lock` | `rust/Cargo.lock` | `2.0.21` | transitive |  | 2.0.21 (crates.io, thiserror-impl) | version | current |  |
-| `thiserror` | `rust/Cargo.lock` | `rust/Cargo.lock` | `2.0.21` | transitive |  | 2.0.21 (crates.io, thiserror) | version | current |  |
 | `tinyvec` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.13.3` | transitive |  | 1.13.3 (crates.io, tinyvec) | version | current |  |
 | `tree-sitter-agda` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `1.3.3` | direct, development | `=1.3.3` | 1.3.3 (crates.io, tree-sitter-agda) | version | current |  |
 | `tree-sitter-bash` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.25.1` | direct, runtime | `=0.25.1` | 0.25.1 (crates.io, tree-sitter-bash) | version | current |  |
@@ -385,7 +383,6 @@ they are.
 | `url` | `rust/Cargo.lock` | `rust/Cargo.lock` | `2.5.9` | transitive |  | 2.5.9 (crates.io, url) | version | current |  |
 | `utf_types` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.0.0` | transitive |  | 1.0.0 (crates.io, utf_types) | version | current |  |
 | `utf8_iter` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.1.0` | transitive |  | 1.1.0 (crates.io, utf8_iter) | version | current |  |
-| `uuid` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.29.3` | transitive |  | 1.29.3 (crates.io, uuid) | version | current |  |
 | `wasm-bindgen-macro-support` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.2.130` | transitive |  | 0.2.130 (crates.io, wasm-bindgen-macro-support) | version | current |  |
 | `wasm-bindgen-macro` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.2.130` | transitive |  | 0.2.130 (crates.io, wasm-bindgen-macro) | version | current |  |
 | `wasm-bindgen-shared` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.2.130` | transitive |  | 0.2.130 (crates.io, wasm-bindgen-shared) | version | current |  |
@@ -479,6 +476,9 @@ they are.
 | `tree-sitter-matlab` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `1.3.5` | direct, runtime | `=1.3.5` | 1.3.5 (crates.io, tree-sitter-matlab) | version | current |  |
 | `tree-sitter-scala` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.26.15` | direct, runtime | `=0.26.15` | 0.26.15 (crates.io, tree-sitter-scala) | version | current |  |
 | `ts-parser-perl` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `2.1.4` | direct, runtime | `=2.1.4` | 2.1.4 (crates.io, ts-parser-perl) | version | current |  |
+| `thiserror-impl` | `rust/Cargo.lock` | `rust/Cargo.lock` | `2.0.23` | transitive |  | 2.0.23 (crates.io, thiserror-impl) | version | current |  |
+| `thiserror` | `rust/Cargo.lock` | `rust/Cargo.lock` | `2.0.23` | transitive |  | 2.0.23 (crates.io, thiserror) | version | current |  |
+| `uuid` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.30.0` | transitive |  | 1.30.0 (crates.io, uuid) | version | current |  |
 
 ## Experiment manifests
 
@@ -887,7 +887,7 @@ they are.
 | `ocaml/setup-ocaml` | `.github/workflows/ci.yml` | `v3` | v3.9.1 (GitHub release, ocaml/setup-ocaml) | major | current |  |
 | `peter-evans/create-pull-request` | `.github/workflows/rust.yml` | `v8` | v8.1.4 (GitHub release, peter-evans/create-pull-request) | major | current |  |
 | `taiki-e/install-action` | `.github/workflows/rust.yml` | `cargo-llvm-cov` |  | floating | current |  |
-| `taiki-e/install-action` | `.github/workflows/rust.yml` | `v2` | v2.91.6 (GitHub release, taiki-e/install-action) | major | current |  |
+| `taiki-e/install-action` | `.github/workflows/rust.yml` | `v2` | v2.91.7 (GitHub release, taiki-e/install-action) | major | current |  |
 | `dtolnay/rust-toolchain` | `.github/workflows/ci.yml`, `.github/workflows/rust.yml` | `1.99.1` | 1.100.1 (GitHub release, rust-lang/rust) | version | behind | Held by the native assertion profile, which covers Rust >=1.90.0 <1.100.0. The GitHub release list identifies 1.99.1 as its newest stable toolchain. |
 | `dtolnay/rust-toolchain` | `.github/workflows/ci.yml`, `.github/workflows/dependency-refresh.yml` | `1.100.1` | 1.100.1 (GitHub release, rust-lang/rust) | version | current |  |
 
@@ -1016,7 +1016,7 @@ they are.
 
 ## Behind the current stable release
 
-33 retained items are behind their current stable release on 2026-12-22, each for the recorded reason.
+33 retained items are behind their current stable release on 2026-12-23, each for the recorded reason.
 33 of them are at their newest compatible release, verified against the requirements that hold them;
 0 are stale and fail the delivery check.
 
