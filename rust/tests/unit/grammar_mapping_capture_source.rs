@@ -32,8 +32,50 @@ fn sha256(bytes: impl AsRef<[u8]>) -> String {
         })
 }
 
-fn dependency_capture(root: &Path, relative: &str, mut bytes: Vec<u8>) -> Vec<u8> {
+// Apply the same two history steps as restoreDependencyWorkflowSource in JavaScript.
+fn integration_capture(root: &Path, relative: &str, bytes: &[u8]) -> Vec<u8> {
+    static SOURCES: OnceLock<Vec<Value>> = OnceLock::new();
+    let sources = SOURCES.get_or_init(|| {
+        let archive: Value = meta_language::project_data::read_project_data_file(
+            root.join("parity/self-translation/ci-integration-source-history.lino"),
+        )
+        .unwrap();
+        assert_eq!(
+            archive["parents"]["dependencies"],
+            "a74478502d3d068c11b474fd7f0917f2103d80d9"
+        );
+        archive["sources"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| {
+                row["parent"] == "dependencies"
+                    && DEPENDENCY_CAPTURES
+                        .iter()
+                        .any(|(file, _)| row["file"] == *file)
+            })
+            .cloned()
+            .collect()
+    });
+    assert_eq!(sources.len(), DEPENDENCY_CAPTURES.len());
+    let row = sources.iter().find(|row| row["file"] == relative).unwrap();
+    assert_eq!(Value::from(bytes.len()), row["bytes"]);
+    assert_eq!(sha256(bytes), row["current"].as_str().unwrap());
+    let original = row["original"].as_str().unwrap().as_bytes();
+    assert_eq!(
+        Value::from(original.len()),
+        row["certificate"]["blob"]["bytes"]
+    );
+    assert_eq!(
+        sha256(original),
+        row["certificate"]["blob"]["sha256"].as_str().unwrap()
+    );
+    original.to_vec()
+}
+
+fn dependency_capture(root: &Path, relative: &str, current: &[u8]) -> Vec<u8> {
     static CAPTURES: OnceLock<Vec<Value>> = OnceLock::new();
+    let mut bytes = integration_capture(root, relative, current);
     let captures = CAPTURES.get_or_init(|| {
         let archive: Value = meta_language::project_data::read_project_data_file(
             root.join("parity/self-translation/dependency-workflow-source-history.lino"),
@@ -88,7 +130,7 @@ pub fn original_capture(relative: &str, bytes: Vec<u8>) -> Vec<u8> {
         .iter()
         .any(|(file, _)| *file == relative)
     {
-        return dependency_capture(&root, relative, bytes);
+        return dependency_capture(&root, relative, &bytes);
     }
     let originals = profile["sources"]
         .as_array()
