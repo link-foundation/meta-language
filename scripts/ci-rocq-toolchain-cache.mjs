@@ -7,7 +7,7 @@ import * as filesystem from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-const selectedPackages = [['rocq-core', '9.3.0'], ['rocq-stdlib', '9.2.0'], ['rocq-prover', 'meta.1']];
+const selectedPackages = [['rocq-core', '9.3.1'], ['rocq-stdlib', '9.2.0'], ['rocq-prover', 'meta.1']];
 
 /** Query actual installed identities; accept only this job's owned local switch. */
 export function readRocqToolchainCache({env = process.env, platform = process.platform,
@@ -56,8 +56,8 @@ export function verifyRocqToolchainCache(expectedKey, options) {
     assert.equal(actual, expected, 'the installed ' + name + ' version is exact');
   }
   const version = current.execute('opam', ['exec', '--', 'rocq', '--version']);
-  assert.ok(version.split(/\r?\n/u).some(line => line.includes('Rocq') && /(?:^|[^0-9])9\.3\.0(?:[^0-9.]|$)/u.test(line)),
-    'the selected Rocq executable reports version 9.3.0');
+  assert.ok(version.split(/\r?\n/u).some(line => line.includes('Rocq') && /(?:^|[^0-9])9\.3\.1(?:[^0-9.]|$)/u.test(line)),
+    'the selected Rocq executable reports version 9.3.1');
   return {key: current.key, path: current.path};
 }
 

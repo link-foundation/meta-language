@@ -112,6 +112,36 @@ fn lino_text_and_doublets_binary_storage_are_equivalent() {
 }
 
 #[test]
+fn repeated_fields_retain_distinct_records_across_reopening() {
+    let path = temp_store_path("repeated-fields");
+    let mut store = DoubletsLinkStore::create_file(&path).unwrap();
+    let concept = LinkStore::create(&mut store, &[], LinkMetadata::new()).unwrap();
+    assert_eq!(concept.as_u64(), 1);
+    let mut records = BTreeSet::new();
+    for _ in 0..8 {
+        let metadata = LinkMetadata::new().with_link_type(LinkType::Relation);
+        let id = LinkStore::create(&mut store, &[concept, concept], metadata).unwrap();
+        assert!(records.insert(id));
+    }
+    let wildcard =
+        meta_language::LinkId::from_u64(doublets::data::LinksConstants::<u64>::new().any);
+    store
+        .create_with_id(wildcard, &[wildcard], &LinkMetadata::new(), false)
+        .unwrap();
+    drop(store);
+    let reopened = DoubletsLinkStore::open_file(&path).unwrap();
+    let special = LinkStore::read(&reopened, wildcard).unwrap().unwrap();
+    assert_eq!(special.references(), &[wildcard]);
+    for id in records {
+        let link = LinkStore::read(&reopened, id).unwrap().unwrap();
+        assert_eq!(link.references(), &[concept, concept]);
+        assert_eq!(link.metadata().link_type(), Some(LinkType::Relation));
+    }
+    drop(reopened);
+    remove_store_files(path);
+}
+
+#[test]
 fn doublets_link_store_supports_crud_search_and_read_only_access() {
     let path = temp_store_path("crud");
     let mut store = DoubletsLinkStore::create_file(&path).expect("create doublets store");

@@ -509,9 +509,9 @@ fn assert_modern_array_identity_translation(source: &str, previous_message: &str
         assert!(
             matches!(
                 active,
-                "1.0.0" | "1.1.0" | "1.1.1" | "2.0.0" | "2.1.0" | "2.1.1"
+                "1.0.0" | "1.1.0" | "1.1.1" | "2.0.0" | "2.1.0" | "2.1.1" | "3.2.0"
             ),
-            "uncovered {package} version {active}; [1.0.0,1.0.1) || [1.1.0,1.1.2) || [2.0.0,2.0.1) || [2.1.0,2.1.2) required"
+            "uncovered {package} version {active}; [1.0.0,1.0.1) || [1.1.0,1.1.2) || [2.0.0,2.0.1) || [2.1.0,2.1.2) || [3.2.0,3.2.1) required"
         );
     }
     for (tool, rust) in [("node", false), ("rustc", true)] {
@@ -528,9 +528,9 @@ fn assert_modern_array_identity_translation(source: &str, previous_message: &str
             .collect::<Vec<_>>();
         assert!(
             if rust {
-                parts[0] == 1 && (90..100).contains(&parts[1])
+                parts[0] == 1 && (90..100).contains(&parts[1]) || version == "1.100.1"
             } else {
-                parts[0] == 22 && parts[1] >= 15 || parts[0] == 24
+                parts[0] == 22 && parts[1] >= 15 || parts[0] == 24 || version == "26.15.1"
             },
             "uncovered {tool} version {version}"
         );

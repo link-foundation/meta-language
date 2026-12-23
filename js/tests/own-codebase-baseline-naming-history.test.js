@@ -5,6 +5,8 @@ import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import test from 'node:test';
+import {restoreAutomatedTranslationPauseSource} from '../scripts/automated-translation-pause-source-history.mjs';
+import {ciIntegrationParents,restoreCiIntegrationSource} from '../scripts/ci-integration-source-history.mjs';
 import {extractNameInventory,NAME_INVENTORIES} from '../scripts/issue-195-naming.mjs';
 import {extractOwnCodebaseHistoricalNames,readOwnCodebaseHistoricalNamingPolicy,
   readOwnCodebaseHistoricalNamingSources,verifyOwnCodebaseHistoricalNamingSources} from '../scripts/own-codebase-baseline-naming-history.mjs';
@@ -41,10 +43,39 @@ test('unknown whole current naming sources and driver bytes cannot borrow histor
   const requiredFiles=new Set([...history.views.map(view=>view.file),history.driver.file,
     ...readOwnCodebaseHistoricalNamingPolicy().additionalSourceViews.views.map(row=>row.file)]);
   const expected=extractOwnCodebaseHistoricalNames(root,NAME_INVENTORIES,history);
+  // The complete B63 validator definition predates a74478502's Rust version
+  // check. Authenticate that branch independently of the ec9f4efb0 witness.
+  for(const [file,record,dependencyDigest] of [
+    ['js/scripts/formal-ai-workload-partitions.mjs','repository.validate-formal-artificial-intelligence-workload-partition','62d4a78a49f5cc3c73bc9f7110bf9a0d5c1d9a9a1b82731285b2b6e2b6c10055'],
+    ['rust/tests/unit/grammar_recursive_selection.rs','repository.check-native-mapped-correspondence-forgeries','116fcf4b8a130d633c19acb378bdcf73e9b6d5dc6f218be2eb92e93fa314521d'],
+  ]){
+    const original=readFileSync(join(root,file),'utf8');
+    const predecessor=restoreCiIntegrationSource(original,file,'dependencies');
+    assert.notEqual(original,predecessor);
+    assert.equal(digest(predecessor),dependencyDigest);
+    assert.equal(restoreCiIntegrationSource(original+'\n',file,'dependencies'),original+'\n');
+    const witness=restoreAutomatedTranslationPauseSource(original,file,ciIntegrationParents.naming);
+    const rows=expected.filter(row=>row.file===file&&row.record===record);
+    // B70 also registered the JavaScript validator on the dependency branch.
+    const inventories=['B63 actual source names for '+file];
+    if(file==='js/scripts/formal-ai-workload-partitions.mjs'){
+      inventories.push('B70 physical field source view names for '+file);
+      assert.equal(rows[1].sourceView.archive,'parity/self-translation/ci-integration-source-history.lino');
+      assert.equal(rows[1].sourceView.revision,ciIntegrationParents.dependencies);
+      assert.equal(rows[1].sourceView.sha256,dependencyDigest);
+    }
+    assert.deepEqual(rows.map(row=>row.inventory),inventories,record);
+    assert.equal(rows[0].sourceView.archive,'parity/self-translation/automated-translation-pause-source-history.lino');
+    assert.equal(rows[0].sourceView.revision,ciIntegrationParents.naming);
+    assert.equal(rows[0].sourceView.sha256,digest(witness));
+  }
   const files=new Set([...requiredFiles,...expected.map(row=>row.file)]);
+  const dependencyInputs=NAME_INVENTORIES.flatMap(entry=>entry.files)
+    .filter(file=>Object.hasOwn(dependencyWorkflowPredecessors,file));
+  const fixtureFiles=new Set([...files,...dependencyInputs]);
   const scratch=mkdtempSync(join(tmpdir(),'meta-language-own-naming-'));
   try{
-    for(const file of files){const destination=join(scratch,file);mkdirSync(dirname(destination),{recursive:true});writeFileSync(destination,readFileSync(join(root,file)));}
+    for(const file of fixtureFiles){const destination=join(scratch,file);mkdirSync(dirname(destination),{recursive:true});writeFileSync(destination,readFileSync(join(root,file)));}
     assert.deepEqual(extractOwnCodebaseHistoricalNames(scratch,NAME_INVENTORIES,history),expected);
     for(const file of files){
       const destination=join(scratch,file),source=readFileSync(destination);writeFileSync(destination,Buffer.concat([source,Buffer.from('\n')]));
@@ -61,6 +92,8 @@ test('unknown whole current naming sources and driver bytes cannot borrow histor
     assert.throws(()=>extractOwnCodebaseHistoricalNames(scratch,[...NAME_INVENTORIES,NAME_INVENTORIES.find(entry=>entry.inventory===history.views[0].inventory)],history));
   }finally{rmSync(scratch,{recursive:true,force:true});}
 });
+
+import {dependencyWorkflowPredecessors} from '../scripts/dependency-workflow-source-history.mjs';
 
 test('complete certificate and coherent historical source forgeries refuse without replacing original definitions',()=>{
   const history=readOwnCodebaseHistoricalNamingSources();

@@ -213,14 +213,15 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@1.99.1
         with:
           components: rustfmt, clippy
 
       - name: Setup Node.js for shared JavaScript reports
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          # Use one exact Node release within the supported assertion range.
+          node-version: 24.24.0
 
       - name: Cache cargo registry
         uses: actions/cache@v6
@@ -239,7 +240,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             rust/target
-          key: ${{ runner.os }}-cargo-check-1.99.0-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-check-1.99.1-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Simulate fresh merge with base branch
         env:
@@ -330,12 +331,12 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@1.99.1
 
       - name: Setup Node.js for independent grammar sources
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
@@ -359,9 +360,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             rust/target
-          key: ${{ runner.os }}-cargo-check-1.99.0-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-check-1.99.1-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-check-1.99.0-
+            ${{ runner.os }}-cargo-check-1.99.1-
 
       - name: Check every target with every feature
         run: node ../scripts/with-cache-cleanup.mjs --event build -- cargo check --locked --all-targets --all-features
@@ -400,12 +401,12 @@ jobs:
 
       # The frozen compiler profile covers stable Rust and Cargo >=1.90.0 <1.100.0.
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@1.99.1
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
@@ -420,7 +421,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             rust/target
-          key: ${{ runner.os }}-cargo-check-1.99.0-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-check-1.99.1-${{ hashFiles('**/Cargo.lock') }}
           fail-on-cache-miss: true
 
       - name: Release the restored build target before allocating isolated scratch
@@ -431,7 +432,17 @@ jobs:
       - name: Compile and execute the bounded frozen native candidate
         env:
           META_LANGUAGE_B95_NATIVE_OUTCOME: '1'
-        run: node --max-old-space-size=512 experiments/grammar-outcome-network/native-transport/runner/run.mjs --native
+        shell: bash
+        run: |
+          frozen_revision=$(node --input-type=module -e 'import {overlayPolicy} from "./experiments/grammar-outcome-network/native-transport/runner/policy.mjs"; process.stdout.write(overlayPolicy.baseCommit);')
+          dependencies=$(mktemp -d "$RUNNER_TEMP/meta-language-bulk95-dependencies-XXXXXX")
+          trap 'rm -rf -- "$dependencies"' EXIT
+          git archive "$frozen_revision" js/package.json js/package-lock.json rust | tar -x -C "$dependencies"
+          npm ci --prefix "$dependencies/js" --ignore-scripts
+          cargo fetch --locked --manifest-path "$dependencies/rust/Cargo.toml"
+          rm -rf -- "$dependencies/rust"
+          META_LANGUAGE_B95_FROZEN_JAVASCRIPT="$dependencies/js" \
+            node --max-old-space-size=512 experiments/grammar-outcome-network/native-transport/runner/run.mjs --native
 
       - name: Release only stopped experiment scratch and retain its ownership receipt
         if: ${{ !cancelled() }}
@@ -489,7 +500,7 @@ jobs:
       - name: Setup Node.js for independent grammar sources
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
@@ -568,7 +579,7 @@ jobs:
       - name: Setup Node.js for independent grammar sources
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
@@ -708,12 +719,13 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@1.99.1
 
       - name: Setup Node.js for translated JavaScript tests
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          # Use one exact Node release within the supported assertion range.
+          node-version: 24.24.0
           cache: npm
           cache-dependency-path: js/package-lock.json
 
@@ -807,9 +819,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             rust/target
-          key: ${{ runner.os }}-cargo-test-1.99.0-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-test-1.99.1-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-test-1.99.0-
+            ${{ runner.os }}-cargo-test-1.99.1-
 
       # Tests and doc tests run through the cleanup wrapper; examples are
       # only checked, not linked, so the target stays small.
@@ -1100,12 +1112,12 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@1.99.1
 
       - name: Setup Node.js for raw source observations
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
@@ -1260,14 +1272,15 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@1.99.1
         with:
           components: llvm-tools-preview
 
       - name: Setup Node.js for shared JavaScript reports
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          # Use one exact Node release within the supported assertion range.
+          node-version: 24.24.0
           cache: npm
           cache-dependency-path: js/package-lock.json
 

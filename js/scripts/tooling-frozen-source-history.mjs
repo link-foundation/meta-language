@@ -6,6 +6,7 @@ import {readFileSync} from 'node:fs';
 import {readBootstrapStructuredDataLino} from '../../scripts/lib/structured-data-bootstrap.mjs';
 import {tokenize} from '../src/translation/lexer.js';
 import {verifyGitArtifactCertificate} from './git-object-certificate.mjs';
+import {restoreDependencyWorkflowSource} from './dependency-workflow-source-history.mjs';
 import {readOwnCodebaseTestRegistrationHistory,restoreOwnCodebaseTestRegistrationClassifier} from './own-codebase-test-registration-history.mjs';
 const root=new URL('../../',import.meta.url);
 export const TOOLING_FROZEN_SOURCE_REVISION='7881e1e6f83818e0b25b77e1b3ab15c2d51ca9f3';
@@ -16,6 +17,11 @@ export const CURRENT_CONVERSATION_SOURCE={path:'js/scripts/issue-195-conversatio
 const policyPath='parity/self-translation/tooling-frozen-source-history.lino';
 const policySha256='8b602ac07193d0e927cb29ec0314f93af9bab6ec592ee5474f875814e3086790';
 const linkStructureClassifierSha256 = new Set([
+  '171af0595e7d74e9054258f7e50fa730a8848386a5df327fb0a5ca73503aa60a',
+  '0267f0b83750d08d4684ce040f75fb0c472117afcfcee91dda6b0da0d65c3e67',
+  '85bbd0697872288ce7d0fdb7097334918dda01f0556fc3241893f14974547c87',
+  'b8adcba1b1e2c9179edaf301c5054f20e7ec8726775c0c281349c59d5a75a282',
+  'b28e98616b706fb2a32ab3220ae867289b254d18c106b27e46935cad496a5486',
   'd995510ca10ffabd8be756085e620113e0790b8ecf22277399ecdd6a6a9806a6',
   'ff67062aa9fc400163049daa0dbfc88f0ddbdd0ca2f497de173712e8de8d697e',
 ]);
@@ -147,10 +153,17 @@ export function verifyToolingFrozenSourceHistory(packet){
   return outputs;
 }
 
+// The frozen tooling packet includes the async array provenance check added
+// after the earlier dependency workflow snapshot.
+export function toolingSource(source,file){
+  return restoreDependencyWorkflowSource(source,file,file==='js/tests/ci-workflow-structure.test.js'
+    ? 'ec9f4efb0e9ef936114e09823981352f6db13700' : undefined);
+}
+
 export function readToolingFrozenSourceHistory(){
   const bytes=readFileSync(new URL(policyPath,root));assert.equal(toolingFrozenSourcePin(bytes).sha256,policySha256);
   const packet=readBootstrapStructuredDataLino(bytes.toString('utf8'));
-  for(const row of verifyToolingFrozenSourceHistory(packet))assert.equal(readFileSync(new URL(row.path,root),'utf8'),row.current);
+  for(const row of verifyToolingFrozenSourceHistory(packet))assert.equal(toolingSource(readFileSync(new URL(row.path,root),'utf8'),row.path),row.current);
   return packet;
 }
 
@@ -158,6 +171,7 @@ export function readToolingFrozenSourceHistory(){
  * this packet. A selected unknown successor cannot acquire an older guard view. */
 export function restoreToolingFrozenHostSource(source,file){
   assert.equal(typeof source,'string');assert.equal(typeof file,'string');
+  source=toolingSource(source,file);
   if(!TOOLING_FROZEN_HOSTS.some(row=>row.path===file))return source;
   const packet=readToolingFrozenSourceHistory(),row=packet.hosts.find(candidate=>candidate.path===file);
   assert.ok(row);if(source===row.source)return source;

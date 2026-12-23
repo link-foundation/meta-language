@@ -40,8 +40,14 @@ export function restoreGrammarSearchSource(file, currentSource) {
   if (!recipes.has(file)) return null;
   const current = pin(currentSource);
   let predecessorSource = currentSource;
-  if (file === documentTextRecipe.source.file && current.sha256 === grammarDocumentCrateRoot.sha256) {
-    assert.deepEqual(current, grammarDocumentCrateRoot);
+  if (file === documentTextRecipe.source.file && current.sha256 === '6d2499dcd29b6d2466060e53c72ab46a30aaabbf3466221100c9d957be27f3b5') {
+    predecessorSource = predecessorSource
+      .replace('#[allow(clippy::float_cmp)]\nmod lino_reference_literal_rules;\n', '')
+      .replace('/// The Links Notation types and parser version used by this crate.\npub use links_notation;\n', '');
+    assert.deepEqual(pin(predecessorSource), grammarDocumentCrateRoot, 'complete crate root before Links Notation migration');
+  }
+  if (file === documentTextRecipe.source.file && pin(predecessorSource).sha256 === grammarDocumentCrateRoot.sha256) {
+    assert.deepEqual(pin(predecessorSource), grammarDocumentCrateRoot);
     predecessorSource = predecessorSource.replace(
       'render_flat_grammar_links, render_grammar_layout_links,\n    render_grammar_links, render_links_expression,',
       'render_grammar_layout_links, render_grammar_links,\n    render_links_expression,',

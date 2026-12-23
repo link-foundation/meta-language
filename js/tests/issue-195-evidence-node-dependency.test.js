@@ -7,6 +7,7 @@ import {collectDependencies,ownStatus} from '../scripts/dependency-inventory.mjs
 import {readProjectData,serializeProjectData} from '../scripts/project-data.mjs';
 import {readStructuredDataLino} from '../src/structured-data-links.js';
 import {fileURLToPath} from 'node:url';
+import {restoreDependencyWorkflowSource} from '../scripts/dependency-workflow-source-history.mjs';
 
 test('exact Node runtime selectors compare all release coordinates and preserve moving and minimum engine profiles',()=>{
   for(const [pin,floor,expected]of [['24',false,'major'],['v24',false,'major'],['24.22',false,'minor'],
@@ -14,12 +15,15 @@ test('exact Node runtime selectors compare all release coordinates and preserve 
     assert.equal(readNodeRuntimeComparison(pin,floor),expected);
   }
   const root=fileURLToPath(new URL('../../',import.meta.url));
-  const node=collectDependencies(root).find(row=>row.id==='toolchain node@24.22.0');assert.ok(node);
+  const node=readNodeDependencyInventoryOriginalView().items.find(row=>row.id==='toolchain node@24.22.0');assert.ok(node);
   assert.equal(node.compare,'version');assert.equal(ownStatus({...node,current:'24.22.0'}),'current');
   assert.equal(ownStatus({...node,current:'24.22.1'}),'behind');
   assert.equal(ownStatus({...node,current:'24.23.0'}),'behind');
   assert.equal(ownStatus({...node,pinned:'24',compare:'major',current:'24.23.0'}),'current');
   assert.equal(ownStatus({...node,pinned:'24.22',compare:'minor',current:'24.22.1'}),'current');
+  const current=collectDependencies(root).filter(row=>row.category==='toolchain'&&row.name==='node'&&row.compare==='version');
+  assert.ok(current.length>0,'exact runtime selectors are still collected from the current project');
+  for(const row of current)assert.equal(ownStatus({...row,current:row.pinned}),'current');
 });
 
 test('one-source Node reconciliation retains every unrelated audit fact and exact original collector bytes',()=>{
@@ -76,7 +80,7 @@ test('original Node dependency test discovery preserves all draft source and the
   assert.equal(registrationHistory.revision,'52132727d7ce158762a4499b7032a42a9f16f3c3');
   for(const row of registrationHistory.sources){
     const source=readFileSync(new URL('../../'+row.file,import.meta.url),'utf8');
-    const current=Buffer.from(restoreAutomatedTranslationPauseSource(source,row.file));
+    const current=Buffer.from(restoreAutomatedTranslationPauseSource(restoreDependencyWorkflowSource(source,row.file),row.file));
     assert.equal(current.length,row.current.bytes);
     assert.equal(createHash('sha256').update(current).digest('hex'),row.current.sha256);
   }

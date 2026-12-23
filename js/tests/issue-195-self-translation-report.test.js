@@ -2,10 +2,52 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { automatedTranslationTest } from './support/automated-translation-test.js';
-import { compareRustDefinitions, createModuleContext, measureSelfTranslationModule, readModuleHeaderBindings, rustFunctionDefinitions, sourceCoverage } from '../scripts/generate-self-translation-report.mjs';
+import { compareRustDefinitions, createModuleContext, measureReportModules, measureSelfTranslationModule, partitionReportModules, readModuleHeaderBindings, rustFunctionDefinitions, sourceCoverage } from '../scripts/generate-self-translation-report.mjs';
 import { createReportMeasurementWorker } from '../scripts/self-translation-report-worker-host.mjs';
+import { readProjectData } from '../scripts/project-data.mjs';
+import { partitionGroupFiles, partitionMeasuredWorkloads, partitionTests, testFiles } from '../scripts/test-groups.mjs';
 import { DecoratorSet } from '../src/decorators.js';
 import { selfTranslate } from '../src/self-translation.js';
+
+test('report scheduling retains every source across eight balanced shards', () => {
+  const costs = readProjectData(new URL('../../parity/fixtures/ci-45080642295-report-costs.lino', import.meta.url));
+  const elapsed = new Map(costs.entries.map(row => [row.file, row.milliseconds]));
+  const files = [...elapsed.keys()].sort();
+  const shards = partitionMeasuredWorkloads(files, 8, { costs });
+  assert.equal(costs.logs.length, 8);
+  assert.deepEqual(shards.flat().sort(), files);
+  const loads = shards.map(shard => shard.reduce((sum, file) => sum + elapsed.get(file), 0));
+  assert.ok(Math.max(...loads) < 1_500_000, 'recorded costs leave a margin in the existing deadline');
+});
+
+test('report scheduling separates shard 2 import and measurement work while keeping every module', () => {
+  const costs = readProjectData(new URL('../../parity/fixtures/ci-45080642295-report-costs.lino', import.meta.url));
+  const files = costs.entries.map(row => row.file).sort();
+  const previous = partitionMeasuredWorkloads(files, 8, { costs });
+  const expected = previous.map(shard => [...shard]);
+  for (const [module, destination] of [
+    ['js/src/grammar-emitters/antlr.js', 7],
+    ['js/src/program-translation.js', 7],
+    ['js/src/translation/emit-rust.js', 8],
+  ]) {
+    const old = expected.find(shard => shard.includes(module));
+    old.splice(old.indexOf(module), 1);
+    expected[destination - 1].push(module);
+  }
+  const shards = partitionReportModules(files);
+  assert.deepEqual(shards, expected.map(shard => shard.sort()));
+  assert.deepEqual(shards.flat().sort(), files);
+});
+
+test('translation scheduling retains every test across six balanced shards', () => {
+  const files = partitionTests(testFiles()).groups.translation;
+  const shards = Array.from({ length: 6 }, (_, index) => partitionGroupFiles(files, `${index + 1}/6`));
+  assert.deepEqual(shards.flat().sort(), files);
+  const costs = readProjectData(new URL('../../parity/fixtures/ci-45080642295-translation-costs.lino', import.meta.url));
+  const elapsed = new Map(costs.entries.map(row => [row.file, row.milliseconds]));
+  const loads = shards.map(shard => shard.reduce((sum, file) => sum + (elapsed.get('js/tests/' + file) ?? 0), 0));
+  assert.ok(Math.max(...loads) < 600_000, 'balance the observed workload within the existing deadline');
+});
 
 test('one CI measurement worker preserves full source coverage, hashes and both independent comparisons', automatedTranslationTest, async () => {
   const module = 'js/src/translation/primitive-value-rules.js';
@@ -26,6 +68,37 @@ test('one CI measurement worker preserves full source coverage, hashes and both 
     assert.equal(repeated.sourceSha256, actual.sourceSha256);
     await assert.rejects(worker.measure('../outside.js', context), /inside js\/src/u);
   } finally { await worker.close(); }
+});
+
+test('two report measurements retain complete results and failures in source order', async () => {
+  const modules = ['first', 'second', 'third', 'fourth'].map(name => `js/src/${name}.js`);
+  const resolved = [];
+  const finished = [];
+  const { promise, resolve } = Promise.withResolvers();
+  const context = path => {
+    resolved.push(`js/src/${path}`);
+    return { path };
+  };
+  const firstWorker = async (module, { path }) => {
+    await promise;
+    finished.push(module);
+    return { path };
+  };
+  const secondWorker = async (module, { path }) => {
+    finished.push(module);
+    if (module === modules[1]) throw new Error('retained measurement failure');
+    if (module === modules[3]) resolve();
+    return { path };
+  };
+  const results = await measureReportModules(modules, context, [firstWorker, secondWorker]);
+  assert.deepEqual(resolved, modules);
+  assert.deepEqual(finished, [modules[1], modules[2], modules[3], modules[0]]);
+  assert.deepEqual(results, [
+    { module: modules[0], row: { path: 'first.js' } },
+    { module: modules[1], error: 'retained measurement failure' },
+    { module: modules[2], row: { path: 'third.js' } },
+    { module: modules[3], row: { path: 'fourth.js' } },
+  ]);
 });
 
 test('report import resolution checks callable candidates and avoids dependencies of carried classes', async (testContext) => {

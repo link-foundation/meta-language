@@ -1,4 +1,5 @@
 // Project two complete already certified sources; retain the driver predecessor.
+import { restoreDependencyWorkflowSource } from './dependency-workflow-source-history.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync,writeFileSync} from 'node:fs';
@@ -7,7 +8,7 @@ import {execFileSync} from 'node:child_process';
 import {verifyGitArtifactCertificate} from './git-object-certificate.mjs';
 import {readBootstrapStructuredDataLino} from '../../scripts/lib/structured-data-bootstrap.mjs';
 import {captureGitArtifactCertificate} from './capture-git-artifact-certificate.mjs';
-import {readOwnCodebaseHistoricalNamingPolicy,verifyOwnCodebaseHistoricalNamingSources} from './own-codebase-baseline-naming-history.mjs';
+import {restoreNamingSource,readOwnCodebaseHistoricalNamingPolicy,verifyOwnCodebaseHistoricalNamingSources} from './own-codebase-baseline-naming-history.mjs';
 import {checkProjectData,writeProjectData} from './project-data.mjs';
 const root=new URL('../../',import.meta.url);
 const pin=bytes=>({bytes:Buffer.byteLength(bytes),sha256:createHash('sha256').update(bytes).digest('hex')});
@@ -21,7 +22,7 @@ export function generateOwnCodebaseHistoricalNamingSources({check=false}={}){
   const views=policy.views.map(view=>{
     const selected=archive.sources.filter(row=>row.file===view.file);assert.equal(selected.length,1);const row=selected[0];
     assert.equal(row.commit,policy.revision);
-    assert.deepEqual(pin(readFileSync(new URL(view.file,root))),view.current);
+    assert.deepEqual(pin(restoreDependencyWorkflowSource(readFileSync(new URL(view.file,root),'utf8'),view.file)),view.current);
     return {...view,predecessor:{source:row.sourceText,bytes:row.bytes,sha256:row.sha256,certificate:structuredClone(row.certificate)}};
   });
   archive=null;global.gc?.();
@@ -66,7 +67,7 @@ export async function generateAdditionalOwnCodebaseHistoricalNamingSources({chec
   const views=[];
   for(const source of sources){
     globalThis.gc?.();
-    const current=readFileSync(new URL(source.file,root),'utf8');
+    const current=restoreNamingSource(readFileSync(new URL(source.file,root),'utf8'),source.file,source.current);
     assert.deepEqual(pin(current),source.current,'normal freshness checks retain every complete current source pin');
     for(const entry of NAME_INVENTORIES.filter(entry=>!entry.words&&entry.files.includes(source.file))){
       const actual=new Set(entry.extract(current,source.file));

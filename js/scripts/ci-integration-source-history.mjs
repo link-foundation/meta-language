@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
+import { readBootstrapStructuredDataLino } from '../../scripts/lib/structured-data-bootstrap.mjs';
+import { verifyGitArtifactCertificate } from './git-object-certificate.mjs';
+
+export const ciIntegrationHistoryPath = 'parity/self-translation/ci-integration-source-history.lino';
+export const ciIntegrationParents = Object.freeze({
+  naming: 'ec9f4efb0e9ef936114e09823981352f6db13700',
+  grammarSearch: 'b7b4dd4f2b79ea20a720cc17e04ff73530145f5b',
+  dependencies: 'a74478502d3d068c11b474fd7f0917f2103d80d9',
+  translationPause: 'dc466d06462e4b22031048e551e15f7f26bef57f',
+});
+export const mainNamingSources = Object.freeze([
+  'js/scripts/generate-grammar-attribute-order-fixtures.mjs',
+  'js/tests/grammar-attribute-order.test.js',
+  'js/tests/dependency-inventory.test.js',
+  'js/scripts/external-grammar-cache.mjs',
+  'js/tests/external-grammar-cache.test.js',
+  'experiments/original-link-complete-table-projection/raw-emission-producer-applicability.mjs',
+  'js/tests/issue-195-evidence-tooling-partitions.test.js',
+  'js/scripts/generate-tooling-frozen-source-history.mjs',
+  'js/tests/issue-195-evidence-tooling-frozen-sources.test.js',
+  'experiments/original-link-complete-table-projection/raw-consuming-emission.test.mjs',
+  'experiments/original-link-complete-table-projection/raw-consuming-emission.mjs',
+  'js/scripts/raw-consuming-snapshot-source-profile.mjs',
+  'js/scripts/generate-own-codebase-baseline-naming-history.mjs',
+  'js/scripts/current-ci-repair-source-history.mjs',
+  'scripts/ci-rocq-toolchain-cache.mjs',
+  'js/tests/ci-rocq-toolchain-cache.test.js',
+]);
+// These existing inventories identify complete source definitions changed by the merge.
+export const ciIntegrationNamingSources = Object.freeze({
+  'js/scripts/current-native-host-source-history.mjs': 'B70 physical field source view names',
+  'js/scripts/formal-ai-partition-bundles.mjs': 'B70 physical field source view names',
+  'js/scripts/formal-ai-workload-partitions.mjs': 'B70 physical field source view names',
+  'js/scripts/generate-ascii-text-predicate-host-history.mjs': 'B70 physical field source view names',
+  'js/scripts/generate-ascii-text-predicate-hosts.mjs': 'B70 physical field source view names',
+  'js/scripts/generate-boolean-value-source-history.mjs': 'B70 physical field source view names',
+  'js/scripts/generate-javascript-mutable-array-bindings.mjs': 'B70 physical field source view names',
+  'js/scripts/generate-modern-javascript-array-parity-fixtures.mjs': 'B70 physical field source view names',
+  'js/scripts/generate-program-string-host-registration-history.mjs': 'B70 physical field source view names',
+  'rust/tests/unit/grammar_included_range_archive.rs': 'B69 included range archive names',
+  'rust/tests/unit/grammar_recursive_selection.rs': 'B63 actual source names',
+  'rust/tests/unit/self_translation_scope.rs': 'B70 physical field source view names',
+  'rust/tests/unit/shared_numeric_function_links.rs': 'B70 physical field source view names',
+  'rust/tests/unit/translation_arrays.rs': 'B70 physical field source view names',
+  'rust/tests/unit/translation_ascii_text_predicates.rs': 'B70 physical field source view names',
+  'rust/tests/unit/translation_javascript_array_bindings.rs': 'B70 physical field source view names',
+  'rust/tests/unit/translation_owned_array_append.rs': 'B70 physical field source view names',
+  'rust/tests/unit/typescript_erasure.rs': 'B70 physical field source view names',
+});
+const root = new URL('../../', import.meta.url);
+const archiveDigest = '1b0f09b2d2786ae7736442365f2905fc298f409459220f7c6622fc94b376bf70';
+const digest = source => createHash('sha256').update(source).digest('hex');
+let archive;
+
+/** Authenticate a complete input before exposing either review's source view. */
+export function restoreCiIntegrationSource(source, file, parent) {
+  if (!archive) {
+    const bytes = readFileSync(new URL(ciIntegrationHistoryPath, root));
+    assert.equal(digest(bytes), archiveDigest);
+    const history = readBootstrapStructuredDataLino(bytes.toString('utf8'));
+    assert.deepEqual(history.parents, ciIntegrationParents);
+    archive = {
+      ...history,
+      sources: new Map(history.sources.map(row => [`${row.parent}:${row.current}`, row])),
+      verified: new Map(),
+    };
+    assert.equal(archive.sources.size, history.sources.length);
+  }
+  const key = `${parent}:${digest(source)}`;
+  const row = archive.sources.get(key);
+  if (!row || (row.file !== file && !(file.startsWith('.github/workflows/') && row.file.startsWith('.github/workflows/')))) {
+    return source;
+  }
+  if (!archive.verified.has(key)) {
+    assert.equal(row.bytes, Buffer.byteLength(source));
+    const revision = ciIntegrationParents[parent];
+    const certificate = {
+      ...row.certificate,
+      commitText: archive.commits[revision],
+      trees: row.certificate.trees.map(id => archive.trees[id]),
+    };
+    const original = verifyGitArtifactCertificate(certificate, Buffer.from(row.original), { revision, path: row.file });
+    archive.verified.set(key, original.toString('utf8'));
+  }
+  return archive.verified.get(key);
+}

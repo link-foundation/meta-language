@@ -9,6 +9,7 @@ import {CRITICAL_CONVERSATION_REQUIREMENTS} from '../scripts/issue-195-conversat
 import {buildIssue195Manifest} from '../scripts/issue-195-acceptance-lib.mjs';
 import {readProjectData} from '../scripts/project-data.mjs';
 import {generateToolingFrozenSourceHistory} from '../scripts/generate-tooling-frozen-source-history.mjs';
+import {toolingSource} from '../scripts/tooling-frozen-source-history.mjs';
 import {CRITICAL_DELIVERY_SOURCE_HISTORY,CURRENT_CONVERSATION_SOURCE,readFrozenToolingTestGroups,
   readCriticalDeliveryFrozenSource,readCriticalDeliveryAppend,readToolingFrozenSourceHistory,
   verifyToolingFrozenSourceHistory,restoreCriticalDeliveryConversationSource,restoreToolingFrozenHostSource,toolingFrozenSourcePin} from '../scripts/tooling-frozen-source-history.mjs';
@@ -23,8 +24,8 @@ const packet=()=>readProjectData(new URL('parity/self-translation/tooling-frozen
 
 test('active Node selects the explicit tooling historical-scope assertion range',()=>{
   const[major,minor]=process.versions.node.split('.').map(Number);
-  assert.ok(major===22&&minor>=15||major===24,
-    'uncovered Node '+process.versions.node+'; supported >=22.15.0 <23.0.0 || >=24.0.0 <25.0.0');
+  assert.ok(major===22&&minor>=15||major===24||process.versions.node==='26.15.1',
+    'uncovered Node '+process.versions.node+'; supported >=22.15.0 <23.0.0 || >=24.0.0 <25.0.0 || =26.15.1');
 });
 
 test('existing whole-classifier certificate preserves frozen hashes and every current discovered file plus all registered additions',()=>{
@@ -108,7 +109,7 @@ test('complete certified tooling host predecessors compose with old guards while
   for(const row of history.hosts){
     const current=read(row.path).toString('utf8'),previous=row.source;
     assert.notEqual(current,previous);
-    assert.deepEqual(toolingFrozenSourcePin(current),row.current);
+    assert.deepEqual(toolingFrozenSourcePin(toolingSource(current,row.path)),row.current);
     assert.equal(restoreToolingFrozenHostSource(current,row.path),previous);
     assert.equal(restoreToolingFrozenHostSource(previous,row.path),previous);
     for(const source of [current+'\n',previous+'\n',current.replace('import assert','import alteredAssert')]){

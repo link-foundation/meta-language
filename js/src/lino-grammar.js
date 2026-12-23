@@ -1,4 +1,7 @@
 import { anonymous, errorNode, extra, fillExtras, node, propagateErrors, spanning, withField } from './builtin-grammar.js';
+import { decodeReferenceLiteral } from 'links-notation/src/ReferenceLiteral.js';
+import { stripComments } from 'links-notation/src/comments.js';
+import { advanceReferenceLiteral } from './lino-reference-literal-rules.js';
 
 /**
  * How deep LiNo links may nest: every parenthesized group and every
@@ -12,7 +15,7 @@ export const LINO_MAX_DEPTH = 64;
  *
  * The recursive descent below mirrors, rule for rule and with the same
  * ordered choices, backtracking, indentation side effects and depth limit, the
- * official links-notation 0.22 PEG grammar (`links-notation/src/grammar.pegjs`)
+ * official links-notation PEG grammar (`links-notation/src/grammar.pegjs`)
  * as the official `Parser` reads a document: comments are blanked first
  * (`links-notation/src/comments.js`) and quoted references follow
  * `links-notation/src/quotes.js`. Every document the official parser accepts
@@ -37,9 +40,9 @@ export const LINO_MAX_DEPTH = 64;
  * computes the same tree over UTF-8 byte offsets.
  */
 export function parseLinoCst(text) {
-  const comments = commentRanges(text);
-  const blanked = blankRanges(text, comments);
-  const references = new DelimitedReferences(blanked);
+  const blanked = stripComments(text);
+  const comments = commentRanges(text, blanked);
+  const references = new DelimitedReferences(text);
   const children = [];
   let position = 0;
   while (position < blanked.length) {
@@ -78,7 +81,7 @@ export function parseLinoCst(text) {
 }
 
 /** Thrown where links nest deeper than `LINO_MAX_DEPTH`. */
-class NestingTooDeep extends Error {}
+class InvalidDocument extends Error {}
 
 class LinoGrammarParser {
   constructor(text, position, references) {
@@ -106,7 +109,7 @@ class LinoGrammarParser {
     try {
       this.links(this.rootLinks);
     } catch (error) {
-      if (!(error instanceof NestingTooDeep)) throw error;
+      if (!(error instanceof InvalidDocument)) throw error;
       return { complete: false, links: this.rootLinks, errorStart: this.rootLineStart };
     }
     this.whitespace();
@@ -166,7 +169,20 @@ class LinoGrammarParser {
   // element = anyLink CHECK_DEPTH (PUSH_INDENTATION links)?
   // A line is read once whether or not indented children follow it, and a
   // line that cannot be read is remembered as unreadable.
+  atLineStart(position) {
+    while (this.text[position - 1] === ' ' || this.text[position - 1] === '\t') position--;
+    return position === 0 || this.text[position - 1] === '\r' || this.text[position - 1] === '\n';
+  }
+
   element() {
+    if (this.text[this.position] === '\t' && this.atLineStart(this.position)) {
+      let after = this.position;
+      while (this.text[after] === ' ' || this.text[after] === '\t') after++;
+      const next = this.text[after];
+      if (next && next !== '\r' && next !== '\n' && !(this.contextStack.length && next === ')')) {
+        throw new InvalidDocument('use spaces for indentation');
+      }
+    }
     const start = this.position;
     const key = this.contextStack.length > 0 ? -1 - start : start;
     const link = this.unreadableLines.has(key) ? null : this.anyLink();
@@ -229,10 +245,17 @@ class LinoGrammarParser {
   nestedGroupBody() {
     const start = this.position;
     this.skipEmptyLines();
+    const inline = start === this.position;
     const links = this.links();
     if (links) {
       this.whitespace();
       const close = this.literal(')');
+      const head = links[0];
+      if (close && inline && !this.atLineStart(close.start) && head.term === 'link'
+        && !head.children.some(child => child.field === 'id')
+        && head.children.some(child => child.field === 'child')) {
+        throw new InvalidDocument('close an indented anonymous group on its own line');
+      }
       if (close) return [...links.map((link) => withField(link, 'link')), close];
     }
     this.position = start;
@@ -303,8 +326,26 @@ class LinoGrammarParser {
     return spanning('link', [withField(id, 'id'), colon]);
   }
 
-  // reference = quotedReference / simpleReference
+  // A versioned reference literal reserves its prefix even when malformed.
   reference() {
+    const start = this.position;
+    const prefix = this.text[start] === '~' ? referenceLiteralPrefixEnd(this.text, start) : null;
+    if (prefix !== null) {
+      let end = prefix;
+      let state = 3;
+      while (end < this.text.length && state === 3) {
+        state = advanceReferenceLiteral(state, this.text.charCodeAt(end));
+        end++;
+      }
+      if (state !== 4) return null;
+      try {
+        decodeReferenceLiteral(this.text.slice(start, end));
+      } catch {
+        return null;
+      }
+      this.position = end;
+      return node('reference', start, end);
+    }
     return this.quotedReference() ?? this.simpleReference();
   }
 
@@ -408,7 +449,7 @@ class LinoGrammarParser {
 
   checkDepth(levels, where) {
     if (levels > LINO_MAX_DEPTH) {
-      throw new NestingTooDeep(`nesting depth exceeds the maximum of ${LINO_MAX_DEPTH} at ${where}`);
+      throw new InvalidDocument(`nesting depth exceeds the maximum of ${LINO_MAX_DEPTH} at ${where}`);
     }
   }
 
@@ -437,24 +478,17 @@ class LinoGrammarParser {
 
 const COMMENT = '#';
 const QUOTES = ['"', "'", '`'];
-const BEFORE_REFERENCE = [' ', '\t', '\n', '\r', '(', ':'];
-const BEFORE_COMMENT = [' ', '\t', '\n', '\r'];
 
 /**
  * The [start, end] ranges of the comments of `text`: a `#` that opens a token
  * starts a comment that runs to the end of its line, and a `#` inside a token
  * or a quoted reference is an ordinary character.
  */
-export function commentRanges(text) {
+export function commentRanges(text, blanked = stripComments(text)) {
   const ranges = [];
-  const references = new DelimitedReferences(text);
   let position = 0;
   while (position < text.length) {
-    const character = text[position];
-    if (QUOTES.includes(character) && follows(text, position, BEFORE_REFERENCE)) {
-      const reading = references.readAt(position);
-      position = reading === null ? position + 1 : position + reading.length;
-    } else if (character === COMMENT && follows(text, position, BEFORE_COMMENT)) {
+    if (text[position] === COMMENT && blanked[position] === ' ') {
       const start = position;
       while (position < text.length && text[position] !== '\n' && text[position] !== '\r') position += 1;
       ranges.push([start, position]);
@@ -465,19 +499,15 @@ export function commentRanges(text) {
   return ranges;
 }
 
-function follows(text, position, allowed) {
-  return position === 0 || allowed.includes(text[position - 1]);
-}
-
-/** `text` with every character of the given ranges replaced by a space. */
-export function blankRanges(text, ranges) {
-  let blanked = '';
-  let position = 0;
-  for (const [start, end] of ranges) {
-    blanked += text.slice(position, start) + ' '.repeat(end - start);
-    position = end;
+/** The end of the reserved prefix, or null where a plain reference can start. */
+export function referenceLiteralPrefixEnd(text, start = 0) {
+  let state = 0;
+  for (let position = start; position < text.length; position++) {
+    state = advanceReferenceLiteral(state, text.charCodeAt(position));
+    if (state === 3) return position + 1;
+    if (state < 0) break;
   }
-  return blanked + text.slice(position);
+  return null;
 }
 
 // ---- Quoted references, as `links-notation/src/quotes.js` reads them --------

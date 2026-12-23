@@ -6,25 +6,35 @@ import test from 'node:test';
 import {readProjectData} from '../scripts/project-data.mjs';
 import {collectDependencies,checkInventory} from '../scripts/dependency-inventory.mjs';
 import {readDependencyInventoryAppendHistory,verifyDependencyInventoryAppends,
-  readNodeDependencyInventoryOriginalView,restoreNodeDependencyInventoryTestSource} from '../scripts/dependency-inventory-append-history.mjs';
-import {generateDependencyInventoryAppendHistory} from '../scripts/generate-dependency-inventory-append-history.mjs';
+  readDependencyInventoryBeforeRefresh,readNodeDependencyInventoryOriginalView,
+  restoreNodeDependencyInventoryTestSource} from '../scripts/dependency-inventory-append-history.mjs';
+import {collectDependencyDeclarationsBeforeRefresh,generateDependencyInventoryAppendHistory} from '../scripts/generate-dependency-inventory-append-history.mjs';
 import {structuredDataToLino,readStructuredDataLino} from '../src/structured-data-links.js';
 
 const root=new URL('../../',import.meta.url);
 const actual=()=>readProjectData(new URL('parity/dependency-inventory.lino',root));
 const declarations=()=>collectDependencies(fileURLToPath(root));
+// The root runtime was added after the original dependency refresh snapshot.
+const documentRevision='dc466d06462e4b22031048e551e15f7f26bef57f';
+const documentInventory=()=>readStructuredDataLino(execFileSync('git',['show',documentRevision+':parity/dependency-inventory.lino'],
+  {cwd:root,encoding:'utf8',maxBuffer:2*1024*1024}));
 const flate2Id='crate rust/Cargo.lock flate2@1.1.10';
 
 test('every current dependency declaration remains checked while the complete original inventory is reconstructed',()=>{
   generateDependencyInventoryAppendHistory({check:true});
-  const inventory=actual(),declared=declarations(),history=readDependencyInventoryAppendHistory();
+  assert.deepEqual(checkInventory(actual(),declarations()),[]);
+  const inventory=readDependencyInventoryBeforeRefresh(),history=readDependencyInventoryAppendHistory();
+  const declared=collectDependencyDeclarationsBeforeRefresh(inventory);
   assert.deepEqual(checkInventory(inventory,declared),[]);
   const original=verifyDependencyInventoryAppends(inventory,declared);
   assert.equal(original.items.length,745);
   assert.equal(structuredDataToLino(original),history.inventory.source);
   assert.deepEqual(readNodeDependencyInventoryOriginalView(),original);
   const originalFlate2=original.items.find(row=>row.id===flate2Id);
-  const activeFlate2=declared.find(row=>row.id===flate2Id);
+  const document=documentInventory();
+  const documentDeclarations=collectDependencyDeclarationsBeforeRefresh(document,documentRevision);
+  assert.deepEqual(verifyDependencyInventoryAppends(document,documentDeclarations),original);
+  const activeFlate2=documentDeclarations.find(row=>row.id===flate2Id);
   assert.ok(originalFlate2.declaredIn.includes('rust/Cargo.lock'));
   assert.deepEqual(activeFlate2.declaredIn,[...originalFlate2.declaredIn,'rust/Cargo.toml'].sort());
   assert.equal(activeFlate2.requirement,'1; =1.1.10');
@@ -45,7 +55,8 @@ test('every current dependency declaration remains checked while the complete or
 });
 
 test('historical inventory selection refuses changed old facts missing declarations and forged append identities',()=>{
-  const original=actual(),declared=declarations(),history=readDependencyInventoryAppendHistory();
+  const original=readDependencyInventoryBeforeRefresh(),history=readDependencyInventoryAppendHistory();
+  const declared=collectDependencyDeclarationsBeforeRefresh(original);
   const mutations=[value=>{value.items[0].evidence='altered';},value=>{value.auditDate='2026-10-07';},
     value=>{[value.items[0],value.items[1]]=[value.items[1],value.items[0]];},
     value=>{value.items.splice(1,1);},value=>{value.items.push(structuredClone(value.items[0]));}];
@@ -56,7 +67,13 @@ test('historical inventory selection refuses changed old facts missing declarati
   for(const mutate of mutations){const changed=structuredClone(original);mutate(changed);assert.throws(()=>verifyDependencyInventoryAppends(changed,declared));}
   const forged=structuredClone(history);forged.inventory.source+=' ';
   assert.throws(()=>verifyDependencyInventoryAppends(original,declared,forged));
-  const changedInventory=structuredClone(original),changedDeclarations=structuredClone(declared);
+  const revision='7c0a19857db0a1646f0a96fb5ea5e718d8ad6865'; // Snapshot with the Rust 1.99.0 workflow append.
+  const pinnedWorkflowInventory=readStructuredDataLino(execFileSync('git', ['--no-replace-objects', 'show',
+    revision+':parity/dependency-inventory.lino'], {cwd:root,encoding:'utf8',maxBuffer:2*1024*1024}));
+  const pinnedWorkflowDeclarations=collectDependencyDeclarationsBeforeRefresh(pinnedWorkflowInventory,revision);
+  assert.deepEqual(checkInventory(pinnedWorkflowInventory,pinnedWorkflowDeclarations),[]);
+  assert.equal(structuredDataToLino(verifyDependencyInventoryAppends(pinnedWorkflowInventory,pinnedWorkflowDeclarations)),history.inventory.source);
+  const changedInventory=structuredClone(pinnedWorkflowInventory),changedDeclarations=structuredClone(pinnedWorkflowDeclarations);
   for(const items of [changedInventory.items,changedDeclarations]){
     items.find(row=>row.id==='action dtolnay/rust-toolchain@1.99.0').declaredIn.push('.github/workflows/unreviewed.yml');
   }
@@ -67,7 +84,7 @@ test('historical inventory selection refuses changed old facts missing declarati
     row=>row.declaredIn.push('rust/unreviewed/Cargo.toml'),
     row=>{row.requirement='1; ^1.1.10';},
   ]){
-    const changedInventory=structuredClone(original),changedDeclarations=structuredClone(declared);
+    const changedInventory=documentInventory(),changedDeclarations=collectDependencyDeclarationsBeforeRefresh(changedInventory,documentRevision);
     for(const items of [changedInventory.items,changedDeclarations]){
       mutate(items.find(row=>row.id===flate2Id));
     }

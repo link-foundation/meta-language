@@ -25,6 +25,7 @@ const corpus = readProjectData(corpusPath);
 const translationPaused = process.env.META_LANGUAGE_AUTOMATED_TRANSLATION === 'false';
 const platform = `${process.platform}-${process.arch}`;
 const corpusWirePath = path.join(workDirectory, 'consumer-inputs.wire.json');
+const checkDependencyUpgrade = process.argv.includes('--dependency-upgrade');
 
 // Crates that open network connections; none may be a normal dependency of
 // the parse path the consumer exercises.
@@ -59,6 +60,17 @@ async function main() {
   await mkdir(path.dirname(output), { recursive: true });
   writeProjectData(output, report);
   console.log(`issue-195 consumer: wrote ${platform} report to ${output}`);
+  if (checkDependencyUpgrade) {
+    const npm = report.npm.dependencyUpgrade;
+    const { currentLinks, current } = report.crate.dependencyUpgrade;
+    if (npm.linksNotation !== npm.expectedLinksNotation || npm.declaration !== npm.expectedDeclaration
+      || npm.localOverrides.length !== 0) throw new Error('npm consumer did not resolve the audited Links Notation dependency');
+    for (const { patch, linksNotation, treeSitter } of current) {
+      if (linksNotation.join() !== currentLinks || treeSitter.join() !== patch) {
+        throw new Error(`crate consumer did not resolve one Links Notation ${currentLinks} and one Tree-sitter ${patch}`);
+      }
+    }
+  }
   if (translationPaused) {
     const assertions = deliveryAssertions(report, ['npm', 'crate'], {
       npm: report.npm.checksum.expectedSha256,
@@ -109,6 +121,9 @@ async function npmConsumer() {
     '--import', './deny-network.mjs', 'consumer.mjs', corpusWirePath, observationPath,
   ], { cwd: directory, env: { ...environment, NODE_OPTIONS: '' } });
   const observed = await consumeWorkloadWireData(observationPath, path.join(directory, 'observations.lino'));
+  const consumerPackage = JSON.parse(await readFile(path.join(directory, 'package.json'), 'utf8'));
+  if (checkDependencyUpgrade || process.argv.includes('--release-tools')) await exerciseReleaseTools(environment, installedPackage.version);
+  const dependencyUpgrade = checkDependencyUpgrade ? observeNpmDependencyUpgrade(lock, installedPackage, consumerPackage) : undefined;
   return {
     version: installedPackage.version,
     checksum,
@@ -116,6 +131,63 @@ async function npmConsumer() {
     publicEntryPoints: observed.publicEntryPoints,
     offline: observed.offline,
     observations: observed.observations,
+    ...(dependencyUpgrade && { dependencyUpgrade }),
+  };
+}
+
+// Keep the codec compatibility probe separate from the override-free clean
+// install. command-stream 3.4.0 still selects meta-language ^0.46.0, so bind
+// only that edge to the candidate and verify Node actually loads the candidate.
+async function exerciseReleaseTools(environment, version) {
+  const directory = path.join(workDirectory, 'release-tools');
+  await mkdir(directory);
+  await writeFile(path.join(directory, 'package.json'), JSON.stringify({
+    private: true,
+    type: 'module',
+    dependencies: {
+      'command-stream': '3.4.0',
+      'lino-arguments': '0.4.1',
+      'meta-language': `file:${tarball}`,
+    },
+    overrides: { 'command-stream': { 'meta-language': '$meta-language' } },
+  }));
+  await run('release-tools-install', 'npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund'],
+    { cwd: directory, env: environment });
+  await writeFile(path.join(directory, '.lenv'), 'RELEASE_NAME: from-file\nRETRY_COUNT: 3\n');
+  await writeFile(path.join(directory, 'probe.mjs'), `
+    import assert from 'node:assert/strict';
+    import { createRequire } from 'node:module';
+    import { $ } from 'command-stream';
+    import { makeConfig } from 'lino-arguments';
+    const require = createRequire(import.meta.url);
+    const lock = require('./package-lock.json');
+    assert.deepEqual(Object.keys(lock.packages).filter(key => key.endsWith('/meta-language')),
+      ['node_modules/meta-language']);
+    assert.equal(require('./node_modules/meta-language/package.json').version, process.argv[2]);
+    const result = await $\`echo "release tools ready"\`.run({ capture: true });
+    assert.equal(result.code, 0);
+    assert.equal(result.stdout.trim(), 'release tools ready');
+    const config = makeConfig({
+      cwd: process.cwd(), env: { values: {}, autoMap: true },
+      argv: ['node', 'release.js', '--release-name', 'from-cli'],
+      yargs: ({ yargs }) => yargs.option('release-name', { type: 'string' })
+        .option('retry-count', { type: 'number' }),
+    });
+    assert.equal(config.releaseName, 'from-cli');
+    assert.equal(config.retryCount, 3);
+  `);
+  await run('release-tools', process.execPath, ['probe.mjs', version],
+    { cwd: directory, env: { ...environment, NODE_OPTIONS: '' } });
+}
+
+function observeNpmDependencyUpgrade(lock, installedPackage, consumerPackage) {
+  const packageLock = readProjectData(path.join(root, 'js/package-lock.json'), { format: 'json' });
+  return {
+    linksNotation: lock.packages?.['node_modules/links-notation']?.version ?? null,
+    expectedLinksNotation: packageLock.packages['node_modules/links-notation'].version,
+    declaration: installedPackage.dependencies?.['links-notation'] ?? null,
+    expectedDeclaration: packageLock.packages[''].dependencies['links-notation'],
+    localOverrides: Object.keys(consumerPackage.overrides ?? {}),
   };
 }
 
@@ -191,6 +263,7 @@ async function crateConsumer() {
   });
   const observed = await consumeWorkloadWireData(observationPath, path.join(directory, 'observations.lino'));
   const sources = await rustSources(path.join(crateSource, 'src'));
+  const dependencyUpgrade = checkDependencyUpgrade ? await observeCrateDependencyUpgrade(crateSource, environment) : undefined;
   return {
     version,
     checksum,
@@ -205,7 +278,54 @@ async function crateConsumer() {
         .map(({ file }) => path.relative(crateSource, file).split(path.sep).join('/')),
     },
     observations: observed.observations,
+    ...(dependencyUpgrade && { dependencyUpgrade }),
   };
+}
+
+async function observeCrateDependencyUpgrade(crateSource, env) {
+  const lock = await readFile(path.join(root, 'rust/Cargo.lock'), 'utf8');
+  const currentLinks = /^name = "links-notation"\nversion = "([^"]+)"/mu.exec(lock)[1];
+  const currentTree = /^name = "tree-sitter"\nversion = "([^"]+)"/mu.exec(lock)[1];
+  const treeSitterPatches = [...new Set(['0.27.0', '0.27.1', currentTree])];
+  const sourcePath = JSON.stringify(crateSource.split(path.sep).join('/'));
+
+  async function resolve(label, dependencies, source) {
+    const directory = path.join(workDirectory, `crate-dependency-consumer-${label}`);
+    await mkdir(path.join(directory, 'src'), { recursive: true });
+    await writeFile(path.join(directory, 'Cargo.toml'), [
+      '[package]', 'name = "dependency-consumer"', 'version = "0.0.0"', 'edition = "2024"',
+      '[dependencies]', ...dependencies, '',
+    ].join('\n'));
+    await writeFile(path.join(directory, 'src/main.rs'), source ?? 'fn main() {}\n');
+    const graph = await run(`dependency-consumer-tree-${label}`, 'cargo', [
+      'tree', '-e', 'normal', '--prefix', 'none', '--format', '{p}',
+    ], { cwd: directory, env });
+    if (source) await run(`dependency-consumer-type-${label}`, 'cargo', ['check', '--locked', '--quiet'], { cwd: directory, env });
+    const versions = (name) => [...new Set([...graph.matchAll(new RegExp(`^${name} v(\\S+)`, 'gmu'))]
+      .map(([, version]) => version))].sort();
+    return { linksNotation: versions('links-notation'), treeSitter: versions('tree-sitter') };
+  }
+
+  const source = `fn main() {
+    let value: meta_language::links_notation::LiNo<String> =
+        links_notation::parse_lino_to_links("x").unwrap().remove(0);
+    assert_eq!(meta_language::links_notation::format_links(&[value]), "x");
+    let _parser = tree_sitter::Parser::new();
+}\n`;
+  const current = [];
+  for (const patch of treeSitterPatches) {
+    const versions = await resolve(patch, [
+      `meta-language = { path = ${sourcePath}, default-features = false }`,
+      `links-notation = "=${currentLinks}"`,
+      `tree-sitter = "=${patch}"`,
+    ], source);
+    current.push({ patch, ...versions });
+  }
+  const historical = await resolve('links-notation-0.22', [
+    `meta-language = { path = ${sourcePath} }`,
+    'links-notation = "0.22"',
+  ]);
+  return { currentLinks, treeSitterPatches, current, historical };
 }
 
 function agreement(left, right) {

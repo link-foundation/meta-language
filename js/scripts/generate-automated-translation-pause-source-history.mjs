@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { nativeLintCaptureSources, nativePlatformPausePredecessor, nativeRepairNamingSources } from './automated-translation-pause-source-history.mjs';
 import { captureGitArtifactCertificate } from './capture-git-artifact-certificate.mjs';
 import { checkProjectData, writeProjectData } from './project-data.mjs';
+import { restoreCiIntegrationSource } from './ci-integration-source-history.mjs';
 
 const root = new URL('../../', import.meta.url);
 const revision = 'ec9f4efb0e9ef936114e09823981352f6db13700';
@@ -64,7 +65,7 @@ const trees = {};
 const commits = {};
 const sources = files.map(({ file, revision: predecessor }) => {
   const { blob, certificate } = captureGitArtifactCertificate(predecessor, file);
-  const current = digest(readFileSync(new URL(file, root)));
+  const current = digest(restoreCiIntegrationSource(readFileSync(new URL(file, root), 'utf8'), file, 'translationPause'));
   assert.notEqual(certificate.blob.sha256, current, file);
   const { commitText: commit, trees: proof, ...owner } = certificate;
   commits[predecessor] ??= commit;

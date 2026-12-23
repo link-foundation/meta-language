@@ -1,3 +1,4 @@
+import { restoreCiIntegrationSource } from './ci-integration-source-history.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -72,7 +73,7 @@ export const nativeLintCaptureSources = Object.freeze([
 export const nativePlatformPausePredecessor = '7853a7351adf37d1ccc8f73479abf3d1960623bc';
 
 const archive = new URL('../../parity/self-translation/automated-translation-pause-source-history.lino', import.meta.url);
-const archiveDigest = '92197d20e2b1cd63d464fd3bdcf642ee49c681fcd2242a42a7b4165d2e082ed1';
+const archiveDigest = 'e733270109f2b15b511d9670955ebb20c6c885393dab1bd886de525a141499b8';
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 // These exact source variants retain the same certified source views.
 const certifiedSourceVersions = new Map([
@@ -188,6 +189,7 @@ const certifiedSourceVersions = new Map([
 let history;
 
 export function restoreAutomatedTranslationPauseSource(source, file, revision) {
+  source = restoreCiIntegrationSource(source, file, 'translationPause');
   if (revision === undefined) {
     const predecessor = restoreDocumentTextBatchSource(source, file);
     if (predecessor !== source) return predecessor;

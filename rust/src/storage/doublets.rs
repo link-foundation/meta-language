@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use ::doublets::mem::FileMapped;
 use ::doublets::{Doublets, DoubletsExt, Links};
-use platform_mem::FileMapped;
 
 use crate::link_flags::LinkFlags;
 use crate::link_network::{Link, LinkId, LinkMetadata, LinkNetwork, LinkType};
@@ -242,23 +242,48 @@ impl DoubletsLinkStore {
         deleted: bool,
     ) -> Result<(), StorageError> {
         let nonce = self.store.create_point()?;
-        let id_link = self.store.create_link(nonce, id.as_u64())?;
+        // A new point already represents (nonce, nonce), including (1, 1)
+        // for the first logical record in an empty store.
+        let id_link = if nonce == id.as_u64() {
+            nonce
+        } else {
+            self.store.create_link(nonce, id.as_u64())?
+        };
         let header = self.store.create_link(TAG_HEADER, id_link)?;
+        // The unit store indexes pairs by their endpoints. Reuse identical
+        // field and value pairs across records so each stays addressable.
+        // Headers and their associations remain specific to this revision.
         for (position, reference) in references.iter().enumerate() {
             let position = stored_position(position)?;
-            let entry = self.store.create_link(TAG_REFERENCE, position)?;
-            let value = self.store.create_link(entry, reference.as_u64())?;
+            let entry = self.store.get_or_create(TAG_REFERENCE, position)?;
+            let value = self.reference_value(entry, reference.as_u64())?;
             self.store.create_link(header, value)?;
         }
 
         let metadata = encode_metadata(metadata, registered_term, deleted)?;
         for (position, byte) in metadata.iter().enumerate() {
             let position = stored_position(position)?;
-            let entry = self.store.create_link(TAG_METADATA_BYTE, position)?;
-            let value = self.store.create_link(entry, u64::from(*byte) + 1)?;
+            let entry = self.store.get_or_create(TAG_METADATA_BYTE, position)?;
+            let value = self.store.get_or_create(entry, u64::from(*byte) + 1)?;
             self.store.create_link(header, value)?;
         }
         Ok(())
+    }
+
+    fn reference_value(&mut self, entry: u64, target: u64) -> Result<u64, StorageError> {
+        let any = self.store.constants().any;
+        if target != any {
+            return Ok(self.store.get_or_create(entry, target)?);
+        }
+        // A logical id can equal the query wildcard. Compare it as data.
+        let existing = self
+            .store
+            .each_iter([any, entry, any])
+            .find(|pair| pair.target == target);
+        if let Some(pair) = existing {
+            return Ok(pair.index);
+        }
+        Ok(self.store.create_link(entry, target)?)
     }
 
     fn decode_all_records(&self) -> Result<Vec<StoredLinkRecord>, StorageError> {

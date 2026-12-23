@@ -25,7 +25,8 @@ test('actual grammar actions preserve attribute insertion numeric boundaries and
   const versions=[...readFileSync(new URL('../../rust/Cargo.lock',import.meta.url),'utf8')
     .matchAll(/\[\[package\]\]\nname = "indexmap"\nversion = "([^"]+)"/gu)].map(([,version])=>version);
   assert.equal(versions.length,1);
-  assert.equal(selectVersionedAssertion(fixture.nativeOrdering,versions[0]).id,'indexmap-2.14.2-insertion-order');
+  assert.equal(selectVersionedAssertion(fixture.nativeOrdering,versions[0]).id,'indexmap-2.15.0-insertion-order');
+  assert.equal(selectVersionedAssertion(fixture.nativeOrdering,'2.14.2').id,'indexmap-2.14.2-insertion-order');
   assert.throws(()=>selectVersionedAssertion(fixture.nativeOrdering,'2.14.3'),/uncovered active version/u);
   for(const item of fixture.cases){
     const outcome=compileGrammar(parseGrammarLinks(item.grammar)).parseTree(item.source);

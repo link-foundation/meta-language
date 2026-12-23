@@ -19,18 +19,38 @@ import {readProjectData,writeProjectData} from './project-data.mjs';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const schedulingFile=new URL('../../parity/fixtures/ci-39615628279-workload-costs.lino',import.meta.url);
+const translationSchedulingFile=new URL('../../parity/fixtures/ci-45080642295-translation-costs.lino',import.meta.url);
+const translationWallSchedulingFile = new URL('../../parity/fixtures/ci-45186623729-translation-wall-costs.lino', import.meta.url);
+const toolingSchedulingFile = new URL('../../parity/fixtures/ci-45186623729-tooling-wall-costs.lino', import.meta.url);
+// Preserve the two measured owners even when dependency changes alter
+// estimates for the remaining files.
+const establishedToolingOwners = new Map([
+  ['project-data-fixture-links-storage.test.js', 2],
+  ['issue-195-acceptance-gate-mutations.test.js', 4],
+]);
+const toolingPauseTests = new Map([
+  ['issue-195-evidence-automated-translation-pause.test.js', 3],
+  ['issue-195-evidence-automated-translation-rollout.test.js', 4],
+]);
 const grammarSchedulingFile = new URL('../../parity/fixtures/ci-47973738331-grammar-import-costs.lino', import.meta.url);
 const schedulingRevision='8bc0ef9725388c7927acf1854870bf46f5e365be';
+const workloadRevisions=new Map([
+ [39615628279,schedulingRevision],
+ [45080642295,'016ed6eed0c376a682299dd6463533a620a6a36f'],
+ [45112870920,'f1d961d1a9d72bd4e6c99178d20e0aadb0415b63'],
+ [45186623729, '897b1f6b2ff7df5e094ca5d420b9c6e0057ef030'],
+]);
 const schedulingDigest=value=>createHash('sha256').update(value).digest('hex');
 
-/** Largest observed workload first; source changes use a byte-size estimate.
+/** Balance observed durations and estimate changed or unsampled files by size.
  * Timing samples only choose owners. They never establish test completion. */
-export function partitionMeasuredWorkloads(files,count,{readSource,costs,additionalEntries=[]}={}){
+export function partitionMeasuredWorkloads(files,count,{readSource,costs,owners=new Map(),prioritizeUnmeasured=false,retainObservedCost=false,additionalEntries=[]}={}){
  assert.ok(Number.isSafeInteger(count)&&count>0&&count<=files.length);
  assert.equal(new Set(files).size,files.length,'workload source identities are unique');
  const measured=costs??readProjectData(schedulingFile);
  assert.equal(measured.schemaVersion,1);assert.equal(measured.model,'observed CI workload scheduling costs 1');
- assert.equal(measured.run,39615628279);assert.equal(measured.revision,schedulingRevision);
+ assert.ok(workloadRevisions.has(measured.run),'costs identify a recorded CI run');
+ assert.equal(measured.revision,workloadRevisions.get(measured.run));
  assert.ok(Array.isArray(measured.entries)&&measured.entries.length<=2048);
  assert.ok(Array.isArray(additionalEntries)&&additionalEntries.length<=2048-measured.entries.length);
  const known=new Map();
@@ -43,12 +63,34 @@ export function partitionMeasuredWorkloads(files,count,{readSource,costs,additio
  const rates=measured.entries.map(row=>row.milliseconds/row.bytes).sort((a,b)=>a-b);
  assert.ok(rates.length>0);const rate=rates[Math.floor(rates.length/2)];
  const read=readSource??(file=>readFileSync(path.join(packageRoot,'..',file)));
- const workloads=files.map(file=>{const bytes=Buffer.from(read(file)),row=known.get(file);
-  const exact=row&&row.bytes===bytes.length&&row.sha256===schedulingDigest(bytes);
-  return {file,milliseconds:exact?row.milliseconds:Math.max(1,Math.ceil(bytes.length*rate))};});
- workloads.sort((a,b)=>b.milliseconds-a.milliseconds||a.file.localeCompare(b.file));
+ const workloads = files.map(file => {
+  const bytes = Buffer.from(read(file));
+  const row = known.get(file);
+  const measured = row !== undefined && row.bytes === bytes.length && row.sha256 === schedulingDigest(bytes);
+  const estimated = Math.max(1, Math.ceil(bytes.length * rate));
+  const previous = retainObservedCost ? row?.milliseconds ?? 0 : 0;
+  return { file, measured, milliseconds: measured ? row.milliseconds : Math.max(estimated, previous) };
+ });
+ workloads.sort((left, right) => {
+  // Spread uncertain inputs before measured files compete for the remaining time.
+  if (prioritizeUnmeasured && left.measured !== right.measured) return Number(left.measured) - Number(right.measured);
+  return right.milliseconds - left.milliseconds || left.file.localeCompare(right.file);
+ });
  const loads=Array(count).fill(0),shards=Array.from({length:count},()=>[]);
- for(const row of workloads){const owner=loads.indexOf(Math.min(...loads));loads[owner]+=row.milliseconds;shards[owner].push(row.file);}
+ // Charge fixed workloads first so the remaining files balance their costs.
+ for (const {file, milliseconds} of workloads) {
+  if (!owners.has(file)) continue;
+  const owner = owners.get(file) - 1;
+  assert.ok(Number.isInteger(owner) && owner >= 0 && owner < count);
+  loads[owner] += milliseconds;
+  shards[owner].push(file);
+ }
+ for (const {file, milliseconds} of workloads) {
+  if (owners.has(file)) continue;
+  const owner = loads.indexOf(Math.min(...loads));
+  loads[owner] += milliseconds;
+  shards[owner].push(file);
+ }
  assert.deepEqual(shards.flat().sort(),[...files].sort(),'every entire workload has exactly one owner');
  return shards.map(shard=>shard.sort());
 }
@@ -161,18 +203,54 @@ export function partitionGroupFiles(files, shard = '1/1') {
     return partitionMeasuredWorkloads(files.map(file => 'js/tests/' + file), count, { additionalEntries: entries })[index - 1]
       .map(file => file.slice(9));
   }
-  // Keep the four established tooling assignments. The two pause tests fill
-  // the next slots without moving the larger source and data replay checks.
-  if (count === 4 && files.includes('issue-195-evidence-automated-translation-pause.test.js')) {
-    const pauseTests = new Set([
-      'issue-195-evidence-automated-translation-pause.test.js',
-      'issue-195-evidence-automated-translation-rollout.test.js',
-    ]);
-    const established = files.filter(file => !pauseTests.has(file));
-    const added = files.filter(file => pauseTests.has(file));
-    return [...established, ...added].filter((_, offset) => offset % count === index - 1);
+  if ([6, 8, 10].includes(count) && files.includes('translation-native-library-receipt-history.test.js')) {
+    const costs = readProjectData(count === 6 ? translationSchedulingFile : translationWallSchedulingFile);
+    // Use the previous duration as a scheduling floor while changed tests await new CI measurements.
+    return partitionMeasuredWorkloads(files.map(file => `js/tests/${file}`), count, {
+      costs, retainObservedCost: count === 8,
+    })[index - 1]
+      .map(file => file.slice('js/tests/'.length));
+  }
+  if (count === 4 && files.includes('issue-195-evidence-tooling-partitions.test.js')) {
+    const costs = readProjectData(toolingSchedulingFile);
+    const established = files.filter(file => !toolingPauseTests.has(file));
+    const preservePauseOwners = established.length >= count;
+    const measured = preservePauseOwners ? established : files;
+    const partitions = partitionMeasuredWorkloads(measured.map(file => `js/tests/${file}`), count, {
+      costs, prioritizeUnmeasured: true, retainObservedCost: true,
+      owners: preservePauseOwners ? new Map([...establishedToolingOwners].map(([file, owner]) => [`js/tests/${file}`, owner])) : undefined,
+    });
+    const selected = partitions[index - 1].map(file => file.slice('js/tests/'.length));
+    if (!preservePauseOwners) return selected;
+    return [
+      ...selected,
+      ...files.filter(file => toolingPauseTests.get(file) === index),
+    ].sort();
   }
   return files.filter((_, offset) => offset % count === index - 1);
+}
+
+// Jobs 158050399236 and 158325594736 spent up to a minute per process on the same
+// workflow archives. These read-only history tests can share module caches.
+const workflowHistoryTests = new Set([
+  'aggregate-failure-history', 'ci-node-runtime', 'dependency-appends',
+  'formal-ai-partitions', 'generated-owner-history', 'grammar-test-partitions',
+  'native-coverage-history', 'node-test-placement',
+  'platform-test-deadline', 'raw-contract-partitions', 'raw-oracle-partitions',
+  'raw-planning-deadline', 'rust-shards', 'tooling-partitions',
+  'translation-partition-conservation', 'windows-linker-timeout',
+].map(name => `issue-195-evidence-${name}.test.js`));
+
+export function testBatches(group, files) {
+  const shared = [], isolated = [];
+  for (const file of files) {
+    if (group === 'tooling' && workflowHistoryTests.has(path.basename(file))) shared.push(file);
+    else isolated.push(file);
+  }
+  return [
+    { options: ['--test-concurrency=1'], files: isolated },
+    { options: ['--experimental-test-isolation=none'], files: shared },
+  ].filter(batch => batch.files.length);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -198,11 +276,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (mode === '--list') {
       console.log(files.join('\n'));
     } else {
-      const { status, signal } = spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...files], {
-        cwd: packageRoot,
-        stdio: 'inherit',
-      });
-      process.exit(status ?? (signal ? 1 : 0));
+      for (const batch of testBatches(group, files)) {
+        const { status, error, signal } = spawnSync(process.execPath, ['--test', ...batch.options, ...batch.files], {
+          cwd: packageRoot,
+          stdio: 'inherit',
+        });
+        if (error) console.error(error);
+        if (error || signal || status !== 0) process.exitCode = 1;
+      }
     }
   } else {
     console.error(`usage: test-groups.mjs --check | --list GROUP | --run GROUP (groups: ${Object.keys(TEST_GROUPS).join(', ')})`);

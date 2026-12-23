@@ -11,6 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
+import peggy from 'peggy';
 import { Parser } from 'links-notation';
 
 import { LinkNetwork, LinkType } from '../src/index.js';
@@ -47,11 +48,24 @@ function ownReading(source) {
 
 const hasErrorNode = (node) => node.term === 'ERROR' || node.children.some(hasErrorNode);
 
+test('Peggy reproduces the released Links Notation parser byte for byte', () => {
+  const grammar = readFileSync(repositoryFile(`parity/grammars/links-notation-${version}.pegjs`), 'utf8');
+  const parser = readFileSync(repositoryFile('js/node_modules/links-notation/src/parser-generated.js'), 'utf8');
+  assert.equal(peggy.generate(grammar, { format: 'es', output: 'source' }), parser);
+  assert.equal(peggy.VERSION, readJson('js/package-lock.json').packages['node_modules/peggy'].version);
+  recordIssue195Observations({
+    requirementId: 'I195-ISSUE-197-PEGGY', suffix: 'behavior',
+    fixtureId: 'planned:repository-directive:i195-issue-197-peggy', fixtureFile: 'js/package-lock.json',
+    assertions: ['regeneratedParserMatchesRelease'],
+    testName: 'Peggy reproduces the released Links Notation parser byte for byte',
+  });
+});
+
 test('both packages depend on the audited links-notation release', () => {
   const { npm } = matrix.releases;
   assert.equal(npm.package, 'links-notation');
   const manifest = readJson(npm.manifest);
-  assert.equal(manifest.dependencies?.[npm.package] ?? manifest.devDependencies?.[npm.package], npm.version);
+  assert.equal(manifest.dependencies?.[npm.package] ?? manifest.devDependencies?.[npm.package], `^${npm.version}`);
   assert.equal(readJson(npm.lockfile).packages[`node_modules/${npm.package}`].version, npm.version);
   const { cratesIo } = matrix.releases;
   const cargo = readFileSync(resolveProjectDataPath(repositoryFile(cratesIo.manifest)), 'utf8');

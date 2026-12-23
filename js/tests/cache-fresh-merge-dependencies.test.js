@@ -3,7 +3,9 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {parseWorkflow} from '../../scripts/check-cache-policy.mjs';
 import {captureGitArtifactCertificate} from '../scripts/capture-git-artifact-certificate.mjs';
+import {restoreDependencyWorkflowSource} from '../scripts/dependency-workflow-source-history.mjs';
 import {restoreAutomatedTranslationPauseSource} from '../scripts/automated-translation-pause-source-history.mjs';
+import {restoreCiIntegrationSource} from '../scripts/ci-integration-source-history.mjs';
 const file=new URL('../../.github/workflows/rust.yml',import.meta.url);
 const prePause=source=>restoreAutomatedTranslationPauseSource(source,'.github/workflows/rust.yml');
 const coverageProfile="          CARGO_PROFILE_TEST_OPT_LEVEL: 3\n"
@@ -24,11 +26,19 @@ test('fresh merge restores the existing successful check cache before every unch
     +"        uses: actions/cache/restore@v6\n        with:\n          path: |\n"
     +"            ~/.cargo/registry\n            ~/.cargo/git\n            rust/target\n"
     +"          key: ${{ runner.os }}-cargo-check-${{ hashFiles('**/Cargo.lock') }}\n\n";
-  assert.equal(source.split(block.replace('-cargo-check-', '-cargo-check-1.99.0-')).length,2);
+  assert.equal(source.split(block.replace('-cargo-check-', '-cargo-check-1.99.1-')).length,2);
   const original=captureGitArtifactCertificate('90636f9fb52b1b9095defbac041c8089608b8576','.github/workflows/rust.yml');
   assert.equal(source.split(coverageProfile).length,2);
-  const predecessor=removePartitionUploadRetry(prePause(source).replace(block,'').replace(coverageProfile,''));
+  const historical=restoreDependencyWorkflowSource(source,'.github/workflows/rust.yml');
+  assert.equal(historical.split(block).length,2);
+  assert.equal(historical.split(coverageProfile).length,2);
+  const predecessor=removePartitionUploadRetry(historical.replace(block,'').replace(coverageProfile,''));
   assert.equal(predecessor,original.blob.toString('utf8'),'every original job, deadline, matrix cell, gate, command and artifact step remains exact');
+  const node = fresh.steps.find(row=>row.name==='Setup Node.js for shared JavaScript reports');
+  assert.match(node.text,/node-version: 24\.24\.0/u);
+  const originalFresh = parseWorkflow(restoreCiIntegrationSource(source,'.github/workflows/rust.yml','dependencies'))
+    .find(row=>row.id==='fresh-merge');
+  assert.match(originalFresh.steps.find(row=>row.name===node.name).text,/node-version: 26\.13\.1/u);
   assert.match(source,/fresh-merge:[\s\S]*?timeout-minutes: 20/u);
 });
 
