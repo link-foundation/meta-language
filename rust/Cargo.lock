@@ -1171,7 +1171,7 @@ dependencies = [
 
 [[package]]
 name = "meta-language"
-version = "3.2.0"
+version = "3.2.1"
 dependencies = [
  "agda-layout-source-oracle",
  "clap",
