@@ -20,6 +20,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readExternalGrammarAsset } from './external-grammar-cache.mjs';
+import { simplifyRustBranches } from './reviewed-rust-branch-styles.mjs';
 import { formatProductRuleSource } from './product-rule-style-corrections.mjs';
 import { selfTranslate } from '../src/self-translation.js';
 
@@ -141,7 +142,14 @@ if (ruleTranslation.items.some(({ status }) => status !== 'translated')
   throw new Error('the versioned reference boundary must translate to Rust and back losslessly');
 }
 const rustRulesPath = join(root, 'rust/src/lino_reference_literal_rules.rs');
-const formattedRules = formatProductRuleSource(ruleTranslation.code);
+// Apply the same branch normalization as the other generated Rust rules.
+// The reference state machine recognizes the inclusive ASCII decimal range.
+const translatedRules = formatProductRuleSource(ruleTranslation.code);
+const comparison = '((unit >= (48f64)) && (unit <= (57f64)))';
+if (translatedRules.split(comparison).length !== 2) throw new Error('expected one decimal digit check');
+const formattedRules = formatProductRuleSource(simplifyRustBranches(
+  translatedRules.replace(comparison, '(48f64..=57f64).contains(&unit)'),
+));
 // Rebind the single translated function after rustfmt so the checked-in file
 // retains the exact restoration witness for its executable Rust source.
 const rustFunction = /^pub fn advance_reference_literal\([\s\S]+/mu.exec(formattedRules)?.[0].trimEnd();

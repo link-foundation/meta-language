@@ -229,7 +229,7 @@ impl<'a, 'r> LinoGrammarParser<'a, 'r> {
         Ok(element)
     }
 
-    fn at_line_start(&self, mut position: usize) -> bool {
+    const fn at_line_start(&self, mut position: usize) -> bool {
         while position > 0 && matches!(self.text[position - 1], b' ' | b'\t') {
             position -= 1;
         }

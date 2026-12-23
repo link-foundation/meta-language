@@ -10,7 +10,7 @@
 )]
 // meta-language:prelude end
 
-// meta-language:translated JavaScript export_statement items=1 sha256=1148900f7b32ec385527697db3a2848530917eff0b75531729f3f6ab08f1ab92
+// meta-language:translated JavaScript export_statement items=1 sha256=f3d6b69405e6113177a0ec0f2ae7aece2e8b87cb241556d0c0d2edc3a7c15b9d
 // | // The Links Notation versioned reference boundary consumes a tilde, one or
 // | // more decimal digits, an opening brace, and the payload through its closing
 // | // brace. Hosts supply one code unit at a time and use the upstream decoder.
@@ -33,31 +33,27 @@ pub fn advance_reference_literal(state: f64, unit: f64) -> f64 {
         if (unit == (126f64)) { 1f64 } else { (-1f64) }
     } else {
         {
-            let digit = ((unit >= (48f64)) && (unit <= (57f64)));
+            let digit = (48f64..=57f64).contains(&unit);
             if (state == (1f64)) {
                 if digit { 2f64 } else { (-1f64) }
-            } else {
-                if (state == (2f64)) {
-                    if digit {
-                        2f64
-                    } else {
-                        if (unit == (123f64)) { 3f64 } else { (-1f64) }
-                    }
+            } else if (state == (2f64)) {
+                if digit {
+                    2f64
+                } else if (unit == (123f64)) {
+                    3f64
                 } else {
-                    if (unit == (125f64)) {
-                        4f64
-                    } else {
-                        if ((((((unit == (32f64)) || (unit == (9f64))) || (unit == (13f64)))
-                            || (unit == (10f64)))
-                            || (unit == (40f64)))
-                            || (unit == (41f64)))
-                        {
-                            (-1f64)
-                        } else {
-                            3f64
-                        }
-                    }
+                    (-1f64)
                 }
+            } else if (unit == (125f64)) {
+                4f64
+            } else if ((((((unit == (32f64)) || (unit == (9f64))) || (unit == (13f64)))
+                || (unit == (10f64)))
+                || (unit == (40f64)))
+                || (unit == (41f64)))
+            {
+                (-1f64)
+            } else {
+                3f64
             }
         }
     }

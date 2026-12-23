@@ -183,7 +183,7 @@ fn grammar_provenance_names_the_locked_grammar_versions_and_digests() {
     let lock: Value =
         super::project_data::read_project_data(&repository_file("rust/src/data/grammar-lock.json"))
             .expect("grammar lock is valid JSON");
-    let baselines = super::project_data::read_project_data(&repository_file(
+    let baselines: Value = super::project_data::read_project_data(&repository_file(
         "parity/grammars/native-oracle-baselines.lino",
     ))
     .expect("native oracle baseline register is valid");
