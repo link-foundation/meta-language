@@ -46,7 +46,7 @@ test('four tooling shards keep every file while balancing observed whole-file co
   const batches = actual.flatMap(shard => testBatches('tooling', shard));
   assert.deepEqual(batches.flatMap(batch => batch.files).sort(), files);
   assert.equal(batches.filter(batch => batch.options.includes('--experimental-test-isolation=none'))
-    .flatMap(batch => batch.files).length, 9);
+    .flatMap(batch => batch.files).length, 16);
   assert.deepEqual(actual.flat().sort(), files);
   const observedCosts = new Map(costs.entries.map(({ file, milliseconds }) => [file.slice('js/tests/'.length), milliseconds]));
   assert.ok(files.filter(file => observedCosts.has(file)).length >= files.length * 0.9);

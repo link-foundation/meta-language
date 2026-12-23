@@ -230,12 +230,15 @@ export function partitionGroupFiles(files, shard = '1/1') {
   return files.filter((_, offset) => offset % count === index - 1);
 }
 
-// Job 158050399236 spent almost a minute per process decoding the same
+// Jobs 158050399236 and 158325594736 spent up to a minute per process on the same
 // workflow archives. These read-only history tests can share module caches.
 const workflowHistoryTests = new Set([
-  'dependency-appends', 'generated-owner-history', 'native-coverage-history',
+  'aggregate-failure-history', 'ci-node-runtime', 'dependency-appends',
+  'formal-ai-partitions', 'generated-owner-history', 'grammar-test-partitions',
+  'native-coverage-history', 'node-test-placement',
   'platform-test-deadline', 'raw-contract-partitions', 'raw-oracle-partitions',
-  'raw-planning-deadline', 'rust-shards', 'translation-partition-conservation',
+  'raw-planning-deadline', 'rust-shards', 'tooling-partitions',
+  'translation-partition-conservation', 'windows-linker-timeout',
 ].map(name => `issue-195-evidence-${name}.test.js`));
 
 export function testBatches(group, files) {
