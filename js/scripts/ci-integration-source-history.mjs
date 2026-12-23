@@ -32,6 +32,7 @@ export const mainNamingSources = Object.freeze([
 ]);
 // These existing inventories identify complete source definitions changed by the merge.
 export const ciIntegrationNamingSources = Object.freeze({
+  'js/scripts/current-native-host-source-history.mjs': 'B70 physical field source view names',
   'js/scripts/formal-ai-partition-bundles.mjs': 'B70 physical field source view names',
   'js/scripts/formal-ai-workload-partitions.mjs': 'B70 physical field source view names',
   'js/scripts/generate-ascii-text-predicate-host-history.mjs': 'B70 physical field source view names',
@@ -51,7 +52,7 @@ export const ciIntegrationNamingSources = Object.freeze({
   'rust/tests/unit/typescript_erasure.rs': 'B70 physical field source view names',
 });
 const root = new URL('../../', import.meta.url);
-const archiveDigest = '8a8e6e1a8cbb1884d82a3e4920cf7756a3d10980cb9e7707b3a09d7024fff4ae';
+const archiveDigest = '642c1486806443ab999e7ea6d287da3dac34b672fee1ee312185c176f2b06b55';
 const digest = source => createHash('sha256').update(source).digest('hex');
 let archive;
 

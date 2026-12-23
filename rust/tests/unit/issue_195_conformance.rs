@@ -189,7 +189,7 @@ fn region_problems(language: &str, entry: &Value, host: &Value) -> (Vec<String>,
     (problems, tree)
 }
 
-pub(super) fn fixture_oracle_tool_matches(recorded: &Value, lock: &Value) -> bool {
+pub fn fixture_oracle_tool_matches(recorded: &Value, lock: &Value) -> bool {
     if recorded == &lock["treeSitterCli"] {
         return true;
     }
