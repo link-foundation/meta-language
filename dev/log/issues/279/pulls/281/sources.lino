@@ -1,0 +1,64 @@
+study-279:
+  input
+    issue
+      url "https://github.com/link-foundation/meta-language/issues/279"
+      updated "2026-12-26T21:10:03Z"
+      bytes 1774
+      sha256 0881cd8506886998d4fb5274327d76d171121168bcbd66477e7988c0a8986026
+    instruction
+      url "https://github.com/link-foundation/meta-language/issues/279#issuecomment-8079139872"
+      updated "2026-12-26T17:47:51Z"
+      bytes 1315
+      sha256 a3606555620702ca08e97b9209ccfc100bc64605633ae30006ab1c2b8141ddc5
+    draft
+      url "https://github.com/link-foundation/meta-language/pull/281"
+      updated "2026-12-26T21:10:03Z"
+      bytes 419
+      sha256 68c087b2f4902f72488da9a4237c10550d7c05055132291fb755cf5cca6ddc3c
+    recursive-question-review
+      url "https://github.com/link-foundation/universal-translator/pull/82#issuecomment-8077518609"
+      updated "2026-12-25T22:12:14Z"
+      bytes 1641
+      sha256 30d814e2e13b2414dd7d6be94abe9f5750cbd0d90288ac1d87e8e41cb4888011
+    reference-review
+      url "https://github.com/link-foundation/universal-translator/pull/82#issuecomment-8077977517"
+      updated "2026-12-25T22:31:54Z"
+      bytes 842
+      sha256 9589ac9ca7181159adb4872366280b3f1da4d6a29dda021b2cbd4bab107b41a6
+  discussion
+    issue-comments 1
+    pull-request-comments 0
+    inline-comments 0
+    reviews 0
+  revision
+    base 7166153c1306cec3b3e5ec087fe9204f3653ed15
+    draft 834ecac885970b6ffe88470132854eefe9fb46fd
+    meta-ontology b29d7fef760c217770b412da047f6de869d30d9e
+    universal-translator 19c157e1155bc417a6f9ed1c72530fc70311a8c1
+    links-notation 4f0c4bf957a27cdb2704c16e1d7beeccc50308dd
+  related-pull-requests
+    meta-language
+      278 cf00d5406b53e7b2a6f19f3705bdcce362c19802 "Annotate natural-language numbers, money, durations and dates in JavaScript and Rust"
+      272 2c10573efe188db14304a076f8cf35c489ed0433 "Support indented Links grammar documents by default in JavaScript and Rust"
+      131 6837015c1324d714a3d6c935c6d498bf1fc4e444 "[A3] Grammar-construct concept ontology"
+      33 a80d883498e29119a041779188d5b6a04a85728f "Seed common concept ontology"
+    universal-translator
+      91 89491408ef733e858bc9043d8c19156aeb1d633d "[WIP] Ensure all languages full parity"
+      82 b0a69f78648c4137c775ad97e1a9a17a273308c4 "Translate questions and code fragments, add language pages and validate Links Notation"
+    meta-ontology
+      34 fb284a5e51bb097822d4dd000b5fc8f3de25e6af "Expose recursive definition edges and report unresolved concept references"
+      31 1f1dc8e21441a75351e94ec17ba2f15fc2dd16e7 "Repair CI checks, dependency audits, and release preflights"
+  base-run 51328975605
+    158571028259 "JavaScript Tests (tooling, 3/4)" "Run the test group"
+    158571028511 "JavaScript Tests (grammar, 5/6)" "Run the test group"
+    158571028656 "JavaScript Tests (tooling, 1/4)" "Run the test group"
+    158587501367 "JavaScript Package Checks (contracts)" "Check issue 195 atomic requirement manifest"
+    158593132581 "JavaScript Package" "Require every JavaScript test group"
+  isolated-javascript-observation
+    node 26.15.1
+    source js/src/concept-ontology.js
+    lines 5 24
+    edit English Hawaii Hawaiʻi
+    observed
+      English Hawaiʻi "Hawaii is a state."
+      en Hawaii "Hawaii is a state."

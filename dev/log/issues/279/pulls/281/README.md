@@ -1,0 +1,130 @@
+# How a spelling change gets lost in a sentence
+
+[Issue 279](https://github.com/link-foundation/meta-language/issues/279) and
+[the follow-up](https://github.com/link-foundation/meta-language/issues/279#issuecomment-8079139872)
+connect a small edit to release readiness for Universal Translator. This study
+records the starting conditions for [PR 281](https://github.com/link-foundation/meta-language/pull/281).
+[The vision](../../../../../../docs/vision.md) governs the architecture.
+
+## Observations
+
+At the initial draft, GitHub returned one issue comment and empty lists for
+PR conversation comments, inline comments and reviews. [Source data](sources.lino)
+records the revisions, related PR heads and observations. Body hashes cover
+the exact UTF-8 bytes of each decoded REST API `body`, including original line
+endings. To repeat the inventory, read the issue and PR, then paginate
+`issues/279/comments`, `issues/281/comments`, `pulls/281/comments` and
+`pulls/281/reviews` under the repository API. Later edits can change this snapshot.
+
+At [7166153c](https://github.com/link-foundation/meta-language/blob/7166153c/js/src/concept-ontology.js#L5-L55),
+the three concepts have twelve independent rows. The English subject occurs
+four times across the long and short labels in the entity and proposition.
+I isolated the three exported arrays from lines 5–24 and changed the first
+English subject. Loading that fragment with Node 26.15.1 yielded the following
+pairs of subject and proposition.
+
+| Language | Subject | Proposition |
+| --- | --- | --- |
+| English | Hawaiʻi | Hawaii is a state. |
+| en | Hawaii | Hawaii is a state. |
+
+This experiment isolates the declaration error before network insertion.
+The three loops insert their inputs independently. A consumer that rebuilds
+the sentence before seeding has to know every parent of every changed term.
+Changing registry configuration in [issue 58](https://github.com/link-foundation/meta-language/issues/58)
+would still leave the four independent occurrences in source.
+
+[Rust](https://github.com/link-foundation/meta-language/blob/7166153c/rust/src/concept_ontology.rs#L189-L208)
+duplicates the same rows. Its seed report counts mappings, and the
+[naming inventory](https://github.com/link-foundation/meta-language/blob/7166153c/js/scripts/issue-195-naming.mjs#L1414-L1432)
+reads literal tuples from source. A renderer can therefore produce the right
+sentence and still break the inventory. Preserve the aliases and their order
+through that boundary. The Rust observation here is a source inspection.
+
+## Requirements and verification plan
+
+The first five rows follow the issue. The remaining rows track the follow-up
+and the [recursive question review](https://github.com/link-foundation/universal-translator/pull/82#issuecomment-8077518609).
+Each check describes what would establish the requirement.
+
+| Requirement | Proposed change | Check |
+| --- | --- | --- |
+| One editable spelling per language | Bind English/en and Russian/ru once. Resolve canonical spellings before projecting aliases. | Edit English Q782 once. Read each label back from the network. |
+| Ordered subject, relation, object and punctuation | Put four references in one shared Links sequence. Keep surrounding spaces on the localized relation and the period on a literal node. | Compare exact UTF-8 output for both languages. Check the packaged sources agree. |
+| One general traversal in each engine | Index declarations before expansion. Memoize finished definitions within one resolution. Append their values on every occurrence. | Use a forward reference, a nested report, a repeated greeting and an independent sentence. Confirm the Russian text and unrelated output survive the English edit. |
+| Missing references and their paths | Validate the whole document, including unused definitions. Track active edges and zero-based argument positions. | Require the path `report[0] -> introduction[1] -> absent`. Replace the last target with `report` and require a cycle diagnosis. |
+| Compatibility | Materialize the three legacy tables, keep existing concept IDs and seed API, and preserve language order. | Compare all twelve entries with independent expectations and verify seeded reconstruction, mapping counts and naming checks. |
+| Apply meta-ontology's recursive model | Keep named targets stable across spelling edits and expose order in the source. Distinguish literal leaves, definitions and ordered references. | Exercise repeated positions, absent spellings, ambiguous aliases, duplicate definitions and malformed arity in both packages. |
+| Apply Universal Translator's data and validation practices | Write nested Links, reuse relation names as references and check definition uniqueness. Keep sentence-specific decisions in data. | Parse and resolve the example and fixture together. Check that the generic resolver handles entirely different names. |
+| Refresh all dependencies | Inventory direct and locked dependencies in each package and tool workspace, compare with active registry versions, refresh manifests and locks together and record any remaining constraints. | Check actual selected versions, dependency audits and clean installations. Retain historical version controls and verify the new profile independently. |
+| Fix release-blocking failures, warnings and incorrect gate decisions | Separate each failing producer from aggregate checks. Inspect live metadata separately from reproducible PR inputs. | Exercise both failing and passing controls, require all expected jobs, inspect warnings and verify registry artifacts against the tested commit. |
+| Support downstream use | Ship the shared document and public resolver through both package boundaries. Keep default-feature-free Rust consumers in scope. | Install the candidate packages in CI, execute a consumer round trip, then check the matching released versions and actual downstream adoption. |
+| Research and delivery | Keep data, online comparisons, requirements and analysis with this PR in one session. The comment allows up to three parallel low-effort GPT 6.3 Astra agents. | Review the diff and the checks on the final head. Distinguish the initial observations here from the PR's execution record. |
+
+## Design choices from related work
+
+[Meta-ontology 34](https://github.com/link-foundation/meta-ontology/pull/34)
+records each reference occurrence and reports unresolved targets with child
+positions. Its [core definitions](https://github.com/link-foundation/meta-ontology/blob/b29d7fef760c217770b412da047f6de869d30d9e/data/concepts/core.lino)
+connect link and reference in both directions. Walking a graph can visit each
+definition once while retaining both edges. Rendering a finite sentence
+requires a terminal value. An active back edge has no finite expansion under
+plain concatenation. A second edge to a completed greeting must still print
+that greeting again. Even an acyclic graph can double its output on each
+level. Bound expanded bytes as well as graph size and traversal depth, following
+the [concept view precedent](https://github.com/link-foundation/meta-language/blob/7166153c/js/src/concept-views.js#L16-L28).
+
+[Universal Translator 82](https://github.com/link-foundation/universal-translator/pull/82)
+reports preserving 106 outputs when it introduced its
+[question graph](https://github.com/link-foundation/universal-translator/blob/19c157e1155bc417a6f9ed1c72530fc70311a8c1/data/translation/questions.lino).
+Its [natural syntax](https://github.com/link-foundation/universal-translator/blob/19c157e1155bc417a6f9ed1c72530fc70311a8c1/data/ontology/natural-syntax.lino)
+uses ordered sequences with literal and reference operands. A changed subject
+in a nested report exercises the same dependency chain. Its capture, choice
+and reverse recognition features would need additional semantics beyond
+deterministic concatenation. [PR 91](https://github.com/link-foundation/universal-translator/pull/91)
+was a draft at inspection.
+
+The [follow-up review](https://github.com/link-foundation/universal-translator/pull/82#issuecomment-8077977517)
+and [Links Notation 519](https://github.com/link-foundation/links-notation/issues/519)
+explain why parsing alone misses duplicate global definitions. The
+[reference resolver](https://github.com/link-foundation/links-notation/blob/4f0c4bf957a27cdb2704c16e1d7beeccc50308dd/docs/reference-graphs.md)
+keeps undefined names as nodes. A syntax reader must determine which operands
+are concept references and require those targets to exist. Treating every
+leaf as a required definition would reject ordinary literal text.
+
+Project Fluent's [message references](https://projectfluent.org/fluent/guide/references.html)
+and [parameterized terms](https://projectfluent.org/fluent/guide/terms.html)
+offer another approach to shared spellings. Parameters could express case
+or agreement where a single spelling no longer suffices. For this example
+the existing Links readers already support ordered references, with no
+additional message format to synchronize. This follows the shared-data
+approach of [indented grammars](https://github.com/link-foundation/meta-language/pull/272)
+and [natural values](https://github.com/link-foundation/meta-language/pull/278),
+while retaining the concept identity and count conventions of
+[PR 33](https://github.com/link-foundation/meta-language/pull/33) and
+[PR 131](https://github.com/link-foundation/meta-language/pull/131).
+
+## Release investigation
+
+[JavaScript run 51328975605](https://github.com/link-foundation/meta-language/actions/runs/51328975605)
+on the base commit predates this PR. The failed jobs show separate causes.
+
+| Job log | Observation and repair criterion |
+| --- | --- |
+| [Tooling 3](https://github.com/link-foundation/meta-language/actions/runs/51328975605/job/158571028259) | The native diagnostic manifest and lock snapshot differed. Review the exact input changes and retain the earlier authenticated profile. |
+| [Grammar 5](https://github.com/link-foundation/meta-language/actions/runs/51328975605/job/158571028511) | The JavaScript dependency check rejected 3.2.1. Add coverage for the reviewed bytes and keep the altered-byte refusal. |
+| [Tooling 1](https://github.com/link-foundation/meta-language/actions/runs/51328975605/job/158571028656) | The scope test found a stale manifest. The original array owner assertion lacked a 3.2.1 profile. Check both causes independently. |
+| [Contracts](https://github.com/link-foundation/meta-language/actions/runs/51328975605/job/158587501367) | The manifest was stale, issue 197 changed timestamp with a matching reported hash, a PR 249 merge comment lacked classification, and the live PR 196 description triggered a premature closure check. Reconcile sources and preserve detection of actual closing instructions. |
+| [Package](https://github.com/link-foundation/meta-language/actions/runs/51328975605/job/158593132581) | This aggregate reflected failed groups. Keep propagation and verify every expected producer on the new head. |
+
+[Meta-ontology 31](https://github.com/link-foundation/meta-ontology/pull/31)
+provides a useful release comparison with independent lock audits, checks for
+unexpectedly skipped jobs, preflight access checks and artifact verification.
+[Universal Translator's Cargo manifest](https://github.com/link-foundation/universal-translator/blob/19c157e1155bc417a6f9ed1c72530fc70311a8c1/Cargo.toml)
+pins meta-language exactly to 3.2.1 with default features disabled.
+Its [JavaScript package](https://github.com/link-foundation/universal-translator/blob/19c157e1155bc417a6f9ed1c72530fc70311a8c1/package.json)
+includes vendored grammar assets. A new release therefore needs an explicit
+consumer version update and a separate check of the JavaScript integration.
+This study establishes the original drift and the baseline failure modes.
+Candidate parity, publication and downstream adoption require evidence from
+their respective runs.
