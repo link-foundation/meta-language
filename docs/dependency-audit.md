@@ -212,7 +212,6 @@ they are.
 | `platform-data` | `rust/Cargo.lock` | `rust/Cargo.lock` | `2.0.0` | transitive |  | 3.0.0 (crates.io, platform-data) | version | behind | Held by the requirement of `doublets` 0.21.0 (`^2.0.0`), which does not admit 3.0.0; it moves when that dependent does. |
 | `platform-num` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.8.0` | transitive |  | 0.8.0 (crates.io, platform-num) | version | current |  |
 | `potential_utf` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.1.6` | transitive |  | 0.1.6 (crates.io, potential_utf) | version | current |  |
-| `proc-macro2` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.0.112` | transitive |  | 1.0.112 (crates.io, proc-macro2) | version | current |  |
 | `ptr_meta_derive` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.3.2` | transitive |  | 0.3.2 (crates.io, ptr_meta_derive) | version | current |  |
 | `ptr_meta` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.3.2` | transitive |  | 0.3.2 (crates.io, ptr_meta) | version | current |  |
 | `quote` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.0.47` | transitive |  | 1.0.47 (crates.io, quote) | version | current |  |
@@ -317,10 +316,11 @@ they are.
 | `native-source-oracles` | `rust/Cargo.toml` | `rust/Cargo.toml` | `oracles/native-source-oracles` | direct, development |  |  | unversioned | not applicable |  |
 | `cfg-if` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `1.0.5` | transitive |  | 1.0.5 (crates.io, cfg-if) | version | current |  |
 | `nom` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `8.0.0` | transitive |  | 8.0.0 (crates.io, nom) | version | current |  |
-| `proc-macro2` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `1.0.112` | transitive |  | 1.0.112 (crates.io, proc-macro2) | version | current |  |
 | `quote` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `1.0.47` | transitive |  | 1.0.47 (crates.io, quote) | version | current |  |
 | `rustversion` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `1.0.23` | transitive |  | 1.0.23 (crates.io, rustversion) | version | current |  |
 | `zmij` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `1.0.23` | transitive |  | 1.0.23 (crates.io, zmij) | version | current |  |
+| `proc-macro2` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.0.112` | transitive |  | 1.0.112 (crates.io, proc-macro2) | version | current |  |
+| `proc-macro2` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `1.0.112` | transitive |  | 1.0.112 (crates.io, proc-macro2) | version | current |  |
 | `anyhow` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.0.105` | transitive |  | 1.0.105 (crates.io, anyhow) | version | current |  |
 | `ar_archive_writer` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.5.5` | transitive |  | 0.5.5 (crates.io, ar_archive_writer) | version | current |  |
 | `bitflags` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.3.2` | transitive |  | 2.13.2 (crates.io, bitflags) | version | behind | Held by the requirement of `kanaria` 0.2.0 (`^1.2.1`), which does not admit 2.13.2; it moves when that dependent does. |
