@@ -452,6 +452,8 @@ test('strict commands and native selectors remain available without claiming pau
           assert.ok(guarded.trimEnd().endsWith('\n' + oldStep.run.slice(2).trimEnd()));
         } else {
           const updated = oldStep.run.trim().replaceAll('1.99.0', '1.99.1')
+            // Secretlint 14 and later include this preset under the same rule ID.
+            .replace('-p secretlint -p @secretlint/secretlint-rule-preset-recommend secretlint', '-p secretlint secretlint')
             .replace('leanprover/lean4:v4.34.1', 'leanprover/lean4:v4.37.1')
             .replace('rocq-core=9.3.0', 'rocq-core=9.3.1')
             .replace('--partitions 6 ', '--partitions 10 ')

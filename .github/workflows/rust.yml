@@ -177,7 +177,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Run secretlint
-        run: npx --yes -p secretlint -p @secretlint/secretlint-rule-preset-recommend secretlint --secretlintignore .gitignore "**/*"
+        run: npx --yes -p secretlint secretlint --secretlintignore .gitignore "**/*"
 
       - name: Clean regenerable caches
         if: ${{ !cancelled() && hashFiles('scripts/clean-caches.mjs') != '' }}

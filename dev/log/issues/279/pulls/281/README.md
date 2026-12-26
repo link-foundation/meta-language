@@ -175,3 +175,11 @@ The [inventory order check](https://github.com/link-foundation/meta-language/act
 at line 1294 found two new `proc-macro2` identities in the positions of
 their predecessors. Moving them to the end preserved all 872 current
 records, compared by identity, and both certified historical inventories.
+
+The [package job](https://github.com/link-foundation/meta-language/actions/runs/52014048642/job/160835882894)
+reported the deprecated Secretlint preset package in both the install
+command and the npm warning. [Secretlint 15.3.0](https://github.com/secretlint/secretlint/blob/v15.3.0/docs/rules/preset-recommend.md)
+includes the recommended rules in core. Keeping the rule identifier in
+`.secretlintrc.json` and removing the redundant install in both workflows
+leaves 871 active dependencies. The package regression test checks the rule,
+ignore file and file selection for each scan.

@@ -243,6 +243,19 @@ test('post-publication verification waits for registry propagation and fails if 
   }), /after 2 registry checks/u);
 });
 
+test('both package scans use the recommended preset bundled with Secretlint', async () => {
+  const preset = '@secretlint/secretlint-rule-preset-recommend';
+  const config = JSON.parse(await readFile(new URL('../../.secretlintrc.json', import.meta.url), 'utf8'));
+  assert.ok(config.rules.some(rule => rule.id === preset && rule.disabled !== true));
+  for (const name of ['js', 'rust']) {
+    const workflow = await readFile(new URL('../../.github/workflows/' + name + '.yml', import.meta.url), 'utf8');
+    const scans = workflow.split('\n').filter(line => line.includes('secretlint --secretlintignore'));
+    assert.deepEqual(scans.map(line => line.trim()), [
+      'run: npx --yes -p secretlint secretlint --secretlintignore .gitignore "**/*"',
+    ]);
+  }
+});
+
 test('release preparation checks the bumped profiles before staging any generated files', async () => {
   const script = await readFile(new URL('../scripts/prepare-release-fixtures.sh', import.meta.url), 'utf8');
   const versioning = await readFile(new URL('../../rust/scripts/version-and-commit.rs', import.meta.url), 'utf8');

@@ -68,7 +68,7 @@ they are.
 | Vendored runtime | 1 | 0 | 1 | 0 |
 | Downloaded WebAssembly grammars | 60 | 60 | 0 | 0 |
 | Generators | 260 | 259 | 1 | 0 |
-| Toolchains and tools | 21 | 16 | 2 | 3 |
+| Toolchains and tools | 20 | 15 | 2 | 3 |
 | GitHub Actions | 23 | 22 | 1 | 0 |
 | Build images | 1 | 0 | 1 | 0 |
 | Runners | 3 | 3 | 0 | 0 |
@@ -842,7 +842,6 @@ they are.
 
 | Item | Scope | Declared in | Pinned | Role | Requirement | Current stable release | Comparison | Status | Reason |
 |---|---|---|---|---|---|---|---|---|---|
-| `@secretlint/secretlint-rule-preset-recommend` |  | `.github/workflows/js.yml`, `.github/workflows/rust.yml` | `latest` |  |  |  | floating | current |  |
 | `cargo-llvm-cov` |  | `.github/workflows/rust.yml` | `latest` |  |  |  | floating | current |  |
 | `node` |  | `.github/workflows/ci.yml`, `.github/workflows/js.yml` | `22` |  |  | 22 (nodejs/Release schedule, oldest maintained LTS line (maintained: 22, 24, 26)) | floor | current |  |
 | `npm` |  | `.github/workflows/js.yml` | `12` |  |  | 12.2.3 (npm registry, npm latest) | major | current |  |
