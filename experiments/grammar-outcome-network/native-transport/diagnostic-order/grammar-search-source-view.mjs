@@ -40,7 +40,22 @@ export function restoreGrammarSearchSource(file, currentSource) {
   if (!recipes.has(file)) return null;
   const current = pin(currentSource);
   let predecessorSource = currentSource;
-  if (file === documentTextRecipe.source.file && current.sha256 === '6d2499dcd29b6d2466060e53c72ab46a30aaabbf3466221100c9d957be27f3b5') {
+  if (file === documentTextRecipe.source.file && current.sha256 === 'a69be7a574b76221b5720713145355dffa0d2695315e1d5a6a35e540fbf93819') {
+    predecessorSource = predecessorSource.replace(
+      `pub use concept_ontology::{
+    ConceptOntologyImportReport, ConceptOntologySeedReport, ConceptRecordSeedReport, ConceptSyntax,
+    ConceptViews, FORMER_CONCEPT_ID_VOCABULARY, FORMER_CONCEPT_IDS, create_concept_views,
+    current_concept_id, read_concept_ontology, read_concept_taxonomy, resolve_concept_syntax,
+};`,
+      `pub use concept_ontology::{
+    ConceptOntologyImportReport, ConceptOntologySeedReport, ConceptRecordSeedReport, ConceptViews,
+    FORMER_CONCEPT_ID_VOCABULARY, FORMER_CONCEPT_IDS, create_concept_views, current_concept_id,
+    read_concept_ontology, read_concept_taxonomy,
+};`,
+    );
+    assert.equal(pin(predecessorSource).sha256, '6d2499dcd29b6d2466060e53c72ab46a30aaabbf3466221100c9d957be27f3b5', 'complete crate root before the concept syntax exports');
+  }
+  if (file === documentTextRecipe.source.file && pin(predecessorSource).sha256 === '6d2499dcd29b6d2466060e53c72ab46a30aaabbf3466221100c9d957be27f3b5') {
     predecessorSource = predecessorSource
       .replace('#[allow(clippy::float_cmp)]\nmod lino_reference_literal_rules;\n', '')
       .replace('/// The Links Notation types and parser version used by this crate.\npub use links_notation;\n', '');

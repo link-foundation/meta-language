@@ -1480,6 +1480,11 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Setup Node.js for release verification
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.1
+
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
@@ -1677,6 +1682,11 @@ jobs:
         with:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js for release verification
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.1
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable

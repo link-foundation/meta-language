@@ -128,3 +128,29 @@ consumer version update and a separate check of the JavaScript integration.
 This study establishes the original drift and the baseline failure modes.
 Candidate parity, publication and downstream adoption require evidence from
 their respective runs.
+
+## Findings during implementation
+
+The initial [PR run](https://github.com/link-foundation/meta-language/actions/runs/52009098228)
+also surfaced a transport failure. Requests for the Agda, TOML, C++ and XML
+oracles at `33ef0fd779316f56084652cde036872f26bda0c5` returned HTTP 503.
+The checkout contained the corresponding blobs. A full clone can therefore
+read the same path at that revision after transient failures. A mismatched
+digest or oversized response still fails. The cache tests use an isolated
+Git repository and simulated responses to exercise both outcomes.
+
+The dependency audit found a difference between the direct package report
+and the installed dependency tree. Peggy 5.1.1 requires
+`@peggyjs/from-mem` 4.0.0 exactly. The registry reported 4.0.2 while
+`npm outdated` reported no direct updates. The repository's lockfile test
+reproduced the discrepancy. A development dependency override selects 4.0.2,
+which uses verkit 0.5.0. The parser generation, source map, CLI and grammar
+compatibility tests exercise the updated installation. The runtime dependency
+on Links Notation 0.35.0 retains the 0.34.0 grammar bytes. The migration job
+also runs against both earlier parser implementations.
+
+The C#, MATLAB and PHP exact crate pins moved to 0.25.1, 1.3.6 and 0.26.0
+respectively. The grammar builder derived the new parser and WebAssembly
+digests from the locked crate sources with Tree-sitter CLI 0.27.3. The
+previous digests remain in the asset history so the cache can identify an
+authentic earlier artifact during an upgrade.

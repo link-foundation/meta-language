@@ -110,6 +110,19 @@ test('shared JavaScript dependencies accept qualified releases and refuse every 
   verify(thirdMinorRelease);
   verify(thirdMinorPatchRelease);
   verifySharedJavaScriptDependencies(repository);
+  const releaseFiles = version => Object.fromEntries([manifest, lockfile].map(file => {
+    const document = JSON.parse(readFileSync(join(repository, file)));
+    document.version = version;
+    if (file === lockfile) document.packages[''].version = version;
+    return [file, Buffer.from(JSON.stringify(document, null, 2) + '\n')];
+  }));
+  const nextRelease = releaseFiles('3.3.0');
+  verify(nextRelease);
+  assert.throws(() => verify(releaseFiles('3.3.1')), /uncovered JavaScript package version/u);
+  for (const file of [manifest, lockfile]) {
+    const altered = Buffer.concat([nextRelease[file], Buffer.from('\n')]);
+    assert.throws(() => verify({...nextRelease, [file]: altered}), /uncovered JavaScript package version/u);
+  }
 
   const edit = (file, mutate) => {
     const document = JSON.parse(released[file]);
@@ -155,7 +168,7 @@ test('shared JavaScript dependencies accept qualified releases and refuse every 
     const altered = Buffer.concat([visibleTextRelease[file], Buffer.from('\n')]);
     assert.throws(() => verify({...visibleTextRelease, [file]: altered}), /uncovered JavaScript package version/u);
   }
-  for (const revision of ['dc466d06462e4b22031048e551e15f7f26bef57f', '4bc2fae7e3cf4328a3c249d987cb291c0395aff4']) {
+  for (const revision of ['dc466d06462e4b22031048e551e15f7f26bef57f', '4bc2fae7e3cf4328a3c249d987cb291c0395aff4', '7166153c1306cec3b3e5ec087fe9204f3653ed15']) {
     const pair = readRelease(revision);
     verify(pair);
     for (const file of [manifest, lockfile]) {

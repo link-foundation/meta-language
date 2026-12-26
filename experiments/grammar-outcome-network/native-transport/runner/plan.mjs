@@ -53,10 +53,29 @@ export function verifySharedJavaScriptDependencies(repository, {readWorking = by
     ['3.1.0', 'cfb7ad75745f227445a7abbb7cf14c46eef6f488f9aec921949878ec78a5a057', 'c32a8446fe11f5dc86420567093a7479c26112eaba64f4729d674d247d6c3a0e', true],
     ['3.2.0', '57748a7edbcbe9a1eb20eb219e5c3db7e2aa9f5376b20f6c2b4c550680d6cfb6', 'ffc8226a96ea3fb638f7a1b2e0eb0e544b7ed2a50a2745931b8c99474792fecf', true],
     ['3.2.0', '0118fac70902e5167fc75d2778a497c39811c8903f1969676cb5c64470c29bf6', '9450b31662f0b5486a47c8a6dcc00def3617b317e5153c99632c5a6fa691634f', true, '4bc2fae7e3cf4328a3c249d987cb291c0395aff4'],
+    ['3.2.1', 'fa27f73c1387e5612cb793fb4a3f62187939d0c0b6829506404d721b76914a53', '15fe692f49ca1e0c33047d043706b72703a275e07fb3d5f0fdad20774c88ac64', true, '7166153c1306cec3b3e5ec087fe9204f3653ed15'],
   ].find(([release, manifestHash, lockHash]) =>
     version === release && sha256(currentManifest) === manifestHash && sha256(currentLockfile) === lockHash);
+  // Authenticate the complete Links Notation 0.35.0 refresh. Only a root
+  // version bump is allowed between the reviewed pair and its release tag.
+  if (!qualifiedRelease && (version === '3.2.1' || version === '3.3.0')) {
+    for (const [file, bytes, expected] of [
+      [manifest, currentManifest, '09e19674b29c80a52f46e5331f6cbdb6e633219d634226b6e1d8fff82d146bbc'],
+      [lockfile, currentLockfile, 'e820c847569c3bf8d2fcb164f0fcd7398b96d0f1ed5d0dba39493ad70a2fe5c4'],
+    ]) {
+      const document = JSON.parse(bytes);
+      assert.equal(document.version, version, 'uncovered JavaScript package version');
+      if (file === lockfile) assert.equal(document.packages[''].version, version, 'uncovered JavaScript package version');
+      assert.equal(bytes.toString(), JSON.stringify(document, null, 2) + '\n', 'uncovered JavaScript package version');
+      document.version = '3.2.1';
+      if (file === lockfile) document.packages[''].version = '3.2.1';
+      assert.equal(sha256(Buffer.from(JSON.stringify(document, null, 2) + '\n')), expected, 'uncovered JavaScript package version');
+    }
+    return verifySharedJavaScriptDependencies(repository, {readWorking: (directory, file) =>
+      Buffer.from(git(directory, ['show', '7166153c1306cec3b3e5ec087fe9204f3653ed15:' + file]))});
+  }
   assert.ok(stableVersionOne || qualifiedRelease,
-    `uncovered JavaScript package version ${JSON.stringify(version)} (stable >=1.0.0 <2.0.0 or exact 2.0.0, 2.1.0, 2.1.1, 2.2.0, 2.3.0, 2.3.1, 2.3.2, 2.4.0, 2.5.0, 3.0.0, 3.0.1 3.1.0 and 3.2.0 dependency inputs)`);
+    `uncovered JavaScript package version ${JSON.stringify(version)} (stable >=1.0.0 <2.0.0 or exact 2.0.0, 2.1.0, 2.1.1, 2.2.0, 2.3.0, 2.3.1, 2.3.2, 2.4.0, 2.5.0, 3.0.0, 3.0.1, 3.1.0, 3.2.0, 3.2.1 and 3.3.0 dependency inputs)`);
   const [, , , includesProvisioningScript, refresh] = qualifiedRelease ?? [];
   if (refresh) {
     // Authenticate both complete refreshed files and replay the unchanged

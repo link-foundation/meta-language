@@ -69,6 +69,12 @@ export function assertModernArrayIdentityTranslation(source,previousMessage){
    {id:'source-qualified reference implementation in 3.2.0',minimum:'3.2.0',maximum:'3.2.1',
     includeMinimum:true,includeMaximum:false,expected:true,
     evidence:'Release dc466d064 retains the pinned reference rules and the same independent JavaScript owner identity comparison.'},
+   {id:'source-qualified reference implementation in 3.2.1',minimum:'3.2.1',maximum:'3.2.2',
+    includeMinimum:true,includeMaximum:false,expected:true,
+    evidence:'Release 7166153c1 changes only package versions and release notes. The owner identity rules retain their checked source digest.'},
+   {id:'source-qualified reference implementation in 3.3.0',minimum:'3.3.0',maximum:'3.3.1',
+    includeMinimum:true,includeMaximum:false,expected:true,
+    evidence:'The concept syntax release retains the checked reference policy and executes the independent owner identity comparison below.'},
   ],
  },active);
  assert.equal(selected.expected,true);
