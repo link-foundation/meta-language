@@ -289,6 +289,25 @@ async function acquireRegistryBuild(path, asset, options) {
   }
 }
 
+// Full-history CI checkouts already contain the exact historical distribution.
+// After a transport outage use only the same commit and path as the pinned URL.
+// Shallow checkouts keep the normal mirror chain. No Git fetch is permitted.
+async function readArchivedDownload(url, path, limit, root, failure) {
+  if (!isTransientDownloadError(failure)) throw failure;
+  const match = /^https:\/\/raw\.githubusercontent\.com\/link-foundation\/meta-language\/([a-f0-9]{40})\/(.+)$/u.exec(url);
+  if (!match || match[2] !== path) throw failure;
+  try {
+    const { stdout } = await run('git', ['--no-replace-objects', 'cat-file', 'blob', match[1] + ':' + path], {
+      cwd: root, encoding: 'buffer', maxBuffer: Math.max(limit, 1), timeout: 5000,
+      env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
+    });
+    return stdout;
+  } catch (error) {
+    if (error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' && error.message.startsWith('stdout')) throw new Error('external grammar archive exceeds its pinned size');
+    throw failure;
+  }
+}
+
 async function acquire(path, context, options) {
   const asset = record(path, context);
   // Reuse authenticated local bytes; a corrupt existing copy is a refusal.
@@ -312,7 +331,10 @@ async function acquire(path, context, options) {
       if (download.transform === 'gzip' && (!Number.isSafeInteger(asset.decodedBytes) || asset.decodedBytes < 0
         || !/^[a-f0-9]{64}$/.test(asset.decodedSha256))) throw new Error(`invalid decoded grammar asset pin: ${path}`);
       const limit = download.transform === 'gzip' ? asset.decodedBytes : asset.bytes;
-      const raw = await downloadBytesWithRetries(url.href, limit, options);
+      const raw = await downloadBytesWithRetries(url.href, limit, options).catch(error => {
+        if (download.transform !== 'identity') throw error;
+        return readArchivedDownload(url.href, path, limit, context.root, error);
+      });
       if (download.transform === 'gzip' && (raw.length !== asset.decodedBytes || digest(raw) !== asset.decodedSha256)) {
         throw new Error(`decoded external grammar asset checksum mismatch: ${path}`);
       }
