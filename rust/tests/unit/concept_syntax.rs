@@ -43,6 +43,26 @@ fn propagate_subject_spelling() {
         assert_eq!(text("unrelated"), Some("Привет."));
         assert_eq!(text("echo"), Some("Привет Привет"));
     }
+    let edited = EXAMPLE
+        .replace("English \" is a \"", "English \" became a \"")
+        .replace("English state", "English \"US state\"")
+        .replace("literal \".\"", "literal \"?\"");
+    let question = resolve_concept_syntax(&edited).unwrap();
+    let report: Vec<_> = question["report"]
+        .iter()
+        .map(|(alias, text)| (alias.as_str(), text.as_str()))
+        .collect();
+    assert_eq!(
+        report,
+        [
+            ("English", "News: Hawaii became a US state?"),
+            ("en", "News: Hawaii became a US state?"),
+            ("Russian", "Новости: Гавайи это штат?"),
+            ("ru", "Новости: Гавайи это штат?"),
+        ]
+    );
+    assert_eq!(question["unrelated"][1].1, "Hello?");
+    assert_eq!(question["echo"][1].1, "Hello Hello");
     record("propagation", "propagate_subject_spelling");
 }
 

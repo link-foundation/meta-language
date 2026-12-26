@@ -45,6 +45,16 @@ test('one spelling edit reaches both aliases and nested sentences without changi
     assert.equal(network.reconstructConcept('unrelated', alias), 'Привет.');
     assert.equal(network.reconstructConcept('echo', alias), 'Привет Привет');
   }
+  const question = language.resolveConceptSyntax(example
+    .replace('English " is a "', 'English " became a "')
+    .replace('English state', 'English "US state"')
+    .replace('literal "."', 'literal "?"'));
+  assert.deepEqual(question.get('report'), [
+    ['English', 'News: Hawaii became a US state?'], ['en', 'News: Hawaii became a US state?'],
+    ['Russian', 'Новости: Гавайи это штат?'], ['ru', 'Новости: Гавайи это штат?'],
+  ]);
+  assert.equal(question.get('unrelated')[1][1], 'Hello?');
+  assert.equal(question.get('echo')[1][1], 'Hello Hello');
   record('propagation', context);
 });
 
