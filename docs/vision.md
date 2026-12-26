@@ -1276,6 +1276,32 @@ identity and definition where the views intersect, while allowing concepts to
 belong to only one view. A taxonomy root can also carry an explicit archived
 type model. Execution records follow all assertions; native records require CI.
 
+### Compound concept syntax
+
+Both engines read the same Links Notation document from
+`src/data/concept-syntax.lino` in each package. Each anonymous row of
+`languages` lists a canonical name followed by its aliases. A spelling
+declares one row per canonical language. A `literal` contributes the same
+text in every language. A `sequence` lists concept references in output
+order. Its leaves supply all spaces and punctuation. The statehood example
+references the subject, relation, object and full stop. Changing the English
+subject once changes both English spellings of every referring sentence.
+
+`resolveConceptSyntax` and `resolve_concept_syntax` index the named declarations
+then walk the graph once for all languages. Forward references are valid.
+Every occurrence contributes its target's text, including repeated references
+to a completed sequence. Unknown references and cycles report the path from
+the current root with zero-based positions. Duplicate names, ambiguous
+language labels and incomplete mappings fail before the caller receives any
+results. Documents support up to 100,000 row operands and 100,000 output pairs,
+with separate 128 MiB limits on input and expanded UTF-8 text including labels.
+
+Both resolvers return concepts in declaration order and pairs in language and
+alias order. The worked example materializes the original twelve mappings for
+the three concept identities. Seeding and sentence recognition use these same
+mappings. Consumers can insert the returned pairs into a link network without
+knowing which concepts refer to one another.
+
 ### Links as fundamental entities and relationships
 
 Concepts, entities, relationships, roots and definitions are all links or

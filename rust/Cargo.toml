@@ -23,6 +23,7 @@ include = [
     "src/data/document-markup-rules.lino",
     "src/data/pdf-font-encodings.lino",
     "src/data/self-description.lino",
+    "src/data/concept-syntax.lino",
     "src/data/link-network-vocabulary.lino",
     "src/data/grammar-lock.lino",
     "src/data/pest-built-ins.lino",

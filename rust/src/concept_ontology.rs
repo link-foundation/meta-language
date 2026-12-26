@@ -7,7 +7,10 @@ use crate::link_network::{Link, LinkId, LinkMetadata, LinkNetwork, LinkType};
 use crate::lino_serialization::LinoSerializationError;
 
 mod semantic_lexicon;
+mod syntax;
 mod views;
+pub(crate) use syntax::worked_example_syntax;
+pub use syntax::{ConceptSyntax, resolve_concept_syntax};
 pub use views::{ConceptViews, create_concept_views, read_concept_ontology, read_concept_taxonomy};
 
 use semantic_lexicon::{
@@ -185,27 +188,6 @@ pub struct StatehoodConceptIds {
     pub subject: LinkId,
     pub object: LinkId,
 }
-
-const STATEHOOD_PROPOSITION_SYNTAX: &[(&str, &str)] = &[
-    ("English", "Hawaii is a state."),
-    ("en", "Hawaii is a state."),
-    ("Russian", "Гавайи это штат."),
-    ("ru", "Гавайи это штат."),
-];
-
-const HAWAII_ENTITY_SYNTAX: &[(&str, &str)] = &[
-    ("English", "Hawaii"),
-    ("en", "Hawaii"),
-    ("Russian", "Гавайи"),
-    ("ru", "Гавайи"),
-];
-
-const UNITED_STATES_STATE_SYNTAX: &[(&str, &str)] = &[
-    ("English", "state"),
-    ("en", "state"),
-    ("Russian", "штат"),
-    ("ru", "штат"),
-];
 
 const STRUCTURAL_CONCEPTS: &[StructuralConcept] = &[
     StructuralConcept {
@@ -398,14 +380,15 @@ impl LinkNetwork {
             Some("Wikidata Q35657; state of the United States."),
         );
 
-        for (language, syntax) in STATEHOOD_PROPOSITION_SYNTAX {
-            self.insert_concept_syntax_mapping(proposition, "statehood", language, syntax, true);
-        }
-        for (language, syntax) in HAWAII_ENTITY_SYNTAX {
-            self.insert_concept_syntax_mapping(subject, "Q782", language, syntax, true);
-        }
-        for (language, syntax) in UNITED_STATES_STATE_SYNTAX {
-            self.insert_concept_syntax_mapping(object, "Q35657", language, syntax, true);
+        let mappings = worked_example_syntax();
+        for (id, name) in [
+            (proposition, "statehood"),
+            (subject, "Q782"),
+            (object, "Q35657"),
+        ] {
+            for (language, syntax) in &mappings[name] {
+                self.insert_concept_syntax_mapping(id, name, language, syntax, true);
+            }
         }
 
         StatehoodConceptIds {
@@ -480,9 +463,10 @@ impl LinkNetwork {
                 alias_links += 1;
             }
         }
-        syntax_mappings += STATEHOOD_PROPOSITION_SYNTAX.len()
-            + HAWAII_ENTITY_SYNTAX.len()
-            + UNITED_STATES_STATE_SYNTAX.len();
+        syntax_mappings += ["statehood", "Q782", "Q35657"]
+            .iter()
+            .map(|name| worked_example_syntax()[*name].len())
+            .sum::<usize>();
 
         ConceptOntologySeedReport::new(
             lexicon.concept_count,

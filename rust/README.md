@@ -363,6 +363,30 @@ assert!(txt.contains("The system is ready for launch"));
 assert!(!txt.contains('#'));
 ```
 
+### Compose a sentence from concepts
+
+Bind language aliases once. The sequence joins spellings verbatim, so the
+punctuation belongs to the final literal.
+
+```rust
+use meta_language::{LinkNetwork, resolve_concept_syntax};
+
+let syntax = resolve_concept_syntax(r#"languages:
+  English en
+sentence:
+  sequence greeting punctuation
+greeting:
+  English Hello
+punctuation:
+  literal "!"
+"#).unwrap();
+let mut network = LinkNetwork::new();
+for (alias, text) in &syntax["sentence"] {
+    network.insert_concept_expression("sentence", alias, text);
+}
+assert_eq!(network.reconstruct_concept("sentence", "en"), Some("Hello!"));
+```
+
 ### Analyze and inflect words
 
 ```rust

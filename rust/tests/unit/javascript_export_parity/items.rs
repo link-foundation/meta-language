@@ -273,6 +273,7 @@ use meta_language::render_native_expression as _;
 use meta_language::render_native_grammar as _;
 use meta_language::render_rule_fields as _;
 use meta_language::render_rule_link as _;
+use meta_language::resolve_concept_syntax as _;
 use meta_language::restore_source_names as _;
 use meta_language::run_api_style_fixture as _;
 use meta_language::run_grammar_command as _;
