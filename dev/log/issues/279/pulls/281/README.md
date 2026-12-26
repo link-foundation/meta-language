@@ -154,3 +154,24 @@ respectively. The grammar builder derived the new parser and WebAssembly
 digests from the locked crate sources with Tree-sitter CLI 0.27.3. The
 previous digests remain in the asset history so the cache can identify an
 authentic earlier artifact during an upgrade.
+
+The [first run with these pins](https://github.com/link-foundation/meta-language/actions/runs/52014048642/job/160823560783)
+found a stale concrete syntax tree in the MATLAB positive case at log line
+666. The 1.3.5 oracle exposed the newline at UTF-8 bytes 47–48 after
+`end` as row 26. The [1.3.6 grammar](https://github.com/acristoffers/tree-sitter-matlab/blob/057bdcc339a102c17e6fe33573e098fa46ffd49e/grammar.js#L85-L98)
+allows a statement to follow a closed function without a separator. Its
+parser returns the assignment at byte 48 as row 26. Line 709 also identified
+the old C# and PHP symbol tables. Reproduce the three expectations with
+`node js/scripts/generate-default-cst-expectations.mjs --language 'C#' --language MATLAB --language PHP`
+after provisioning the three grammar assets. Compare the positive and
+recovery source digests and require exact text reconstruction, including
+the newline. The public network checks use the independently parsed trees.
+
+The [runner check](https://github.com/link-foundation/meta-language/actions/runs/52014048642/job/160823560468)
+at line 793 stopped before the deliberately altered probe reached validation.
+The publication record needed the exact edits to the release checks and
+their tests. Regenerating it retains the original sources and their inverse.
+The [inventory order check](https://github.com/link-foundation/meta-language/actions/runs/52014048642/job/160823560694)
+at line 1294 found two new `proc-macro2` identities in the positions of
+their predecessors. Moving them to the end preserved all 872 current
+records, compared by identity, and both certified historical inventories.
