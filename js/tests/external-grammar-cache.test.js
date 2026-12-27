@@ -325,6 +325,41 @@ test('exhausted 503 retries recover only the pinned repository blob with both gz
   assert.deepEqual(readFileSync(join(options.root, path)), bytes);
 });
 
+test('a checkout missing the pinned blob can recover identical bytes from the GitHub contents API', async context => {
+  const path = 'js/oracles/grammars/r.wasm.gz';
+  const revision = '33ef0fd779316f56084652cde036872f26bda0c5';
+  const original = 'https://raw.githubusercontent.com/link-foundation/meta-language/' + revision + '/' + path;
+  const archive = 'https://api.github.com/repos/link-foundation/meta-language/contents/' + path + '?ref=' + revision;
+  const raw = Buffer.from('small test grammar');
+  const bytes = gzipSync(raw);
+  const asset = { ...receipt(bytes), encoding: 'gzip', decodedBytes: raw.length, decodedSha256: digest(raw),
+    downloads: [{ url: original, transform: 'identity' }] };
+  const options = workspace(context, { [path]: asset });
+  execFileSync('git', ['init', '--quiet'], { cwd: options.root });
+  writeFileSync(join(options.root, '.gitignore'), '/.external-grammars/\n/js/oracles/grammars/\n');
+  const requests = [];
+  const acquire = response => downloadExternalGrammarAssets({ ...options, all: true, materialize: true,
+    sleepImpl: async () => {}, fetchImpl: async (url, settings) => {
+      requests.push(url);
+      if (url === original) return new Response(null, { status: 503 });
+      assert.equal(url, archive);
+      assert.deepEqual(settings.headers, { Accept: 'application/vnd.github.raw+json' });
+      return response();
+    } });
+  await assert.rejects(acquire(() => new Response(null, { status: 503 })), /HTTP 503/u);
+  assert.deepEqual(requests.splice(0), [original, original, original, archive, archive, archive]);
+  for (const [data, reason] of [[Buffer.alloc(bytes.length), /checksum mismatch/u],
+    [Buffer.alloc(bytes.length + 1), /exceeds its pinned size/u]]) {
+    await assert.rejects(acquire(() => new Response(data)), reason);
+    assert.deepEqual(requests.splice(0), [original, original, original, archive]);
+    assert.equal(existsSync(join(options.root, path)), false);
+    assert.equal(existsSync(join(options.cacheRoot, path)), false);
+  }
+  await acquire(() => new Response(bytes));
+  assert.deepEqual(requests, [original, original, original, archive]);
+  assert.deepEqual(readExternalGrammarAsset(path, options), bytes);
+});
+
 test('persistent transient failures exhaust each pinned mirror with bounded requests and no publication', async context => {
   const bytes = Buffer.from('pinned source');
   const asset = receipt(bytes);

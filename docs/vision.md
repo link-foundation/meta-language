@@ -2996,6 +2996,11 @@ Temporary acquisition retries recognized transport failures, timeouts and HTTP
 millisecond backoffs. Each attempt keeps its finite timeout and existing worker
 limit. Checksum, size, HTTPS and storage failures remain fatal; partial response
 bytes never become an authenticated cache or materialized asset.
+After transient failures exhaust a pinned raw GitHub download from this
+repository, the cache can read the same commit and path from local Git.
+If the object is absent, the GitHub contents API supplies the same pinned
+bytes under the same retry, size and checksum controls. Neither route
+requires extending a shallow checkout.
 Before acquisition or cache replay, Git-backed materialization checks every
 selected destination against the actual worktree's ignore rules and tracked
 index. Nested project roots and outside-worktree caches retain this requirement;

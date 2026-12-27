@@ -220,10 +220,10 @@ async function responseBytes(response, limit) {
 
 // Fixed attempt/backoff caps do not change request timeouts or worker limits.
 // Only transport/status failures repeat; bytes are authenticated afterwards.
-async function downloadBytesWithRetries(url, limit, options) {
+async function downloadBytesWithRetries(url, limit, options, headers) {
   for (let attempt = 0; ; attempt++) {
     try {
-      const response = await (options.fetchImpl ?? fetch)(url, { signal: AbortSignal.timeout(options.timeoutMs ?? 30_000) });
+      const response = await (options.fetchImpl ?? fetch)(url, { headers, signal: AbortSignal.timeout(options.timeoutMs ?? 30_000) });
       return await responseBytes(response, limit);
     } catch (error) {
       if (!isTransientDownloadError(error) || attempt === 2) throw error;
@@ -291,8 +291,8 @@ async function acquireRegistryBuild(path, asset, options) {
 
 // Full-history CI checkouts already contain the exact historical distribution.
 // After a transport outage use only the same commit and path as the pinned URL.
-// Shallow checkouts keep the normal mirror chain. No Git fetch is permitted.
-async function readArchivedDownload(url, path, limit, root, failure) {
+// Shallow checkouts can request that blob without fetching the repository.
+async function readArchivedDownload(url, path, limit, root, failure, readContents) {
   if (!isTransientDownloadError(failure)) throw failure;
   const match = /^https:\/\/raw\.githubusercontent\.com\/link-foundation\/meta-language\/([a-f0-9]{40})\/(.+)$/u.exec(url);
   if (!match || match[2] !== path) throw failure;
@@ -304,8 +304,9 @@ async function readArchivedDownload(url, path, limit, root, failure) {
     return stdout;
   } catch (error) {
     if (error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' && error.message.startsWith('stdout')) throw new Error('external grammar archive exceeds its pinned size');
-    throw failure;
   }
+  const encoded = path.split('/').map(encodeURIComponent).join('/');
+  return readContents(`https://api.github.com/repos/link-foundation/meta-language/contents/${encoded}?ref=${match[1]}`);
 }
 
 async function acquire(path, context, options) {
@@ -325,15 +326,20 @@ async function acquire(path, context, options) {
   // Keep every descriptor and its original order within each acquisition group.
   for (const download of [...downloads.filter(download => download.transform === 'identity'),
     ...downloads.filter(download => download.transform !== 'identity')]) {
+    let location = download.url;
     try {
-      const url = new URL(download.url);
+      const url = new URL(location);
       if (url.protocol !== 'https:') throw new Error('external grammar downloads require HTTPS');
       if (download.transform === 'gzip' && (!Number.isSafeInteger(asset.decodedBytes) || asset.decodedBytes < 0
         || !/^[a-f0-9]{64}$/.test(asset.decodedSha256))) throw new Error(`invalid decoded grammar asset pin: ${path}`);
       const limit = download.transform === 'gzip' ? asset.decodedBytes : asset.bytes;
       const raw = await downloadBytesWithRetries(url.href, limit, options).catch(error => {
         if (download.transform !== 'identity') throw error;
-        return readArchivedDownload(url.href, path, limit, context.root, error);
+        return readArchivedDownload(url.href, path, limit, context.root, error, archive => {
+          errors.push(`${location}: ${error.message}`);
+          location = archive;
+          return downloadBytesWithRetries(archive, limit, options, { Accept: 'application/vnd.github.raw+json' });
+        });
       });
       if (download.transform === 'gzip' && (raw.length !== asset.decodedBytes || digest(raw) !== asset.decodedSha256)) {
         throw new Error(`decoded external grammar asset checksum mismatch: ${path}`);
@@ -343,7 +349,7 @@ async function acquire(path, context, options) {
       storeAcquired(path, bytes, context, options);
       return { path, reused: false };
     } catch (error) {
-      errors.push(`${download.url}: ${error.message}`);
+      errors.push(`${location}: ${error.message}`);
       if (!(error instanceof GrammarDownloadResponseError) && !isTransientDownloadError(error)) {
         throw new Error(`cannot download authenticated external grammar asset ${path}: ${errors.join('; ')}`, { cause: error });
       }

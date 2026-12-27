@@ -252,3 +252,21 @@ against every original byte and leaves later scheduling edits in place.
 A mutation deleting the live publication call fails to recover the
 predecessor. The receipt, seal and execution tests also exercise the live
 runner through the existing mock harness.
+
+[Rust grammar shard 8](https://github.com/link-foundation/meta-language/actions/runs/52023407560/job/160874251430)
+ran 606 unit tests successfully at line 2470 but failed to provision R and
+regex at lines 675–676. Line 51 records a checkout depth of one. The pinned
+historical blobs were absent locally. I compared GitHub's raw contents API
+at `33ef0fd779316f56084652cde036872f26bda0c5` to the local Git blobs for
+both inputs. Their SHA-256 digests matched.
+
+| Input | SHA-256 of both copies |
+| --- | --- |
+| `js/oracles/grammars/r.wasm.gz` | `b064c4989c43b63cf0f7cf129fa98bb34cfa946dd0c26d618d3021bc6914181a` |
+| `js/oracles/grammars/regex.wasm.gz` | `b344fc624d19535908950a56cea12ba11b1fafb591823d3796dd848e761b3485` |
+
+The missing-blob regression supplies a 503 for each raw request and
+authenticates the exact path, revision and response format of the contents
+request. It also checks retry exhaustion, incorrect bytes and oversized
+responses before accepting a verified archive. The extra route uses no
+credentials and does not fetch repository history.
