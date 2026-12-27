@@ -44,7 +44,7 @@ const schedulingDigest=value=>createHash('sha256').update(value).digest('hex');
 
 /** Balance observed durations and estimate changed or unsampled files by size.
  * Timing samples only choose owners. They never establish test completion. */
-export function partitionMeasuredWorkloads(files,count,{readSource,costs,owners=new Map(),prioritizeUnmeasured=false,retainObservedCost=false,additionalEntries=[]}={}){
+export function partitionMeasuredWorkloads(files,count,{readSource,costs,owners=new Map(),prioritizeUnmeasured=false,retainObservedCost=false,estimateGrowth=false,additionalEntries=[]}={}){
  assert.ok(Number.isSafeInteger(count)&&count>0&&count<=files.length);
  assert.equal(new Set(files).size,files.length,'workload source identities are unique');
  const measured=costs??readProjectData(schedulingFile);
@@ -67,8 +67,13 @@ export function partitionMeasuredWorkloads(files,count,{readSource,costs,owners=
   const bytes = Buffer.from(read(file));
   const row = known.get(file);
   const measured = row !== undefined && row.bytes === bytes.length && row.sha256 === schedulingDigest(bytes);
-  const estimated = Math.max(1, Math.ceil(bytes.length * rate));
   const previous = retainObservedCost ? row?.milliseconds ?? 0 : 0;
+  // The retained duration already covers the original bytes. Charging the
+  // entire file at the median rate can quadruple a large workflow test's
+  // estimate after a one-line edit and overload its neighbouring shards.
+  const estimated = estimateGrowth && row
+    ? row.milliseconds + Math.ceil(Math.max(0, bytes.length - row.bytes) * rate)
+    : Math.max(1, Math.ceil(bytes.length * rate));
   return { file, measured, milliseconds: measured ? row.milliseconds : Math.max(estimated, previous) };
  });
  workloads.sort((left, right) => {
@@ -217,7 +222,7 @@ export function partitionGroupFiles(files, shard = '1/1') {
     const preservePauseOwners = established.length >= count;
     const measured = preservePauseOwners ? established : files;
     const partitions = partitionMeasuredWorkloads(measured.map(file => `js/tests/${file}`), count, {
-      costs, prioritizeUnmeasured: true, retainObservedCost: true,
+      costs, prioritizeUnmeasured: true, retainObservedCost: true, estimateGrowth: true,
       owners: preservePauseOwners ? new Map([...establishedToolingOwners].map(([file, owner]) => [`js/tests/${file}`, owner])) : undefined,
     });
     const selected = partitions[index - 1].map(file => file.slice('js/tests/'.length));
@@ -230,14 +235,15 @@ export function partitionGroupFiles(files, shard = '1/1') {
   return files.filter((_, offset) => offset % count === index - 1);
 }
 
-// Jobs 158050399236 and 158325594736 spent up to a minute per process on the same
+// Jobs 160898278410 and 160898278433 spent up to a minute per process on the same
 // workflow archives. These read-only history tests can share module caches.
 const workflowHistoryTests = new Set([
-  'aggregate-failure-history', 'ci-node-runtime', 'dependency-appends',
+  'aggregate-failure-history', 'ci-node-runtime', 'concurrency-history',
+  'conformance-history', 'dag', 'dependency-appends',
   'formal-ai-partitions', 'generated-owner-history', 'grammar-test-partitions',
-  'native-coverage-history', 'node-test-placement',
+  'native-coverage-history', 'native-test-profile', 'node-test-placement',
   'platform-test-deadline', 'raw-contract-partitions', 'raw-oracle-partitions',
-  'raw-planning-deadline', 'rust-shards', 'tooling-partitions',
+  'raw-planning-deadline', 'resources', 'rust-shards', 'tooling-partitions', 'translation-feedback',
   'translation-partition-conservation', 'windows-linker-timeout',
 ].map(name => `issue-195-evidence-${name}.test.js`));
 

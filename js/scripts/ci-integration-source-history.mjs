@@ -13,6 +13,7 @@ export const ciIntegrationParents = Object.freeze({
   translationPause: 'dc466d06462e4b22031048e551e15f7f26bef57f',
 });
 export const mainNamingSources = Object.freeze([
+  'js/scripts/generate-translation-stage-refresh-receipt.mjs',
   'js/scripts/generate-grammar-attribute-order-fixtures.mjs',
   'js/tests/grammar-attribute-order.test.js',
   'js/tests/dependency-inventory.test.js',
@@ -70,7 +71,7 @@ export const ciIntegrationNamingSources = Object.freeze({
   'rust/tests/unit/typescript_erasure.rs': 'B70 physical field source view names',
 });
 const root = new URL('../../', import.meta.url);
-const archiveDigest = '3ae727f182777d43ebd3b862ec03dce3a1995f90593aaf5fb6fbfb933dad4b9b';
+const archiveDigest = 'f75550cdc25209d008ae9cd782d780935354670236e971c28ba296b4a07a4d6c';
 const digest = source => createHash('sha256').update(source).digest('hex');
 let archive;
 

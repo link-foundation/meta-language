@@ -299,3 +299,31 @@ job. This retains all existing test selectors, commands, opt-in tests and
 timeouts. The accidental executions supply no evidence of passing opt-in
 translation and those separate translator limitations remain observable
 when enabled.
+
+### JavaScript tooling costs
+
+The [third tooling job](https://github.com/link-foundation/meta-language/actions/runs/52037263242/job/160898278586)
+reported 488270, 601665, 515835 and 594801 milliseconds at line 1750.
+The existing 600000 millisecond scheduling check failed locally with the
+same values. Changing the workflow structure test invalidated its exact
+source match. Repricing its whole file at the median rate estimated
+167384 milliseconds for a test previously measured at 40624. Charging
+the previous duration plus the median cost of added bytes gives the four
+partitions observed totals of 524293, 565616, 547327 and 563335 milliseconds.
+The new synthetic test isolates this distinction with a same-size edit
+and a three-byte addition. Other suites keep their scheduling policies.
+
+[Shard 2](https://github.com/link-foundation/meta-language/actions/runs/52037263242/job/160898278410)
+and [shard 4](https://github.com/link-foundation/meta-language/actions/runs/52037263242/job/160898278433)
+reached the job deadline at lines 1275 and 1785. Their isolated batches
+alone took 658 and 669 seconds. Three workflow readers on shard 4 spent
+55–57 seconds each loading the same archives at lines 1358, 1364 and
+1515. Six more readers now share the existing process for workflow history.
+The test lists all 22 allowed files and requires every file exactly once.
+
+The stage receipt test on shard 2 took 306 seconds at line 1191. It reads
+eight historical snapshots repeatedly to exercise independent corruption
+checks. A private cache now holds at most eight decoded snapshots of up to
+6 MiB of input each. Every call still reads and hashes the Git bytes and
+compares a fresh normalized clone. The tests still corrupt both early and
+late reads. All four jobs keep their 15-minute deadlines.
