@@ -12,7 +12,7 @@ const RESOURCE_ERROR: &str = "concept syntax: graph resource limit exceeded";
 pub type ConceptSyntax = IndexMap<String, Vec<(String, String)>>;
 type Rows = Vec<Vec<String>>;
 
-pub(crate) fn worked_example_syntax() -> &'static ConceptSyntax {
+pub fn worked_example_syntax() -> &'static ConceptSyntax {
     static SYNTAX: OnceLock<ConceptSyntax> = OnceLock::new();
     SYNTAX.get_or_init(|| {
         resolve_concept_syntax(include_str!("../data/concept-syntax.lino"))

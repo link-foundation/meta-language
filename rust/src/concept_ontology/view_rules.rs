@@ -36,9 +36,7 @@ pub fn accept_concept_view_shape(role: &str, arity: &str, defined: bool) -> bool
 pub fn accept_concept_view_relation(view: &str, kind: &str) -> bool {
     if (view == "ontology view") {
         ((kind == "association") || (kind == "axiom"))
-    } else if (view == "taxonomy view") {
-        ((kind == "classification") || (kind == "subsumption"))
     } else {
-        false
+        (view == "taxonomy view") && ((kind == "classification") || (kind == "subsumption"))
     }
 }

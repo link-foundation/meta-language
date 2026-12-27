@@ -29,6 +29,22 @@ export const mainNamingSources = Object.freeze([
   'js/scripts/current-ci-repair-source-history.mjs',
   'scripts/ci-rocq-toolchain-cache.mjs',
   'js/tests/ci-rocq-toolchain-cache.test.js',
+  'js/tests/translation-frontend-rules.test.js',
+  'experiments/binary-metadata-buffer/native-observations.mjs',
+  // Preserve each pre-1.101 definition alongside the current source inventory.
+  'rust/src/shared_numeric_function_rules.rs',
+  'rust/src/translation/ascii_text_predicate_rules/part_1.rs',
+  'rust/src/translation/emit_javascript.rs',
+  'rust/src/translation/frontend_rules.rs',
+  'rust/src/translation/grammar_selection_mapping_rules/part_1.rs',
+  'rust/src/translation/grammar_selection_mapping_rules/part_2.rs',
+  'rust/src/translation/guarded_private_array_write_rules/part_1.rs',
+  'rust/src/translation/guarded_private_array_write_rules/part_2.rs',
+  'rust/src/translation/guarded_private_array_write_rules/part_3.rs',
+  'rust/src/translation/link_network_binary_buffer_rules/part_1.rs',
+  'rust/src/translation/rust_character_rules/part_1.rs',
+  'rust/src/translation/rust_character_rules/part_2.rs',
+  'rust/src/translation/typed_program_link_rules.rs',
 ]);
 // These existing inventories identify complete source definitions changed by the merge.
 export const ciIntegrationNamingSources = Object.freeze({
@@ -52,7 +68,7 @@ export const ciIntegrationNamingSources = Object.freeze({
   'rust/tests/unit/typescript_erasure.rs': 'B70 physical field source view names',
 });
 const root = new URL('../../', import.meta.url);
-const archiveDigest = '025ccfbc1fe72231ff5370d293b8405a616db832cde2e8f556d2e3dacf2c667e';
+const archiveDigest = '06d5d909e19e7c452bd9d5803d87b9ffea98024b91d8f89dac32cd0c3e39c962';
 const digest = source => createHash('sha256').update(source).digest('hex');
 let archive;
 

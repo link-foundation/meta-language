@@ -69,12 +69,11 @@ pub fn accept_rust_source_header_emission_expression_field(kind: &str, field: &s
         ((((field == "k" || field == "type") || field == "span") || field == "name")
             || field == "value")
             || field == "body"
-    } else if kind == "if" {
-        ((((field == "k" || field == "type") || field == "span") || field == "cond")
-            || field == "then")
-            || field == "else"
     } else {
-        false
+        kind == "if"
+            && (((((field == "k" || field == "type") || field == "span") || field == "cond")
+                || field == "then")
+                || field == "else")
     }
 }
 

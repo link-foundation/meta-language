@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {readBootstrapStructuredDataLino} from '../../scripts/lib/structured-data-bootstrap.mjs';
 import {verifyGitArtifactCertificate} from './git-object-certificate.mjs';
-const sourceArchiveHash='e7ec3a74747269faca71490e9f35fc4bed72577fbaf3b5e568ae9de2ba401b77';
+const sourceArchiveHash='6f441c3b5ece718f159dd29e2d5be599f54e8ceae81d2ab1605cdcf2026ee519';
 let history;
 
 /** Authenticate the complete immediate predecessor of the raw partition guard. */

@@ -1,4 +1,5 @@
 // Derive the admission policy for readonly source queries in both packages.
+import { applyReviewedNativeSourceStyle } from './reviewed-native-source-styles.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { readProjectData } from './project-data.mjs';
 import { DecoratorSet } from '../src/decorators.js';
@@ -43,7 +44,7 @@ if (!process.argv.includes('--javascript-only')) {
     writeFileSync(style, new DecoratorSet([{ id: 'rust-read-only-query-source-style', level: 'emitter', order: 0, when: [['format', 'Rust']], actions }]).toLino());
   }
   const decorated = DecoratorSet.fromLino(readFileSync(style, 'utf8')).decorate('emitter', { format: 'Rust', source: raw }).source;
-  const generated = '// Generated from the linked Rust readonly query policy through the checked translator.\n// Do not edit by hand.\n' + formatProductRuleSource(decorated);
+  const generated = applyReviewedNativeSourceStyle('rust/src/translation/rust/read_only_query_rules.rs', '// Generated from the linked Rust readonly query policy through the checked translator.\n// Do not edit by hand.\n' + formatProductRuleSource(decorated));
   if (process.argv.includes('--check')) {
     if (readFileSync(native, 'utf8') !== generated || !readFileSync(copy).equals(readFileSync(policyFile))) throw new Error('Rust readonly query native rules or policy are stale');
   } else { writeFileSync(native, generated); writeFileSync(copy, readFileSync(policyFile)); }

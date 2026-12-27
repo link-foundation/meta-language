@@ -9,8 +9,7 @@ use crate::lino_serialization::LinoSerializationError;
 mod semantic_lexicon;
 mod syntax;
 mod views;
-pub(crate) use syntax::worked_example_syntax;
-pub use syntax::{ConceptSyntax, resolve_concept_syntax};
+pub use syntax::{ConceptSyntax, resolve_concept_syntax, worked_example_syntax};
 pub use views::{ConceptViews, create_concept_views, read_concept_ontology, read_concept_taxonomy};
 
 use semantic_lexicon::{

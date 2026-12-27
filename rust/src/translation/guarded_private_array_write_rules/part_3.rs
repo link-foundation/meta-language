@@ -27,12 +27,12 @@ pub fn ml_plan_guarded_private_array_writes_loop14(
                     let (ml_append_right, ml_append_left) = (
                         vec![
                             (self::ml_array::optional_at(owners, self::ml_array::number_index(at)))
-                                .unwrap_or_else(|| -1f64),
+                                .unwrap_or(-1f64),
                             (self::ml_array::optional_at(
                                 candidates,
                                 self::ml_array::number_index(at),
                             ))
-                            .unwrap_or_else(|| -1f64),
+                            .unwrap_or(-1f64),
                             allocation,
                         ],
                         result,
@@ -316,7 +316,7 @@ pub fn ml_accept_constructed_guarded_array_uses_loop19(
                     rows,
                     self::ml_array::number_index((2f64 * size) + edge),
                 ))
-                .unwrap_or_else(|| -1f64))
+                .unwrap_or(-1f64))
                     != node
                 {
                     {
@@ -430,13 +430,13 @@ pub fn ml_accept_constructed_guarded_array_uses_loop18(
             {
                 let start =
                     (self::ml_array::optional_at(rows, self::ml_array::number_index(parent)))
-                        .unwrap_or_else(|| -1f64);
+                        .unwrap_or(-1f64);
                 {
                     let count = (self::ml_array::optional_at(
                         rows,
                         self::ml_array::number_index(size + parent),
                     ))
-                    .unwrap_or_else(|| -1f64);
+                    .unwrap_or(-1f64);
                     {
                         let offset = 0f64;
                         {
@@ -596,9 +596,9 @@ pub fn ml_plan_constructed_guarded_array_writes_loop23(
                                 conditionals,
                                 self::ml_array::number_index(at),
                             ))
-                            .unwrap_or_else(|| -1f64),
+                            .unwrap_or(-1f64),
                             (self::ml_array::optional_at(writes, self::ml_array::number_index(at)))
-                                .unwrap_or_else(|| -1f64),
+                                .unwrap_or(-1f64),
                             allocation,
                         ],
                         result,
@@ -638,12 +638,12 @@ pub fn ml_plan_constructed_guarded_array_writes_loop24(
                                 append_statements,
                                 self::ml_array::number_index(at),
                             ))
-                            .unwrap_or_else(|| -1f64),
+                            .unwrap_or(-1f64),
                             (self::ml_array::optional_at(
                                 appends,
                                 self::ml_array::number_index(at),
                             ))
-                            .unwrap_or_else(|| -1f64),
+                            .unwrap_or(-1f64),
                             allocation,
                         ],
                         result,

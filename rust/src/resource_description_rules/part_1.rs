@@ -19,8 +19,8 @@ pub fn same_resource_description_term(
     right_kind: &str,
     right_fields: &[String],
 ) -> bool {
-    if left_kind == right_kind {
-        {
+    left_kind == right_kind
+        && {
             let count = 0f64;
             {
                 let ml_s17 = if (left_kind == "identifier") {
@@ -68,9 +68,6 @@ pub fn same_resource_description_term(
                 }
             }
         }
-    } else {
-        false
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

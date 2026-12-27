@@ -27,7 +27,7 @@ pub fn ml_accept_guarded_write_columns_loop3(
             {
                 let target =
                     (self::ml_array::optional_at(rows, self::ml_array::number_index(edge)))
-                        .unwrap_or_else(|| -1f64);
+                        .unwrap_or(-1f64);
                 if (!(self::ml_math::is_safe_integer(target)) || (target < 0f64))
                     || (target >= size)
                 {
@@ -65,13 +65,13 @@ pub fn ml_accept_guarded_write_columns_loop2(
         return if node < size {
             {
                 let start = (self::ml_array::optional_at(rows, self::ml_array::number_index(node)))
-                    .unwrap_or_else(|| -1f64);
+                    .unwrap_or(-1f64);
                 {
                     let count = (self::ml_array::optional_at(
                         rows,
                         self::ml_array::number_index(size + node),
                     ))
-                    .unwrap_or_else(|| -1f64);
+                    .unwrap_or(-1f64);
                     if (((!(self::ml_math::is_safe_integer(start)) || (start < 0f64))
                         || !(self::ml_math::is_safe_integer(count)))
                         || (count < 0f64))
@@ -228,7 +228,7 @@ pub fn ml_accept_guarded_write_scalar_loop5(
                         &pending,
                         self::ml_array::number_index(cursor),
                     ))
-                    .unwrap_or_else(|| -1f64);
+                    .unwrap_or(-1f64);
                     {
                         let cursor_2 = cursor + 1f64;
                         {
@@ -436,7 +436,7 @@ pub fn ml_accept_guarded_write_bounds_loop7(
                         &pending,
                         self::ml_array::number_index(cursor),
                     ))
-                    .unwrap_or_else(|| -1f64);
+                    .unwrap_or(-1f64);
                     {
                         let cursor_2 = cursor + 1f64;
                         {
@@ -649,7 +649,7 @@ pub fn ml_accept_guarded_write_uses_loop11(
                     rows,
                     self::ml_array::number_index((2f64 * size) + edge),
                 ))
-                .unwrap_or_else(|| -1f64))
+                .unwrap_or(-1f64))
                     != node
                 {
                     {
@@ -741,13 +741,13 @@ pub fn ml_accept_guarded_write_uses_loop10(
             {
                 let start =
                     (self::ml_array::optional_at(rows, self::ml_array::number_index(parent)))
-                        .unwrap_or_else(|| -1f64);
+                        .unwrap_or(-1f64);
                 {
                     let count = (self::ml_array::optional_at(
                         rows,
                         self::ml_array::number_index(size + parent),
                     ))
-                    .unwrap_or_else(|| -1f64);
+                    .unwrap_or(-1f64);
                     {
                         let offset = 0f64;
                         {

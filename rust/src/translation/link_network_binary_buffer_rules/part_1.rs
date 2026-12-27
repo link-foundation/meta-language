@@ -639,8 +639,7 @@ pub mod ml_string {
 /// Execute the checked shared source algorithm.
 #[must_use]
 pub fn link_network_binary_unit(input: &[f64], index: f64) -> f64 {
-    (self::ml_array::optional_at(input, self::ml_array::number_index(index)))
-        .unwrap_or_else(|| -1f64)
+    (self::ml_array::optional_at(input, self::ml_array::number_index(index))).unwrap_or(-1f64)
 }
 
 /// Execute the checked shared source algorithm.

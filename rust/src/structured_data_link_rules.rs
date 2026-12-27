@@ -42,10 +42,8 @@ pub fn accept_structured_data_shape(kind: &str, arity: &str, has_definition: boo
         arity == "0"
     } else if kind == "number" || kind == "boolean" || kind == "unit" {
         arity == "0" && has_definition
-    } else if kind == "null" {
-        arity == "0" && !has_definition
     } else {
-        false
+        kind == "null" && arity == "0" && !has_definition
     }
 }
 
@@ -60,10 +58,8 @@ pub fn accept_structured_data_record_field(label: &str, value: &str) -> bool {
         value == "structured%20data%20record"
     } else if label == "def" {
         value == "1"
-    } else if label == "lang" {
-        value == "meta-language%20structured%20data"
     } else {
-        false
+        label == "lang" && value == "meta-language%20structured%20data"
     }
 }
 

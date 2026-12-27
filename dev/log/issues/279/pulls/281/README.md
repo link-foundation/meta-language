@@ -183,3 +183,27 @@ includes the recommended rules in core. Keeping the rule identifier in
 `.secretlintrc.json` and removing the redundant install in both workflows
 leaves 871 active dependencies. The package regression test checks the rule,
 ignore file and file selection for each scan.
+
+The [Rust lint job](https://github.com/link-foundation/meta-language/actions/runs/52023407560/job/160872127373)
+ran [Rust 1.101.0](https://github.com/rust-lang/rust/releases/tag/1.101.0)
+at line 862. Lines 1509 and 1536 identify the two redundant crate visibility
+qualifiers in the new private ontology module. Its public package exports
+remain explicit in `lib.rs`. Line 1833 identifies a conditional in the
+JavaScript emitter. Short-circuit evaluation keeps the fallible role lookup
+conditional on scoped bindings.
+
+The other 74 diagnostics between lines 1521 and 2881 cover 23 generated
+files. The [review script](../../../../../../experiments/issue-279/review-native-styles.mjs)
+reads the archived job log and the corresponding Git blobs. It records 55
+constant negative-one fallbacks and 19 predicates in the existing Links
+decorator format. The generators verify the complete source and each old
+span before applying the edits. The compiler style tests check the operands
+and output. No lint levels changed.
+
+[Fresh merge](https://github.com/link-foundation/meta-language/actions/runs/52023407560/job/160874250496)
+reported a semantic merge conflict at line 1666. The failing command was
+Clippy at lines 1210 and 1222 with the same visibility findings. The
+native test command passed at line 1661 and the base was already an
+ancestor of the head. The helper now reports both revisions and directs
+readers to the failed command. The workflow test executes the diagnostic
+for success and failure without assuming a separate run on the head.

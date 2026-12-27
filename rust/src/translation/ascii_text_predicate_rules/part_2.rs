@@ -293,7 +293,7 @@ pub fn ml_plan_rust_ascii_character_callback_loop6(
                             literals,
                             self::ml_array::number_index(index),
                         ))
-                        .unwrap_or_else(|| -1f64))
+                        .unwrap_or(-1f64))
                 } else {
                     self::accept_ascii_character_method(&(method), scalar)
                 } {
@@ -583,7 +583,7 @@ pub fn ml_plan_rust_ascii_character_callback_loop3(
                                         characters,
                                         self::ml_array::number_index(at_7),
                                     ))
-                                    .unwrap_or_else(|| -1f64);
+                                    .unwrap_or(-1f64);
                                     if ((!(match (
                                         self::ml_array::optional_at(
                                             kinds,

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { applyReviewedNativeSourceStyle } from './reviewed-native-source-styles.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { DecoratorSet } from '../src/decorators.js';
 import { decorateEmitted } from '../src/grammar-emitters/common.js';
@@ -24,7 +25,7 @@ if (process.argv.includes('--update-styles')) {
 const recorded = decorators.decorators.find(definition => definition.id === reviewedId);
 if (JSON.stringify(recorded?.actions) !== JSON.stringify(actions)) throw new Error('reviewed product emission styles are stale; regenerate with --update-styles');
 const reviewed = new DecoratorSet([recorded]).decorate('emitter', { format: 'Rust', scope: 'formatted-product-library', source: formatted }).source;
-const text = '// Generated from js/src/translation/product-emission-rules.js by\n// js/scripts/generate-product-emission-rules.mjs. Do not edit by hand.\n' + formatProductRuleSource(reviewed);
+const text = applyReviewedNativeSourceStyle('rust/src/translation/product_emission_rules.rs', '// Generated from js/src/translation/product-emission-rules.js by\n// js/scripts/generate-product-emission-rules.mjs. Do not edit by hand.\n' + formatProductRuleSource(reviewed));
 if (process.argv.includes('--check')) {
   if (readFileSync(output, 'utf8') !== text) throw new Error('product emission rules are stale; run node js/scripts/generate-product-emission-rules.mjs');
   console.log('generated Rust product emission rules match JavaScript');
