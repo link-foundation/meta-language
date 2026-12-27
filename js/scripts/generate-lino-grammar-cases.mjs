@@ -108,9 +108,9 @@ function official(source) {
 // The conformance sources of the language inventory are always cases.
 const inventoryPath = join(root, 'parity/language-grammar-inventory.json');
 const inventory = readProjectData(inventoryPath);
-// 0.35.0 adds diagnostics and ships the same grammar as 0.34.0.
+// 0.35.0 and 0.35.1 ship the same grammar as 0.34.0.
 // Authenticate the shared bytes below before using the installed parser.
-const grammarVersion = version === '0.35.0' ? '0.34.0' : version;
+const grammarVersion = ['0.35.0', '0.35.1'].includes(version) ? '0.34.0' : version;
 const specification = `parity/grammars/links-notation-${grammarVersion}.pegjs`;
 const installedGrammar = createRequire(import.meta.url).resolve('links-notation/src/grammar.pegjs');
 if (!readExternalGrammarAsset(specification).equals(readFileSync(installedGrammar))) {

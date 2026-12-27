@@ -194,7 +194,7 @@ async function produceStage(stage, failures) {
       if (!cellsByTestId.has(testId)) continue;
       for (const assertion of ['quotedUrlsRoundTrip', 'anonymousGroupsMatchParser',
         'spaceIndentationMatchesParser', 'translationFixturesMatchBothReleases']) {
-        observe(testId, assertion, 'Links Notation 0.33.0, 0.34.0 and 0.35.0 grammar and translation fixtures');
+        observe(testId, assertion, 'Links Notation 0.33.0, 0.34.0, 0.35.0 and 0.35.1 grammar and translation fixtures');
       }
     }
     return new Map([['runtime-parity', bundle(runtimeParity, migration, parityArtifacts())]]);

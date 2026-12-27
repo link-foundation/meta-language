@@ -56,21 +56,23 @@ export function verifySharedJavaScriptDependencies(repository, {readWorking = by
     ['3.2.1', 'fa27f73c1387e5612cb793fb4a3f62187939d0c0b6829506404d721b76914a53', '15fe692f49ca1e0c33047d043706b72703a275e07fb3d5f0fdad20774c88ac64', true, '7166153c1306cec3b3e5ec087fe9204f3653ed15'],
   ].find(([release, manifestHash, lockHash]) =>
     version === release && sha256(currentManifest) === manifestHash && sha256(currentLockfile) === lockHash);
-  // Authenticate the complete Links Notation 0.35.0 refresh. Only a root
+  // Authenticate each complete Links Notation refresh. Only a root
   // version bump is allowed between the reviewed pair and its release tag.
   if (!qualifiedRelease && (version === '3.2.1' || version === '3.3.0')) {
-    for (const [file, bytes, expected] of [
-      [manifest, currentManifest, '09e19674b29c80a52f46e5331f6cbdb6e633219d634226b6e1d8fff82d146bbc'],
-      [lockfile, currentLockfile, 'e820c847569c3bf8d2fcb164f0fcd7398b96d0f1ed5d0dba39493ad70a2fe5c4'],
-    ]) {
+    const reviewedLocks = new Map([
+      ['09e19674b29c80a52f46e5331f6cbdb6e633219d634226b6e1d8fff82d146bbc', 'e820c847569c3bf8d2fcb164f0fcd7398b96d0f1ed5d0dba39493ad70a2fe5c4'],
+      ['bf98ea3a837d031430d5e92ac496d752e539a1630f6d842ca350e216aa0ff8c0', 'd75f9f2aeb45563a292040723752178cac0fa593e923daf92766d06b82f63ac6'],
+    ]);
+    const hashes = [currentManifest, currentLockfile].map((bytes, index) => {
       const document = JSON.parse(bytes);
       assert.equal(document.version, version, 'uncovered JavaScript package version');
-      if (file === lockfile) assert.equal(document.packages[''].version, version, 'uncovered JavaScript package version');
+      if (index === 1) assert.equal(document.packages[''].version, version, 'uncovered JavaScript package version');
       assert.equal(bytes.toString(), JSON.stringify(document, null, 2) + '\n', 'uncovered JavaScript package version');
       document.version = '3.2.1';
-      if (file === lockfile) document.packages[''].version = '3.2.1';
-      assert.equal(sha256(Buffer.from(JSON.stringify(document, null, 2) + '\n')), expected, 'uncovered JavaScript package version');
-    }
+      if (index === 1) document.packages[''].version = '3.2.1';
+      return sha256(Buffer.from(JSON.stringify(document, null, 2) + '\n'));
+    });
+    assert.equal(hashes[1], reviewedLocks.get(hashes[0]), 'uncovered JavaScript package version');
     return verifySharedJavaScriptDependencies(repository, {readWorking: (directory, file) =>
       Buffer.from(git(directory, ['show', '7166153c1306cec3b3e5ec087fe9204f3653ed15:' + file]))});
   }

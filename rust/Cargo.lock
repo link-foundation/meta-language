@@ -1109,9 +1109,9 @@ dependencies = [
 
 [[package]]
 name = "links-notation"
-version = "0.35.0"
+version = "0.35.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "27cfa00ff37675582d21595f6f5da24a79c85c3909befe24a973ea9aa4fd79b7"
+checksum = "c7e07d9a091459c57e110e6b7f888ea9e0ad6361ab43ec798528b84c7725cc3f"
 dependencies = [
  "nom",
 ]

@@ -64,7 +64,9 @@ async function main() {
     const npm = report.npm.dependencyUpgrade;
     const { currentLinks, current } = report.crate.dependencyUpgrade;
     if (npm.linksNotation !== npm.expectedLinksNotation || npm.declaration !== npm.expectedDeclaration
-      || npm.localOverrides.length !== 0) throw new Error('npm consumer did not resolve the audited Links Notation dependency');
+      || npm.localOverrides.length !== 0) {
+      throw new Error('npm consumer did not resolve the audited Links Notation dependency: ' + JSON.stringify(npm));
+    }
     for (const { patch, linksNotation, treeSitter } of current) {
       if (linksNotation.join() !== currentLinks || treeSitter.join() !== patch) {
         throw new Error(`crate consumer did not resolve one Links Notation ${currentLinks} and one Tree-sitter ${patch}`);

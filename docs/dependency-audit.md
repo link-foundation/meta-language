@@ -119,7 +119,7 @@ they are.
 | `@typescript/typescript-sunos-x64` | `js/package-lock.json` | `js/package-lock.json` | `7.1.2` | transitive, development |  | 7.1.2 (npm registry, @typescript/typescript-sunos-x64 latest) | version | current | Individually checked against the npm registry on 2026-10-13; the complete existing inventory audit date is retained. |
 | `@typescript/typescript-win32-arm64` | `js/package-lock.json` | `js/package-lock.json` | `7.1.2` | transitive, development |  | 7.1.2 (npm registry, @typescript/typescript-win32-arm64 latest) | version | current | Individually checked against the npm registry on 2026-10-13; the complete existing inventory audit date is retained. |
 | `@typescript/typescript-win32-x64` | `js/package-lock.json` | `js/package-lock.json` | `7.1.2` | transitive, development |  | 7.1.2 (npm registry, @typescript/typescript-win32-x64 latest) | version | current | Individually checked against the npm registry on 2026-10-13; the complete existing inventory audit date is retained. |
-| `links-notation` | `js/package-lock.json` | `js/package-lock.json`, `js/package.json` | `0.35.0` | direct, runtime | `^0.35.0` | 0.35.0 (npm registry, links-notation latest) | version | current |  |
+| `links-notation` | `js/package-lock.json` | `js/package-lock.json`, `js/package.json` | `0.35.1` | direct, runtime | `^0.35.1` | 0.35.1 (npm registry, links-notation latest) | version | current |  |
 | `typescript` | `js/package-lock.json` | `js/package-lock.json`, `js/package.json` | `7.1.2` | direct, development | `7.1.2` | 7.1.2 (npm registry, typescript latest) | version | current | Individually checked against the npm registry on 2026-10-13; the complete existing inventory audit date is retained. |
 | `web-tree-sitter` | `js/package-lock.json` | `js/package-lock.json`, `js/package.json` | `0.27.3` | direct, runtime | `0.27.3` | 0.27.3 (npm registry, web-tree-sitter latest) | version | current |  |
 | `verkit` | `js/package-lock.json` | `js/package-lock.json` | `0.5.0` | transitive, development |  | 0.5.0 (npm registry, verkit latest) | version | current |  |
@@ -434,7 +434,7 @@ they are.
 | `lindera-jieba` | `rust/Cargo.lock` | `rust/Cargo.lock` | `7.4.3` | transitive |  | 7.4.3 (crates.io, lindera-jieba) | version | current |  |
 | `lindera-segmenter` | `rust/Cargo.lock` | `rust/Cargo.lock` | `7.4.3` | transitive |  | 7.4.3 (crates.io, lindera-segmenter) | version | current |  |
 | `lindera` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `7.4.3` | direct, runtime (optional) | `7.0.0` | 7.4.3 (crates.io, lindera) | version | current |  |
-| `links-notation` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.35.0` | direct, development, runtime | `0.35.0` | 0.35.0 (crates.io, links-notation) | version | current |  |
+| `links-notation` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.35.1` | direct, development, runtime | `0.35.1` | 0.35.1 (crates.io, links-notation) | version | current |  |
 | `memchr` | `rust/Cargo.lock` | `rust/Cargo.lock` | `2.8.4` | transitive |  | 2.8.4 (crates.io, memchr) | version | current |  |
 | `pest_derive` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `2.9.7` | direct, development | `2.9.6` | 2.9.7 (crates.io, pest_derive) | version | current |  |
 | `pest_generator` | `rust/Cargo.lock` | `rust/Cargo.lock` | `2.9.7` | transitive |  | 2.9.7 (crates.io, pest_generator) | version | current |  |
@@ -462,7 +462,7 @@ they are.
 | `windows-sys` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.101.0` | transitive |  | 0.101.0 (crates.io, windows-sys) | version | current |  |
 | `zip` | `rust/Cargo.lock` | `rust/Cargo.lock` | `9.10.1` | transitive |  | 9.10.1 (crates.io, zip) | version | current |  |
 | `zlib-rs` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.6.10` | transitive |  | 0.6.10 (crates.io, zlib-rs) | version | current |  |
-| `links-notation` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock`, `rust/web/Cargo.toml` | `0.35.0` | direct, runtime | `0.35.0` | 0.35.0 (crates.io, links-notation) | version | current |  |
+| `links-notation` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock`, `rust/web/Cargo.toml` | `0.35.1` | direct, runtime | `0.35.1` | 0.35.1 (crates.io, links-notation) | version | current |  |
 | `memchr` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `2.8.4` | transitive |  | 2.8.4 (crates.io, memchr) | version | current |  |
 | `serde_core` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `1.0.230` | transitive |  | 1.0.230 (crates.io, serde_core) | version | current |  |
 | `serde_derive` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `1.0.230` | transitive |  | 1.0.230 (crates.io, serde_derive) | version | current |  |

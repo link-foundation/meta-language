@@ -77,7 +77,7 @@
     "node": ">=22"
   },
   "dependencies": {
-    "links-notation": "^0.35.0",
+    "links-notation": "^0.35.1",
     "web-tree-sitter": "0.27.3"
   },
   "devDependencies": {

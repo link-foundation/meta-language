@@ -327,3 +327,37 @@ checks. A private cache now holds at most eight decoded snapshots of up to
 6 MiB of input each. Every call still reads and hashes the Git bytes and
 compares a fresh normalized clone. The tests still corrupt both early and
 late reads. All four jobs keep their 15-minute deadlines.
+
+### A dependency release during the consumer check
+
+All four JavaScript tooling jobs passed on [96b0fd339](https://github.com/link-foundation/meta-language/actions/runs/52041837736).
+[Shard 2](https://github.com/link-foundation/meta-language/actions/runs/52041837736/job/160912729434)
+reported 89.91 seconds for the stage receipt test at line 1064. The
+[Clippy job](https://github.com/link-foundation/meta-language/actions/runs/52041837736/job/160926163880)
+reached the test harness and reported an unnecessary closure at line 1516.
+The morphology assertion now checks the empty feature list directly
+and still requires membership whenever the expected feature is present.
+
+The run started at 02:03:58 UTC on December 27. Links Notation 0.35.1
+appeared in [npm](https://registry.npmjs.org/links-notation) at 02:32:50
+and the [Cargo index](https://index.crates.io/li/nk/links-notation) at
+02:34:42. The [clean consumer](https://github.com/link-foundation/meta-language/actions/runs/52041837736/job/160926304196)
+installed dependencies at 02:47. Its [crate tree](https://github.com/link-foundation/meta-language/actions/runs/52041837736/artifacts/17950558455)
+records 0.35.1 at line 113. The npm consumer failed its exact agreement
+check at job log line 469. That log omitted the selected npm version.
+The delivery check at line 483 allows newer compatible releases and
+passed on all 871 entries. It cannot establish exact agreement.
+
+The manifests and all three locks now select 0.35.1. Failures report both
+the expected and installed npm values. The migration job still tests
+0.33.0, 0.34.0 and 0.35.0. The grammar and generated parser for the
+two 0.35 releases have identical SHA-256 digests.
+
+| File | Digest |
+| --- | --- |
+| `src/grammar.pegjs` | `2317e64337faddca401e6c43bb9a199d580c76b94893c67f0fb537819384dff9` |
+| `src/parser-generated.js` | `c1e7716a86dd5b8ec71b30459a0a76b7a540c62e31c76c4642ba695b597bc666` |
+
+The publication regression pairs the previously reviewed npm manifest
+with the newer lock. The verifier must reject the combination even
+though each file belongs to an accepted package profile.
