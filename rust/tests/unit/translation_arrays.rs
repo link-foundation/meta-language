@@ -536,7 +536,8 @@ fn assert_modern_array_identity_translation(source: &str, previous_message: &str
             .collect::<Vec<_>>();
         assert!(
             if rust {
-                parts[0] == 1 && (90..100).contains(&parts[1]) || version == "1.100.1"
+                parts[0] == 1 && (90..100).contains(&parts[1])
+                    || matches!(version, "1.100.1" | "1.101.0")
             } else {
                 parts[0] == 22 && parts[1] >= 15 || parts[0] == 24 || version == "26.15.1"
             },

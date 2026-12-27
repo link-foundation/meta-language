@@ -877,7 +877,7 @@ they are.
 | `actions/setup-node` | `.github/workflows/ci.yml`, `.github/workflows/dependency-refresh.yml`, `.github/workflows/js.yml`, `.github/workflows/rust.yml` | `v7` | v7.2.0 (GitHub release, actions/setup-node) | major | current |  |
 | `actions/upload-artifact` | `.github/workflows/ci.yml`, `.github/workflows/dependency-refresh.yml`, `.github/workflows/js.yml`, `.github/workflows/rust.yml` | `v7` | v7.0.2 (GitHub release, actions/upload-artifact) | major | current |  |
 | `actions/upload-pages-artifact` | `.github/workflows/rust.yml` | `v5` | v5.0.1 (GitHub release, actions/upload-pages-artifact) | major | current |  |
-| `codecov/codecov-action` | `.github/workflows/rust.yml` | `v7` | v7.1.1 (GitHub release, codecov/codecov-action) | major | current |  |
+| `codecov/codecov-action` | `.github/workflows/rust.yml` | `v7` | v7.2.0 (GitHub release, codecov/codecov-action) | major | current |  |
 | `docker/build-push-action` | `.github/workflows/rust.yml` | `v7` | v7.4.0 (GitHub release, docker/build-push-action) | major | current |  |
 | `docker/login-action` | `.github/workflows/rust.yml` | `v4` | v4.8.0 (GitHub release, docker/login-action) | major | current |  |
 | `docker/metadata-action` | `.github/workflows/rust.yml` | `v6` | v6.2.0 (GitHub release, docker/metadata-action) | major | current |  |
@@ -887,9 +887,9 @@ they are.
 | `ocaml/setup-ocaml` | `.github/workflows/ci.yml` | `v3` | v3.9.1 (GitHub release, ocaml/setup-ocaml) | major | current |  |
 | `peter-evans/create-pull-request` | `.github/workflows/rust.yml` | `v8` | v8.1.4 (GitHub release, peter-evans/create-pull-request) | major | current |  |
 | `taiki-e/install-action` | `.github/workflows/rust.yml` | `cargo-llvm-cov` |  | floating | current |  |
-| `taiki-e/install-action` | `.github/workflows/rust.yml` | `v2` | v2.91.7 (GitHub release, taiki-e/install-action) | major | current |  |
-| `dtolnay/rust-toolchain` | `.github/workflows/ci.yml`, `.github/workflows/rust.yml` | `1.99.1` | 1.100.1 (GitHub release, rust-lang/rust) | version | behind | Held by the native assertion profile, which covers Rust >=1.90.0 <1.100.0. The GitHub release list identifies 1.99.1 as its newest stable toolchain. |
-| `dtolnay/rust-toolchain` | `.github/workflows/ci.yml`, `.github/workflows/dependency-refresh.yml` | `1.100.1` | 1.100.1 (GitHub release, rust-lang/rust) | version | current |  |
+| `taiki-e/install-action` | `.github/workflows/rust.yml` | `v2` | v2.91.10 (GitHub release, taiki-e/install-action) | major | current |  |
+| `dtolnay/rust-toolchain` | `.github/workflows/ci.yml`, `.github/workflows/rust.yml` | `1.99.1` | 1.101.0 (GitHub release, rust-lang/rust) | version | behind | Held by the native assertion profile, which covers Rust >=1.90.0 <1.100.0. The GitHub release list identifies 1.99.1 as its newest stable toolchain. |
+| `dtolnay/rust-toolchain` | `.github/workflows/ci.yml`, `.github/workflows/dependency-refresh.yml` | `1.101.0` | 1.101.0 (GitHub release, rust-lang/rust) | version | current |  |
 
 ## Build images
 
@@ -1051,6 +1051,6 @@ they are.
 - `bitflags` `1.3.2` → `2.13.2` (`rust/Cargo.lock`): Held by the requirement of `kanaria` 0.2.0 (`^1.2.1`), which does not admit 2.13.2; it moves when that dependent does. Delivered at its newest compatible release `1.3.2`, held by `crate rust/Cargo.lock kanaria@0.2.0` (`^1.2.1`).
 - `object` `0.39.1` → `0.41.1` (`rust/Cargo.lock`): Held by the requirement of `ar_archive_writer` 0.5.5 (`^0.39`), which does not admit 0.41.1; it moves when that dependent does. Delivered at its newest compatible release `0.39.1`, held by `crate rust/Cargo.lock ar_archive_writer@0.5.5` (`^0.39`).
 - `platform-mem` `0.4.0` → `0.9.0` (`rust/Cargo.lock`): Held by the requirement of `doublets` 0.21.0 (`^0.4.0`), which does not admit 0.9.0; it moves when that dependent does. Delivered at its newest compatible release `0.4.0`, held by `crate rust/Cargo.lock doublets@0.21.0` (`^0.4.0`).
-- `dtolnay/rust-toolchain` `1.99.1` → `1.100.1` (`.github/workflows/ci.yml`, `.github/workflows/rust.yml`): Held by the native assertion profile, which covers Rust >=1.90.0 <1.100.0. The GitHub release list identifies 1.99.1 as its newest stable toolchain. Delivered at its newest compatible release `1.99.1`, held by `toolchain rust/src/data/declaration-dependency-rules.lino@profile` (`>=1.90.0 <1.100.0`).
+- `dtolnay/rust-toolchain` `1.99.1` → `1.101.0` (`.github/workflows/ci.yml`, `.github/workflows/rust.yml`): Held by the native assertion profile, which covers Rust >=1.90.0 <1.100.0. The GitHub release list identifies 1.99.1 as its newest stable toolchain. Delivered at its newest compatible release `1.99.1`, held by `toolchain rust/src/data/declaration-dependency-rules.lino@profile` (`>=1.90.0 <1.100.0`).
 - `allocator-api2` `0.2.22` → `0.4.0` (`rust/Cargo.lock`): Held by the requirement of `hashbrown` 0.15.5 (`^0.2.9`), `hashbrown` 0.17.2 (`^0.2.9`), which does not admit 0.4.0; it moves when that dependent does. Delivered at its newest compatible release `0.2.22`, held by `crate rust/Cargo.lock hashbrown@0.15.5` (`^0.2.9`), `crate rust/Cargo.lock hashbrown@0.17.2` (`^0.2.9`).
 - `node` `24.24.0` → `26.15.1` (`.github/workflows/ci.yml`, `.github/workflows/rust.yml`): The complete test jobs share an exact Node version, and the recorded JavaScript assertions only cover >=22.15.0 <23.0.0 || >=24.0.0 <25.0.0. Delivered at its newest compatible release `24.24.0`, held by `toolchain js/src/translation/data/ascii-text-predicate-rules.lino@profile` (`>=22.15.0 <23.0.0 \|\| >=24.0.0 <25.0.0`).

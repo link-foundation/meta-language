@@ -207,3 +207,22 @@ native test command passed at line 1661 and the base was already an
 ancestor of the head. The helper now reports both revisions and directs
 readers to the failed command. The workflow test executes the diagnostic
 for success and failure without assuming a separate run on the head.
+
+On December 27 the GitHub release check compared all 24 release sources
+in the inventory. [Rust 1.101.0](https://github.com/rust-lang/rust/releases/tag/1.101.0)
+is available on the toolchain action. The dependency refresh and post-merge
+report select it explicitly. The pre-merge and delivery checks keep 1.99.1,
+the newest release within the native assertion profile. The retained array
+case lists 1.101.0 separately and still accepts 1.100.1. The existing major
+action references cover [Codecov 7.2.0](https://github.com/codecov/codecov-action/releases/tag/v7.2.0)
+and [install-action 2.91.10](https://github.com/taiki-e/install-action/releases/tag/v2.91.10).
+Only the checked inventory facts changed for those actions.
+
+The [downstream package test](https://github.com/link-foundation/meta-language/actions/runs/52023407560/job/160853643506)
+verified every portable grammar and license at lines 1096–1097. A local
+checkout without the full external asset cache stops at Agda. The
+[clean consumer](https://github.com/link-foundation/meta-language/actions/runs/52023407560/job/160871696738)
+also passed. Its log at line 450 records a Buffer deprecation inside
+[download-artifact v8.0.2](https://github.com/actions/download-artifact/releases/tag/v8.0.2).
+The digest verified at line 452. This upstream warning does not block
+delivery and remains visible.

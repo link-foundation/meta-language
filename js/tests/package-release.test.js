@@ -343,7 +343,7 @@ test('issue 195 acceptance workflow produces exact-checkpoint evidence with pinn
   assert.match(original, /42b94d4244e8353142c456ec0e4ca6528fd898a6c604d4059f494e706e431f63/u);
   assert.match(original, /leanprover\/lean4:v4\.34\.1/u);
   assert.match(workflow, /node-version:\s*26\.15\.1\s*\n/u);
-  assert.match(workflow, /dtolnay\/rust-toolchain@1\.100\.1\s*\n/u);
+  assert.match(workflow, /dtolnay\/rust-toolchain@1\.101\.0\s*\n/u);
   assert.match(workflow, /ELAN_VERSION: v4\.5\.0\s*\n/u);
   assert.match(workflow, /797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4/u);
   assert.match(workflow, /leanprover\/lean4:v4\.37\.1/u);

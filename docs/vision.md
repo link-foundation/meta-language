@@ -3307,8 +3307,8 @@ Skipped execution produces no translation evidence. Normal CI continues scoped
 JavaScript and Rust checks, grammar generation, candidate packaging and
 downstream validation. The complete acceptance path remains available on opt-in.
 Pre-merge and release-delivery evidence use Rust 1.99.1, within the frozen
-compiler range `>=1.90.0 <1.100.0`. The post-merge report uses Rust 1.100.1.
-Complete JavaScript and Rust test jobs share the exact Node 24.22.3 release
+compiler range `>=1.90.0 <1.100.0`. The post-merge report uses Rust 1.101.0.
+Complete JavaScript and Rust test jobs share the exact Node 24.24.0 release
 within the frozen JavaScript oracle range `>=22.15.0 <23 || >=24 <25`.
 Live dependency and publication checks use the current audited Node release.
 

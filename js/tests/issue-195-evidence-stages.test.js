@@ -248,16 +248,19 @@ test('the acceptance Rust command reuses only the checked fresh-merge test optim
 });
 
 test('declared toolchains must match exactly; tools a stage does not use are not required', () => {
-  assert.deepEqual(toolchainProblems({ node: 'v26.13.1', rustc: 'rustc 1.100.1 (abc 2026-11-22)' }), []);
+  assert.deepEqual(toolchainProblems({ node: 'v26.13.1', rustc: 'rustc 1.101.0 (abc 2026-12-24)' }), []);
+  assert.deepEqual(toolchainProblems({ rustc: 'rustc 1.100.1 (abc 2026-11-22)' }), [
+    'rustc version does not match declared toolchain 1.101.0: rustc 1.100.1 (abc 2026-11-22)',
+  ]);
   assert.deepEqual(toolchainProblems({ rustc: 'rustc 1.99.0 (abc 2026-09-01)' }), [
-    'rustc version does not match declared toolchain 1.100.1: rustc 1.99.0 (abc 2026-09-01)',
+    'rustc version does not match declared toolchain 1.101.0: rustc 1.99.0 (abc 2026-09-01)',
   ]);
   assert.deepEqual(toolchainProblems({ lean: 'Lean (version 4.33.0)' }), [
     'lean version does not match declared toolchain 4.37.1: Lean (version 4.33.0)',
   ]);
   for (const checkpoint of ['pre-merge', 'release-delivery']) {
     assert.deepEqual(toolchainProblems({ rustc: 'rustc 1.99.1 (abc 2026-10-16)' }, checkpoint), []);
-    for (const version of ['1.100.0', '1.99.0', '1.99.0-nightly', '1.99.1-nightly', '1.99.01']) {
+    for (const version of ['1.101.0', '1.100.1', '1.100.0', '1.99.0', '1.99.0-nightly', '1.99.1-nightly', '1.99.01']) {
       assert.deepEqual(toolchainProblems({ rustc: `rustc ${version}` }, checkpoint), [
         `rustc version does not match declared toolchain 1.99.1: rustc ${version}`,
       ]);
@@ -319,7 +322,7 @@ test('CI runs each stage as its own job and the aggregate only merges and evalua
   assert.match(postMerge, /!\(inputs\.automated_translation \|\| vars\.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true'\) \|\| needs\.self-translation-report-validation\.result == 'success'/u);
   assert.match(postMerge, /continue-on-error: true/u);
   assert.match(postMerge, /--checkpoint post-merge/u);
-  assert.match(postMerge, /uses: dtolnay\/rust-toolchain@1\.100\.1/u);
+  assert.match(postMerge, /uses: dtolnay\/rust-toolchain@1\.101\.0/u);
   assert.ok(evidenceStage('post-merge', 'merge-enforcement').tools.includes('cargo'));
   assert.doesNotMatch(job('acceptance'), /post-merge/u);
   // A release reruns only the delivery stage.
