@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import test from 'node:test';
+import {restoreAutomatedTranslationPauseSource} from '../scripts/automated-translation-pause-source-history.mjs';
 import {readProjectData} from '../scripts/project-data.mjs';
 import {structuredDataToLino,readStructuredDataLino} from '../src/structured-data-links.js';
 import {structuredDataRecordToLino} from '../src/structured-data-records.js';
@@ -44,10 +45,14 @@ async function retentionControl() {
 test('automatic native retention preserves every original runner command selection result and seal byte',()=>{
   const history=generateNativeNumberPublicationRunner({check:true}),original=history.sources[0];
   verifyGitArtifactCertificate(original.certificate,Buffer.from(original.sourceText),{revision:original.commit,path:original.file});
-  let current=readFileSync(new URL(original.file,root),'utf8');assert.deepEqual(pin(current),original.current);
+  const source=readFileSync(new URL(original.file,root),'utf8');
+  let current=restoreAutomatedTranslationPauseSource(source,original.file);
+  assert.deepEqual(pin(current),original.current);
+  const changed=source.replace('retainNativeNumberPublication(current.directory, name, receipt);','');
+  assert.notEqual(changed,source);
+  assert.equal(restoreAutomatedTranslationPauseSource(changed,original.file),changed);
   for(const action of [...original.actions].reverse()){assert.equal(current.split(action.to).length,2);current=current.replace(action.to,action.from);}
   assert.equal(current,original.sourceText);assert.deepEqual(pin(current),{bytes:original.bytes,sha256:original.sha256});
-  const source=readFileSync(new URL(original.file,root),'utf8');
   assert.ok(source.includes('verifyHarnessExecution(receipt);\n  retainNativeNumberPublication(current.directory, name, receipt);\n  return receipt.exitCode;'));
   assert.ok(source.includes("readNativePublicationText(prefix + '.lino')"));
   const directory=mkdtempSync(path.join(tmpdir(),'meta-language-retention-cli-'));

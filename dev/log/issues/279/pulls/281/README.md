@@ -226,3 +226,29 @@ also passed. Its log at line 450 records a Buffer deprecation inside
 [download-artifact v8.0.2](https://github.com/actions/download-artifact/releases/tag/v8.0.2).
 The digest verified at line 452. This upstream warning does not block
 delivery and remains visible.
+Lines 466–474 show that the delivery check used the clean npm consumer's
+own lock and verified all 871 items at the current or newest compatible release.
+
+[Fresh merge shard 6](https://github.com/link-foundation/meta-language/actions/runs/52023407560/job/160874250439)
+ran the grammar round trip in a separate harness finishing at 94.76 seconds.
+Lines 1545, 1585–1587 and 1616–1618 identify seven tests over a minute.
+The merge CLI test runs each command through both the library and a new
+process. It reached the one-minute mark at 00:33:12 UTC and was still running
+when the 20-minute job deadline cancelled the executable at line 1629.
+[Sibling shard 14](https://github.com/link-foundation/meta-language/actions/runs/52023407560/job/160874250513)
+completed in 12 minutes 41 seconds. Both belonged to the same original
+eight-way partition. Moving the four earlier tests to shard 14 lets the
+remaining three start sooner. The [recorded assignments](../../../../../../parity/fixtures/fresh-merge-deadline-2026-12-27.lino)
+include the exact names, log lines and cancellation annotations. The
+mock harness test rejects the former selection and checks each original
+partition against the combined outcomes of its two children. Native
+timing is measured separately in CI.
+
+The native number retention test exposed a historical mismatch. The
+publication step originally generated the runner at `d1232503f`. The
+translation pause and operating system selection subsequently changed
+it. The publication generator now verifies the certified predecessor
+against every original byte and leaves later scheduling edits in place.
+A mutation deleting the live publication call fails to recover the
+predecessor. The receipt, seal and execution tests also exercise the live
+runner through the existing mock harness.

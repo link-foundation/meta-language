@@ -31,6 +31,8 @@ export const mainNamingSources = Object.freeze([
   'js/tests/ci-rocq-toolchain-cache.test.js',
   'js/tests/translation-frontend-rules.test.js',
   'experiments/binary-metadata-buffer/native-observations.mjs',
+  'experiments/grammar-outcome-network/native-transport/inverse/generate-publication-runner.mjs',
+  'js/tests/translation-native-number-retention.test.js',
   // Preserve each pre-1.101 definition alongside the current source inventory.
   'rust/src/shared_numeric_function_rules.rs',
   'rust/src/translation/ascii_text_predicate_rules/part_1.rs',
@@ -68,7 +70,7 @@ export const ciIntegrationNamingSources = Object.freeze({
   'rust/tests/unit/typescript_erasure.rs': 'B70 physical field source view names',
 });
 const root = new URL('../../', import.meta.url);
-const archiveDigest = 'f8069a189ef9eefaee7b31721792e6bb9982a745a3ff2b59640f59ca373a507b';
+const archiveDigest = '7cce4decb811d665985413b4740018a1578153a224745c72cb757b02a9bb5b81';
 const digest = source => createHash('sha256').update(source).digest('hex');
 let archive;
 

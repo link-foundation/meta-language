@@ -3978,7 +3978,11 @@ eight-cell successors for Windows remaining tests, Ubuntu grammar and translatio
 tests, and Ubuntu instrumented grammar and translation coverage. Fresh Merge similarly
 subdivides its original eight partitions into sixteen after a twenty-minute job
 timeout. Both expansions preserve the exact union of every old hash partition,
-all original filters and deadlines. After CI39113660901's macOS grammar test
+all original filters and deadlines. After [shard six reached the deadline](../parity/fixtures/fresh-merge-deadline-2026-12-27.lino),
+Fresh Merge assigns its first four long-running tests to sibling shard fourteen.
+The runner and receipt verifier enforce the same assignments within the
+original partition. Unmeasured tests retain their hash assignments.
+After CI39113660901's macOS grammar test
 partition exceeded its fifteen-minute job deadline, that profile also uses
 eight physical cells. Its exact timeout annotation and source identity are
 retained in
