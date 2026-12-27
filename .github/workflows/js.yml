@@ -1659,7 +1659,7 @@ jobs:
 
       - name: Scan repository for secrets
         if: ${{ !cancelled() }}
-        run: npx --yes -p secretlint -p @secretlint/secretlint-rule-preset-recommend secretlint --secretlintignore .gitignore "**/*"
+        run: npx --yes -p secretlint secretlint --secretlintignore .gitignore "**/*"
 
       - name: Require every JavaScript test group
         if: ${{ !cancelled() }}

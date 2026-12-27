@@ -53,3 +53,34 @@ test('guard planner String styles use actual recorded source and preserve opaque
  assert.ok(readGuardedPrivateArrayWriteLibraryStyles(commented).source.includes('|| /* retain */ String::new()'));
  assert.throws(()=>readGuardedPrivateArrayWriteLibraryStyles('pub struct String;\npub fn preserved() -> String { String }'));
 });
+
+test('Rust 1.101 source review preserves the fallback and short-circuit operands in the shipped partitions', () => {
+  const capture = readProjectData(new URL('../../parity/self-translation/native-source-style-review-160872127373.lino', import.meta.url));
+  assert.equal(capture.capture.logSha256, '31e1e54923e6ffbf973366f91137bbcac85d38bea17bcd80b6f8ef82830f6ebd');
+  assert.equal(capture.files.length, 23);
+  const tokens = source => tokenize(source, 'Rust').tokens.map(token => token.raw).join(' ');
+  let constants = 0, predicates = 0;
+  for (const {path, edits} of capture.files) {
+    const shipped = tokens(readFileSync(new URL('../../' + path, import.meta.url), 'utf8'));
+    for (const {from, to, logLine} of edits) {
+      if (from === '.unwrap_or_else(|| -1f64)') {
+        assert.equal(to, '.unwrap_or(-1f64)');
+        constants++;
+      } else {
+        const match = /^if (?:(.+?) \{\s+true\s+\} else if )?([^{]+)\{\s+([\s\S]+?)\s+\} else \{\s+false\s+\}$/u.exec(from);
+        assert.ok(match, String(logLine));
+        const [, success, guard, value] = match;
+        const left = guard.includes('||') ? '(' + guard.trim() + ')' : guard.trim();
+        const right = value.includes('||') && !/^(?:\{|if |\(\(kind == "classification")/u.test(value)
+          ? '(' + value + ')' : value;
+        const and = left + ' && ' + right;
+        const expected = success ? success + ' || (' + and + ')' : and;
+        assert.equal(to, to.startsWith('{ ') ? '{ ' + expected + ' }' : expected, String(logLine));
+        predicates++;
+      }
+      assert.ok(shipped.includes(tokens(to).trim()), path + ' at diagnostic ' + logLine);
+    }
+  }
+  assert.equal(constants, 55);
+  assert.equal(predicates, 19);
+});

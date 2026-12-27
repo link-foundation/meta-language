@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
@@ -242,6 +243,58 @@ test('post-publication verification waits for registry propagation and fails if 
   }), /after 2 registry checks/u);
 });
 
+test('both package scans use the recommended preset bundled with Secretlint', async () => {
+  const preset = '@secretlint/secretlint-rule-preset-recommend';
+  const config = JSON.parse(await readFile(new URL('../../.secretlintrc.json', import.meta.url), 'utf8'));
+  assert.ok(config.rules.some(rule => rule.id === preset && rule.disabled !== true));
+  for (const name of ['js', 'rust']) {
+    const workflow = await readFile(new URL('../../.github/workflows/' + name + '.yml', import.meta.url), 'utf8');
+    const scans = workflow.split('\n').filter(line => line.includes('secretlint --secretlintignore'));
+    assert.deepEqual(scans.map(line => line.trim()), [
+      'run: npx --yes -p secretlint secretlint --secretlintignore .gitignore "**/*"',
+    ]);
+  }
+});
+
+test('release preparation checks the bumped profiles before staging any generated files', async () => {
+  const script = await readFile(new URL('../scripts/prepare-release-fixtures.sh', import.meta.url), 'utf8');
+  const versioning = await readFile(new URL('../../rust/scripts/version-and-commit.rs', import.meta.url), 'utf8');
+  const prepare = versioning.indexOf('scripts/prepare-release-fixtures.sh');
+  assert.ok(prepare > versioning.indexOf('npm version failed') && prepare < versioning.indexOf('let mut changed_files'));
+  assert.match(versioning, /if !status.success\(\) \{\s+return Err\(format!\("Release fixture verification failed/u);
+  const commands = [
+    'npm --prefix js ci --ignore-scripts',
+    'node js/scripts/external-grammar-cache.mjs',
+    'node experiments/grammar-outcome-network/native-transport/diagnostic-order/generate.mjs --write',
+    'node js/scripts/generate-ci-integration-source-history.mjs',
+    'node js/scripts/generate-dependency-workflow-source-history.mjs',
+    'npm --prefix js run acceptance:issue-195:refresh',
+    'node js/scripts/check-issue-195-acceptance.mjs --scope-baseline HEAD',
+    'node --test',
+    'git add --',
+  ];
+  const stubs = `
+    invoke() { echo "$*"; if [[ "$*" == "$FAIL"* ]]; then return 3; fi; }
+    npm() { invoke npm "$@"; }
+    node() { invoke node "$@"; }
+    git() { invoke git "$@"; }
+  `;
+  for (const [index, fail] of [...commands, 'none'].entries()) {
+    const result = spawnSync('bash', ['-c', stubs + script, 'js/scripts/prepare-release-fixtures.sh'],
+      {cwd: new URL('../../', import.meta.url), encoding: 'utf8', env: {...process.env, FAIL: fail}});
+    assert.equal(result.status, fail === 'none' ? 0 : 3, result.stderr);
+    const calls = result.stdout.trim().split('\n');
+    assert.equal(calls.length, Math.min(index + 1, commands.length));
+    calls.forEach((call, position) => assert.ok(call.startsWith(commands[position]), call));
+    if (index === commands.length - 1) {
+      assert.match(calls.at(-1), /parity\/issue-195-requirements\.lino/u);
+      assert.match(calls.at(-1), /grammar-selection-diagnostic-order\.lino/u);
+      assert.match(calls.at(-1), /ci-integration-source-history\.lino/u);
+      assert.match(calls.at(-1), /dependency-workflow-source-history\.lino/u);
+    }
+  }
+});
+
 test('Rust release pipeline delegates npm publishing to the canonical JavaScript workflow', async () => {
   const rustWorkflow = await readFile(
     new URL('../../.github/workflows/rust.yml', import.meta.url),
@@ -275,6 +328,7 @@ test('Rust release pipeline delegates npm publishing to the canonical JavaScript
     assert.match(job, /actions:\s+write/);
     assert.match(job, /gh workflow run js\.yml --ref "v\$RELEASE_VERSION"/);
     assert.match(job, /release_version="\$RELEASE_VERSION"/);
+    assert.match(job, /Setup Node.js for release verification[\s\S]*node-version: 26\.15\.1[\s\S]*version-and-commit\.rs/u);
     assert.ok(createRelease >= 0 && dispatchPublisher > createRelease);
   }
 });
@@ -289,7 +343,7 @@ test('issue 195 acceptance workflow produces exact-checkpoint evidence with pinn
   assert.match(original, /42b94d4244e8353142c456ec0e4ca6528fd898a6c604d4059f494e706e431f63/u);
   assert.match(original, /leanprover\/lean4:v4\.34\.1/u);
   assert.match(workflow, /node-version:\s*26\.15\.1\s*\n/u);
-  assert.match(workflow, /dtolnay\/rust-toolchain@1\.100\.1\s*\n/u);
+  assert.match(workflow, /dtolnay\/rust-toolchain@1\.101\.0\s*\n/u);
   assert.match(workflow, /ELAN_VERSION: v4\.5\.0\s*\n/u);
   assert.match(workflow, /797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4/u);
   assert.match(workflow, /leanprover\/lean4:v4\.37\.1/u);

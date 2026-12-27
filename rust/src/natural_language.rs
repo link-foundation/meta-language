@@ -226,11 +226,10 @@ fn insert_worked_example_annotations(
 }
 
 fn is_statehood_worked_example(text: &str, language: &str) -> bool {
-    match language {
-        "English" => text.trim() == "Hawaii is a state.",
-        "Russian" => text.trim() == "Гавайи это штат.",
-        _ => false,
-    }
+    let sentence = text.trim();
+    crate::concept_ontology::worked_example_syntax()["statehood"]
+        .iter()
+        .any(|(alias, syntax)| alias == language && syntax == sentence)
 }
 
 const fn detector_term(detector: LanguageIdentificationDetector) -> &'static str {

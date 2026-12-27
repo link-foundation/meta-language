@@ -7,7 +7,7 @@ import {
   Point,
   SourceSpan,
 } from './primitives.js';
-import { seedStatehoodWorkedExample } from './concept-ontology.js';
+import { STATEHOOD_PROPOSITION_SYNTAX, seedStatehoodWorkedExample } from './concept-ontology.js';
 import { LANGUAGE_IDENTIFIER_TERM, identifyCatalogLanguage } from './language-identification.js';
 import { canonicalNaturalLanguage } from './natural-language-catalog.js';
 import { analyzeMorphology, morphologyTokens } from './natural-language-morphology.js';
@@ -218,14 +218,8 @@ function insertWorkedExampleAnnotation(network, text, language, span) {
 }
 
 function isStatehoodWorkedExample(text, language) {
-  switch (language) {
-    case 'English':
-      return text.trim() === 'Hawaii is a state.';
-    case 'Russian':
-      return text.trim() === 'Гавайи это штат.';
-    default:
-      return false;
-  }
+  const sentence = text.trim();
+  return STATEHOOD_PROPOSITION_SYNTAX.some(([alias, syntax]) => language === alias && sentence === syntax);
 }
 
 function wordSegments(text, language) {

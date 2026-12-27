@@ -5,10 +5,10 @@
 pub fn accept_rust_read_only_query_owner(query: &str, kind: &str, path: &str) -> bool {
     if query == "inclusive range" {
         kind == "primitive" && path == "f64"
-    } else if query == "string empty" {
-        kind == "primitive" && path == "str" || kind == "library" && path == "std::string::String"
     } else {
-        false
+        query == "string empty"
+            && (kind == "primitive" && path == "str"
+                || kind == "library" && path == "std::string::String")
     }
 }
 

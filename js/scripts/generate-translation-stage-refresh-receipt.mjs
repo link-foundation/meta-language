@@ -20,6 +20,18 @@ const historyPath = 'parity/fixtures/translation-stage-refresh-history.lino';
 const destination = new URL('../../parity/fixtures/translation-stage-refresh-receipt.lino', import.meta.url);
 const historyDestination = new URL('../../parity/fixtures/translation-stage-refresh-history.lino', import.meta.url);
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+// Revalidating the same eight snapshots used to rebuild their complete link
+// networks on every pass. Keep only private decoded values. Every pass still
+// reads and authenticates both blobs, then compares a fresh normalized clone.
+const decodedSnapshots = new Map();
+function decodeStageSnapshot(bytes, digest) {
+  if (decodedSnapshots.has(digest)) return decodedSnapshots.get(digest);
+  const value = readStructuredDataLino(bytes.toString('utf8'));
+  if (bytes.length <= 6 * 1024 * 1024 && decodedSnapshots.size < 8) {
+    decodedSnapshots.set(digest, value);
+  }
+  return value;
+}
 const blob = (revision, path) => execFileSync('git', ['show', `${revision}:${path}`], {
   cwd: root, maxBuffer: 16 * 1024 * 1024, timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'],
 });
@@ -70,7 +82,7 @@ export function validateTranslationStageRefreshHistory(history, loadBlob = optio
       throw new Error('stage refresh history snapshot differs from its immutable Git bytes');
     }
     const historical = JSON.parse(originalBytes.toString('utf8'));
-    normalizeMigrationTranslationStages(historical, readStructuredDataLino(snapshotBytes.toString('utf8')), receipt.refreshes);
+    normalizeMigrationTranslationStages(historical, decodeStageSnapshot(snapshotBytes, receipt.refreshSha256), receipt.refreshes);
     receipts.push(receipt);
   }
   if (snapshotRevision !== undefined) {

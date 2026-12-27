@@ -5,6 +5,7 @@ mod binary_format;
 mod concept_distinctions;
 mod concept_ontology;
 mod concept_records;
+mod concept_syntax;
 mod concept_views;
 mod controlled_language;
 mod cross_format_reconstruction;

@@ -388,13 +388,12 @@ pub fn start_regular_expression(kind: &str, value: &str) -> bool {
             || (value == "of"))
             || (value == "else"))
             || (value == "do"))
-    } else if kind == "punct" {
-        (((((((value != ")") && (value != "]")) && (value != "}")) && (value != "."))
-            && (value != "?."))
-            && (value != "++"))
-            && (value != "--"))
     } else {
-        false
+        kind == "punct"
+            && (((((((value != ")") && (value != "]")) && (value != "}")) && (value != "."))
+                && (value != "?."))
+                && (value != "++"))
+                && (value != "--"))
     }
 }
 
@@ -572,8 +571,8 @@ pub fn render_constant_binding(form: &str, name: &str, type_: &str, value: &str)
 }
 
 pub fn accept_module_binding_scope(terms: &[String], carried: bool) -> bool {
-    if carried {
-        {
+    carried
+        && {
             let declarations = 0f64;
             {
                 let index = 0f64;
@@ -595,9 +594,6 @@ pub fn accept_module_binding_scope(terms: &[String], carried: bool) -> bool {
                 }
             }
         }
-    } else {
-        false
-    }
 }
 
 pub fn find_documentation_parameter_range(units: &[f64]) -> Vec<f64> {

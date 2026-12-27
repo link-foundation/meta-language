@@ -13,6 +13,7 @@ export const ciIntegrationParents = Object.freeze({
   translationPause: 'dc466d06462e4b22031048e551e15f7f26bef57f',
 });
 export const mainNamingSources = Object.freeze([
+  'js/scripts/generate-translation-stage-refresh-receipt.mjs',
   'js/scripts/generate-grammar-attribute-order-fixtures.mjs',
   'js/tests/grammar-attribute-order.test.js',
   'js/tests/dependency-inventory.test.js',
@@ -29,6 +30,24 @@ export const mainNamingSources = Object.freeze([
   'js/scripts/current-ci-repair-source-history.mjs',
   'scripts/ci-rocq-toolchain-cache.mjs',
   'js/tests/ci-rocq-toolchain-cache.test.js',
+  'js/tests/translation-frontend-rules.test.js',
+  'experiments/binary-metadata-buffer/native-observations.mjs',
+  'experiments/grammar-outcome-network/native-transport/inverse/generate-publication-runner.mjs',
+  'js/tests/translation-native-number-retention.test.js',
+  // Preserve each pre-1.101 definition alongside the current source inventory.
+  'rust/src/shared_numeric_function_rules.rs',
+  'rust/src/translation/ascii_text_predicate_rules/part_1.rs',
+  'rust/src/translation/emit_javascript.rs',
+  'rust/src/translation/frontend_rules.rs',
+  'rust/src/translation/grammar_selection_mapping_rules/part_1.rs',
+  'rust/src/translation/grammar_selection_mapping_rules/part_2.rs',
+  'rust/src/translation/guarded_private_array_write_rules/part_1.rs',
+  'rust/src/translation/guarded_private_array_write_rules/part_2.rs',
+  'rust/src/translation/guarded_private_array_write_rules/part_3.rs',
+  'rust/src/translation/link_network_binary_buffer_rules/part_1.rs',
+  'rust/src/translation/rust_character_rules/part_1.rs',
+  'rust/src/translation/rust_character_rules/part_2.rs',
+  'rust/src/translation/typed_program_link_rules.rs',
 ]);
 // These existing inventories identify complete source definitions changed by the merge.
 export const ciIntegrationNamingSources = Object.freeze({
@@ -52,7 +71,7 @@ export const ciIntegrationNamingSources = Object.freeze({
   'rust/tests/unit/typescript_erasure.rs': 'B70 physical field source view names',
 });
 const root = new URL('../../', import.meta.url);
-const archiveDigest = '1b0f09b2d2786ae7736442365f2905fc298f409459220f7c6622fc94b376bf70';
+const archiveDigest = '9003cb8c43e3f2e7d5a51963c6e4bf14cfc1172ddad270754d4bc6fb5adf0a22';
 const digest = source => createHash('sha256').update(source).digest('hex');
 let archive;
 

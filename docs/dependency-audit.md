@@ -62,17 +62,17 @@ they are.
 | JavaScript engines | 1 | 1 | 0 | 0 |
 | npm packages | 39 | 39 | 0 | 0 |
 | Rust package settings | 9 | 9 | 0 | 0 |
-| Rust crates | 337 | 305 | 29 | 3 |
+| Rust crates | 338 | 306 | 29 | 3 |
 | Experiment manifests | 6 | 6 | 0 | 0 |
 | Downloaded generated parser sources | 5 | 5 | 0 | 0 |
 | Vendored runtime | 1 | 0 | 1 | 0 |
 | Downloaded WebAssembly grammars | 60 | 60 | 0 | 0 |
 | Generators | 260 | 259 | 1 | 0 |
-| Toolchains and tools | 21 | 16 | 2 | 3 |
+| Toolchains and tools | 20 | 15 | 2 | 3 |
 | GitHub Actions | 23 | 22 | 1 | 0 |
 | Build images | 1 | 0 | 1 | 0 |
 | Runners | 3 | 3 | 0 | 0 |
-| Published artifact contents | 104 | 0 | 0 | 104 |
+| Published artifact contents | 105 | 0 | 0 | 105 |
 
 ## JavaScript engines
 
@@ -93,11 +93,10 @@ they are.
 | `source-map-generator` | `js/package-lock.json` | `js/package-lock.json` | `2.0.7` | transitive, development |  | 2.0.7 (npm registry, source-map-generator latest) | version | current |  |
 | `trigram-utils` | `js/package-lock.json` | `js/package-lock.json` | `2.0.1` | transitive, development |  | 2.0.1 (npm registry, trigram-utils latest) | version | current |  |
 | `wordnet-db` | `js/package-lock.json` | `js/package-lock.json`, `js/package.json` | `3.1.14` | direct, development | `3.1.14` | 3.1.14 (npm registry, wordnet-db latest) | version | current |  |
-| `@peggyjs/from-mem` | `js/package-lock.json` | `js/package-lock.json` | `4.0.0` | transitive, development |  | 4.0.0 (npm registry, @peggyjs/from-mem latest) | version | current |  |
+| `@peggyjs/from-mem` | `js/package-lock.json` | `js/package-lock.json` | `4.0.2` | transitive, development |  | 4.0.2 (npm registry, @peggyjs/from-mem latest) | version | current |  |
 | `commander` | `js/package-lock.json` | `js/package-lock.json` | `15.1.0` | transitive, development |  | 15.1.0 (npm registry, commander latest) | version | current |  |
 | `pako` | `js/package-lock.json` | `js/package-lock.json` | `3.0.3` | transitive, development |  | 3.0.3 (npm registry, pako latest) | version | current |  |
 | `peggy` | `js/package-lock.json` | `js/package-lock.json`, `js/package.json` | `5.1.1` | direct, development | `5.1.1` | 5.1.1 (npm registry, peggy latest) | version | current |  |
-| `semver` | `js/package-lock.json` | `js/package-lock.json` | `7.8.6` | transitive, development |  | 7.8.6 (npm registry, semver latest) | version | current |  |
 | `tslib` | `js/package-lock.json` | `js/package-lock.json` | `2.9.1` | transitive, development |  | 2.9.1 (npm registry, tslib latest) | version | current |  |
 | `@typescript/typescript-aix-ppc64` | `js/package-lock.json` | `js/package-lock.json` | `7.1.2` | transitive, development |  | 7.1.2 (npm registry, @typescript/typescript-aix-ppc64 latest) | version | current | Individually checked against the npm registry on 2026-10-13; the complete existing inventory audit date is retained. |
 | `@typescript/typescript-android-arm64` | `js/package-lock.json` | `js/package-lock.json` | `7.1.2` | transitive, development |  | 7.1.2 (npm registry, @typescript/typescript-android-arm64 latest) | version | current |  |
@@ -120,9 +119,10 @@ they are.
 | `@typescript/typescript-sunos-x64` | `js/package-lock.json` | `js/package-lock.json` | `7.1.2` | transitive, development |  | 7.1.2 (npm registry, @typescript/typescript-sunos-x64 latest) | version | current | Individually checked against the npm registry on 2026-10-13; the complete existing inventory audit date is retained. |
 | `@typescript/typescript-win32-arm64` | `js/package-lock.json` | `js/package-lock.json` | `7.1.2` | transitive, development |  | 7.1.2 (npm registry, @typescript/typescript-win32-arm64 latest) | version | current | Individually checked against the npm registry on 2026-10-13; the complete existing inventory audit date is retained. |
 | `@typescript/typescript-win32-x64` | `js/package-lock.json` | `js/package-lock.json` | `7.1.2` | transitive, development |  | 7.1.2 (npm registry, @typescript/typescript-win32-x64 latest) | version | current | Individually checked against the npm registry on 2026-10-13; the complete existing inventory audit date is retained. |
-| `links-notation` | `js/package-lock.json` | `js/package-lock.json`, `js/package.json` | `0.34.0` | direct, runtime | `^0.34.0` | 0.34.0 (npm registry, links-notation latest) | version | current |  |
+| `links-notation` | `js/package-lock.json` | `js/package-lock.json`, `js/package.json` | `0.35.1` | direct, runtime | `^0.35.1` | 0.35.1 (npm registry, links-notation latest) | version | current |  |
 | `typescript` | `js/package-lock.json` | `js/package-lock.json`, `js/package.json` | `7.1.2` | direct, development | `7.1.2` | 7.1.2 (npm registry, typescript latest) | version | current | Individually checked against the npm registry on 2026-10-13; the complete existing inventory audit date is retained. |
 | `web-tree-sitter` | `js/package-lock.json` | `js/package-lock.json`, `js/package.json` | `0.27.3` | direct, runtime | `0.27.3` | 0.27.3 (npm registry, web-tree-sitter latest) | version | current |  |
+| `verkit` | `js/package-lock.json` | `js/package-lock.json` | `0.5.0` | transitive, development |  | 0.5.0 (npm registry, verkit latest) | version | current |  |
 
 ## Rust package settings
 
@@ -212,7 +212,6 @@ they are.
 | `platform-data` | `rust/Cargo.lock` | `rust/Cargo.lock` | `2.0.0` | transitive |  | 3.0.0 (crates.io, platform-data) | version | behind | Held by the requirement of `doublets` 0.21.0 (`^2.0.0`), which does not admit 3.0.0; it moves when that dependent does. |
 | `platform-num` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.8.0` | transitive |  | 0.8.0 (crates.io, platform-num) | version | current |  |
 | `potential_utf` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.1.6` | transitive |  | 0.1.6 (crates.io, potential_utf) | version | current |  |
-| `proc-macro2` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.0.107` | transitive |  | 1.0.107 (crates.io, proc-macro2) | version | current |  |
 | `ptr_meta_derive` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.3.2` | transitive |  | 0.3.2 (crates.io, ptr_meta_derive) | version | current |  |
 | `ptr_meta` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.3.2` | transitive |  | 0.3.2 (crates.io, ptr_meta) | version | current |  |
 | `quote` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.0.47` | transitive |  | 1.0.47 (crates.io, quote) | version | current |  |
@@ -317,10 +316,11 @@ they are.
 | `native-source-oracles` | `rust/Cargo.toml` | `rust/Cargo.toml` | `oracles/native-source-oracles` | direct, development |  |  | unversioned | not applicable |  |
 | `cfg-if` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `1.0.5` | transitive |  | 1.0.5 (crates.io, cfg-if) | version | current |  |
 | `nom` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `8.0.0` | transitive |  | 8.0.0 (crates.io, nom) | version | current |  |
-| `proc-macro2` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `1.0.107` | transitive |  | 1.0.107 (crates.io, proc-macro2) | version | current |  |
 | `quote` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `1.0.47` | transitive |  | 1.0.47 (crates.io, quote) | version | current |  |
 | `rustversion` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `1.0.23` | transitive |  | 1.0.23 (crates.io, rustversion) | version | current |  |
 | `zmij` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `1.0.23` | transitive |  | 1.0.23 (crates.io, zmij) | version | current |  |
+| `proc-macro2` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.0.112` | transitive |  | 1.0.112 (crates.io, proc-macro2) | version | current |  |
+| `proc-macro2` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `1.0.112` | transitive |  | 1.0.112 (crates.io, proc-macro2) | version | current |  |
 | `anyhow` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.0.105` | transitive |  | 1.0.105 (crates.io, anyhow) | version | current |  |
 | `ar_archive_writer` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.5.5` | transitive |  | 0.5.5 (crates.io, ar_archive_writer) | version | current |  |
 | `bitflags` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.3.2` | transitive |  | 2.13.2 (crates.io, bitflags) | version | behind | Held by the requirement of `kanaria` 0.2.0 (`^1.2.1`), which does not admit 2.13.2; it moves when that dependent does. |
@@ -348,7 +348,7 @@ they are.
 | `icu_properties` | `rust/Cargo.lock` | `rust/Cargo.lock` | `2.4.0` | transitive |  | 2.4.0 (crates.io, icu_properties) | version | current |  |
 | `icu_provider` | `rust/Cargo.lock` | `rust/Cargo.lock` | `2.4.0` | transitive |  | 2.4.0 (crates.io, icu_provider) | version | current |  |
 | `itoa` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.0.19` | transitive |  | 1.0.19 (crates.io, itoa) | version | current |  |
-| `js-sys` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.3.107` | transitive |  | 0.3.107 (crates.io, js-sys) | version | current |  |
+| `js-sys` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.3.108` | transitive |  | 0.3.108 (crates.io, js-sys) | version | current |  |
 | `kanaria` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.2.0` | transitive |  | 0.2.0 (crates.io, kanaria) | version | current |  |
 | `log` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.4.35` | transitive |  | 0.4.35 (crates.io, log) | version | current |  |
 | `memmap2` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.9.12` | transitive |  | 0.9.12 (crates.io, memmap2) | version | current |  |
@@ -369,7 +369,7 @@ they are.
 | `tree-sitter-dart` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.3.0` | direct, development | `=0.3.0` | 0.3.0 (crates.io, tree-sitter-dart) | version | current |  |
 | `tree-sitter-json5-orchard` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.1.1` | direct, development | `=0.1.1` | 0.1.1 (crates.io, tree-sitter-json5-orchard) | version | current |  |
 | `tree-sitter-language` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml`, `rust/oracles/agda-layout-source-oracle/Cargo.toml`, `rust/oracles/cmake-source-oracle/Cargo.toml`, `rust/oracles/native-source-oracles/Cargo.toml` | `0.1.9` | direct, runtime | `0.1.9` | 0.1.9 (crates.io, tree-sitter-language) | version | current |  |
-| `tree-sitter-php` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.25.2` | direct, runtime | `=0.25.2` | 0.25.2 (crates.io, tree-sitter-php) | version | current |  |
+| `tree-sitter-php` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.26.0` | direct, runtime | `=0.26.0` | 0.26.0 (crates.io, tree-sitter-php) | version | current |  |
 | `tree-sitter-powershell` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.26.6` | direct, development | `=0.26.6` | 0.26.6 (crates.io, tree-sitter-powershell) | version | current |  |
 | `tree-sitter-proto` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.6.1` | direct, development | `=0.6.1` | 0.6.1 (crates.io, tree-sitter-proto) | version | current |  |
 | `tree-sitter-scheme` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.25.0` | direct, development | `=0.25.0` | 0.25.0 (crates.io, tree-sitter-scheme) | version | current |  |
@@ -383,10 +383,10 @@ they are.
 | `url` | `rust/Cargo.lock` | `rust/Cargo.lock` | `2.5.9` | transitive |  | 2.5.9 (crates.io, url) | version | current |  |
 | `utf_types` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.0.0` | transitive |  | 1.0.0 (crates.io, utf_types) | version | current |  |
 | `utf8_iter` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.1.0` | transitive |  | 1.1.0 (crates.io, utf8_iter) | version | current |  |
-| `wasm-bindgen-macro-support` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.2.130` | transitive |  | 0.2.130 (crates.io, wasm-bindgen-macro-support) | version | current |  |
-| `wasm-bindgen-macro` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.2.130` | transitive |  | 0.2.130 (crates.io, wasm-bindgen-macro) | version | current |  |
-| `wasm-bindgen-shared` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.2.130` | transitive |  | 0.2.130 (crates.io, wasm-bindgen-shared) | version | current |  |
-| `wasm-bindgen` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.2.130` | transitive |  | 0.2.130 (crates.io, wasm-bindgen) | version | current |  |
+| `wasm-bindgen-macro-support` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.2.131` | transitive |  | 0.2.131 (crates.io, wasm-bindgen-macro-support) | version | current |  |
+| `wasm-bindgen-macro` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.2.131` | transitive |  | 0.2.131 (crates.io, wasm-bindgen-macro) | version | current |  |
+| `wasm-bindgen-shared` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.2.131` | transitive |  | 0.2.131 (crates.io, wasm-bindgen-shared) | version | current |  |
+| `wasm-bindgen` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.2.131` | transitive |  | 0.2.131 (crates.io, wasm-bindgen) | version | current |  |
 | `webpki-roots` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.0.12` | transitive |  | 1.0.12 (crates.io, webpki-roots) | version | current |  |
 | `xattr` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.7.0` | transitive |  | 1.7.0 (crates.io, xattr) | version | current |  |
 | `yoke` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.8.4` | transitive |  | 0.8.4 (crates.io, yoke) | version | current |  |
@@ -398,10 +398,10 @@ they are.
 | `itoa` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `1.0.19` | transitive |  | 1.0.19 (crates.io, itoa) | version | current |  |
 | `syn` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `3.0.10` | transitive |  | 3.0.10 (crates.io, syn) | version | current |  |
 | `unicode-ident` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `1.0.27` | transitive |  | 1.0.27 (crates.io, unicode-ident) | version | current |  |
-| `wasm-bindgen-macro-support` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `0.2.130` | transitive |  | 0.2.130 (crates.io, wasm-bindgen-macro-support) | version | current |  |
-| `wasm-bindgen-macro` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `0.2.130` | transitive |  | 0.2.130 (crates.io, wasm-bindgen-macro) | version | current |  |
-| `wasm-bindgen-shared` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `0.2.130` | transitive |  | 0.2.130 (crates.io, wasm-bindgen-shared) | version | current |  |
-| `wasm-bindgen` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock`, `rust/web/Cargo.toml` | `0.2.130` | direct, runtime | `0.2` | 0.2.130 (crates.io, wasm-bindgen) | version | current |  |
+| `wasm-bindgen-macro-support` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `0.2.131` | transitive |  | 0.2.131 (crates.io, wasm-bindgen-macro-support) | version | current |  |
+| `wasm-bindgen-macro` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `0.2.131` | transitive |  | 0.2.131 (crates.io, wasm-bindgen-macro) | version | current |  |
+| `wasm-bindgen-shared` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `0.2.131` | transitive |  | 0.2.131 (crates.io, wasm-bindgen-shared) | version | current |  |
+| `wasm-bindgen` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock`, `rust/web/Cargo.toml` | `0.2.131` | direct, runtime | `0.2` | 0.2.131 (crates.io, wasm-bindgen) | version | current |  |
 | `crc32fast` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.5.6` | transitive |  | 1.5.6 (crates.io, crc32fast) | version | current |  |
 | `allocator-api2` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.2.22` | transitive |  | 0.4.0 (crates.io, allocator-api2) | version | behind | Held by the requirement of `hashbrown` 0.15.5 (`^0.2.9`), `hashbrown` 0.17.2 (`^0.2.9`), which does not admit 0.4.0; it moves when that dependent does. |
 | `anstream` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.0.1` | transitive |  | 1.0.1 (crates.io, anstream) | version | current |  |
@@ -414,7 +414,7 @@ they are.
 | `aws-lc-sys` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.48.0` | transitive |  | 0.48.0 (crates.io, aws-lc-sys) | version | current |  |
 | `block-buffer` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.12.3` | transitive |  | 0.12.3 (crates.io, block-buffer) | version | current |  |
 | `byteorder` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.5.1` | transitive |  | 1.5.1 (crates.io, byteorder) | version | current |  |
-| `cc` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/oracles/agda-layout-source-oracle/Cargo.toml`, `rust/oracles/cmake-source-oracle/Cargo.toml`, `rust/oracles/native-source-oracles/Cargo.toml` | `1.15.0` | direct, build | `1; 1.2` | 1.15.0 (crates.io, cc) | version | current |  |
+| `cc` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/oracles/agda-layout-source-oracle/Cargo.toml`, `rust/oracles/cmake-source-oracle/Cargo.toml`, `rust/oracles/native-source-oracles/Cargo.toml` | `1.16.0` | direct, build | `1; 1.2` | 1.16.0 (crates.io, cc) | version | current |  |
 | `clap_builder` | `rust/Cargo.lock` | `rust/Cargo.lock` | `4.6.10` | transitive |  | 4.6.10 (crates.io, clap_builder) | version | current |  |
 | `clap` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `4.6.10` | direct, runtime | `4.4` | 4.6.10 (crates.io, clap) | version | current |  |
 | `cmake` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.1.58` | transitive |  | 0.1.58 (crates.io, cmake) | version | current |  |
@@ -428,13 +428,13 @@ they are.
 | `hybrid-array` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.4.16` | transitive |  | 0.4.16 (crates.io, hybrid-array) | version | current |  |
 | `jobserver` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.1.36` | transitive |  | 0.1.36 (crates.io, jobserver) | version | current |  |
 | `libc` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.2.192` | transitive |  | 0.2.192 (crates.io, libc) | version | current |  |
-| `lindera-analysis` | `rust/Cargo.lock` | `rust/Cargo.lock` | `7.4.2` | transitive |  | 7.4.2 (crates.io, lindera-analysis) | version | current |  |
-| `lindera-crf` | `rust/Cargo.lock` | `rust/Cargo.lock` | `7.4.2` | transitive |  | 7.4.2 (crates.io, lindera-crf) | version | current |  |
-| `lindera-dictionary` | `rust/Cargo.lock` | `rust/Cargo.lock` | `7.4.2` | transitive |  | 7.4.2 (crates.io, lindera-dictionary) | version | current |  |
-| `lindera-jieba` | `rust/Cargo.lock` | `rust/Cargo.lock` | `7.4.2` | transitive |  | 7.4.2 (crates.io, lindera-jieba) | version | current |  |
-| `lindera-segmenter` | `rust/Cargo.lock` | `rust/Cargo.lock` | `7.4.2` | transitive |  | 7.4.2 (crates.io, lindera-segmenter) | version | current |  |
-| `lindera` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `7.4.2` | direct, runtime (optional) | `7.0.0` | 7.4.2 (crates.io, lindera) | version | current |  |
-| `links-notation` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.34.0` | direct, development, runtime | `0.34.0` | 0.34.0 (crates.io, links-notation) | version | current |  |
+| `lindera-analysis` | `rust/Cargo.lock` | `rust/Cargo.lock` | `7.4.3` | transitive |  | 7.4.3 (crates.io, lindera-analysis) | version | current |  |
+| `lindera-crf` | `rust/Cargo.lock` | `rust/Cargo.lock` | `7.4.3` | transitive |  | 7.4.3 (crates.io, lindera-crf) | version | current |  |
+| `lindera-dictionary` | `rust/Cargo.lock` | `rust/Cargo.lock` | `7.4.3` | transitive |  | 7.4.3 (crates.io, lindera-dictionary) | version | current |  |
+| `lindera-jieba` | `rust/Cargo.lock` | `rust/Cargo.lock` | `7.4.3` | transitive |  | 7.4.3 (crates.io, lindera-jieba) | version | current |  |
+| `lindera-segmenter` | `rust/Cargo.lock` | `rust/Cargo.lock` | `7.4.3` | transitive |  | 7.4.3 (crates.io, lindera-segmenter) | version | current |  |
+| `lindera` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `7.4.3` | direct, runtime (optional) | `7.0.0` | 7.4.3 (crates.io, lindera) | version | current |  |
+| `links-notation` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.35.1` | direct, development, runtime | `0.35.1` | 0.35.1 (crates.io, links-notation) | version | current |  |
 | `memchr` | `rust/Cargo.lock` | `rust/Cargo.lock` | `2.8.4` | transitive |  | 2.8.4 (crates.io, memchr) | version | current |  |
 | `pest_derive` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `2.9.7` | direct, development | `2.9.6` | 2.9.7 (crates.io, pest_derive) | version | current |  |
 | `pest_generator` | `rust/Cargo.lock` | `rust/Cargo.lock` | `2.9.7` | transitive |  | 2.9.7 (crates.io, pest_generator) | version | current |  |
@@ -456,13 +456,13 @@ they are.
 | `tar` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.4.47` | transitive |  | 0.4.47 (crates.io, tar) | version | current |  |
 | `tree-sitter` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.27.3` | direct, runtime | `0.27` | 0.27.3 (crates.io, tree-sitter) | version | current |  |
 | `unicode-segmentation` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `1.14.0` | direct, runtime | `1.13.3` | 1.14.0 (crates.io, unicode-segmentation) | version | current |  |
-| `ureq-proto` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.7.2` | transitive |  | 0.7.2 (crates.io, ureq-proto) | version | current |  |
+| `ureq-proto` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.7.3` | transitive |  | 0.7.3 (crates.io, ureq-proto) | version | current |  |
 | `ureq` | `rust/Cargo.lock` | `rust/Cargo.lock` | `3.6.0` | transitive |  | 3.6.0 (crates.io, ureq) | version | current |  |
 | `windows-link` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.101.0` | transitive |  | 0.101.0 (crates.io, windows-link) | version | current |  |
 | `windows-sys` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.101.0` | transitive |  | 0.101.0 (crates.io, windows-sys) | version | current |  |
 | `zip` | `rust/Cargo.lock` | `rust/Cargo.lock` | `9.10.1` | transitive |  | 9.10.1 (crates.io, zip) | version | current |  |
 | `zlib-rs` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.6.10` | transitive |  | 0.6.10 (crates.io, zlib-rs) | version | current |  |
-| `links-notation` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock`, `rust/web/Cargo.toml` | `0.34.0` | direct, runtime | `0.34.0` | 0.34.0 (crates.io, links-notation) | version | current |  |
+| `links-notation` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock`, `rust/web/Cargo.toml` | `0.35.1` | direct, runtime | `0.35.1` | 0.35.1 (crates.io, links-notation) | version | current |  |
 | `memchr` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `2.8.4` | transitive |  | 2.8.4 (crates.io, memchr) | version | current |  |
 | `serde_core` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `1.0.230` | transitive |  | 1.0.230 (crates.io, serde_core) | version | current |  |
 | `serde_derive` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `1.0.230` | transitive |  | 1.0.230 (crates.io, serde_derive) | version | current |  |
@@ -471,14 +471,15 @@ they are.
 | `flate2` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml`, `rust/oracles/agda-layout-source-oracle/Cargo.toml`, `rust/oracles/cmake-source-oracle/Cargo.toml`, `rust/oracles/native-source-oracles/Cargo.toml` | `1.1.11` | direct, build, runtime | `1; =1.1.11` | 1.1.11 (crates.io, flate2) | version | current |  |
 | `indexmap` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `2.15.0` | direct, runtime | `=2.15.0` | 2.15.0 (crates.io, indexmap) | version | current |  |
 | `walkdir` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `3.1.1` | direct, development | `3.1.1` | 3.1.1 (crates.io, walkdir) | version | current |  |
-| `tree-sitter-c-sharp` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.25.0` | direct, runtime | `=0.25.0` | 0.25.0 (crates.io, tree-sitter-c-sharp) | version | current |  |
+| `tree-sitter-c-sharp` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.25.1` | direct, runtime | `=0.25.1` | 0.25.1 (crates.io, tree-sitter-c-sharp) | version | current |  |
 | `tree-sitter-erlang` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.23.0` | direct, development | `=0.23.0` | 0.23.0 (crates.io, tree-sitter-erlang) | version | current |  |
-| `tree-sitter-matlab` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `1.3.5` | direct, runtime | `=1.3.5` | 1.3.5 (crates.io, tree-sitter-matlab) | version | current |  |
+| `tree-sitter-matlab` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `1.3.6` | direct, runtime | `=1.3.6` | 1.3.6 (crates.io, tree-sitter-matlab) | version | current |  |
 | `tree-sitter-scala` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.26.15` | direct, runtime | `=0.26.15` | 0.26.15 (crates.io, tree-sitter-scala) | version | current |  |
 | `ts-parser-perl` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `2.1.4` | direct, runtime | `=2.1.4` | 2.1.4 (crates.io, ts-parser-perl) | version | current |  |
-| `thiserror-impl` | `rust/Cargo.lock` | `rust/Cargo.lock` | `2.0.23` | transitive |  | 2.0.23 (crates.io, thiserror-impl) | version | current |  |
-| `thiserror` | `rust/Cargo.lock` | `rust/Cargo.lock` | `2.0.23` | transitive |  | 2.0.23 (crates.io, thiserror) | version | current |  |
+| `thiserror-impl` | `rust/Cargo.lock` | `rust/Cargo.lock` | `2.0.24` | transitive |  | 2.0.24 (crates.io, thiserror-impl) | version | current |  |
+| `thiserror` | `rust/Cargo.lock` | `rust/Cargo.lock` | `2.0.24` | transitive |  | 2.0.24 (crates.io, thiserror) | version | current |  |
 | `uuid` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.30.0` | transitive |  | 1.30.0 (crates.io, uuid) | version | current |  |
+| `tokio` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.55.0` | transitive |  | 1.55.0 (crates.io, tokio) | version | current |  |
 
 ## Experiment manifests
 
@@ -564,13 +565,13 @@ they are.
 | `js/oracles/grammars/proto.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.6.1` |  | derived | current |  |
 | `js/oracles/grammars/scheme.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.25.0` |  | derived | current |  |
 | `js/oracles/grammars/sql.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.3.13` |  | derived | current |  |
-| `js/src/vendor/grammars/php.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.25.2` |  | derived | current |  |
 | `js/oracles/grammars/cmake.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `v0.7.6` |  | derived | current |  |
 | `js/oracles/grammars/erlang.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.23.0` |  | derived | current |  |
-| `js/src/vendor/grammars/csharp.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.25.0` |  | derived | current |  |
-| `js/src/vendor/grammars/matlab.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `1.3.5` |  | derived | current |  |
 | `js/src/vendor/grammars/perl.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `2.1.4` |  | derived | current |  |
 | `js/src/vendor/grammars/scala.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.26.15` |  | derived | current |  |
+| `js/src/vendor/grammars/csharp.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.25.1` |  | derived | current |  |
+| `js/src/vendor/grammars/matlab.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `1.3.6` |  | derived | current |  |
+| `js/src/vendor/grammars/php.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.26.0` |  | derived | current |  |
 
 ## Generators
 
@@ -841,7 +842,6 @@ they are.
 
 | Item | Scope | Declared in | Pinned | Role | Requirement | Current stable release | Comparison | Status | Reason |
 |---|---|---|---|---|---|---|---|---|---|
-| `@secretlint/secretlint-rule-preset-recommend` |  | `.github/workflows/js.yml`, `.github/workflows/rust.yml` | `latest` |  |  |  | floating | current |  |
 | `cargo-llvm-cov` |  | `.github/workflows/rust.yml` | `latest` |  |  |  | floating | current |  |
 | `node` |  | `.github/workflows/ci.yml`, `.github/workflows/js.yml` | `22` |  |  | 22 (nodejs/Release schedule, oldest maintained LTS line (maintained: 22, 24, 26)) | floor | current |  |
 | `npm` |  | `.github/workflows/js.yml` | `12` |  |  | 12.2.3 (npm registry, npm latest) | major | current |  |
@@ -877,7 +877,7 @@ they are.
 | `actions/setup-node` | `.github/workflows/ci.yml`, `.github/workflows/dependency-refresh.yml`, `.github/workflows/js.yml`, `.github/workflows/rust.yml` | `v7` | v7.2.0 (GitHub release, actions/setup-node) | major | current |  |
 | `actions/upload-artifact` | `.github/workflows/ci.yml`, `.github/workflows/dependency-refresh.yml`, `.github/workflows/js.yml`, `.github/workflows/rust.yml` | `v7` | v7.0.2 (GitHub release, actions/upload-artifact) | major | current |  |
 | `actions/upload-pages-artifact` | `.github/workflows/rust.yml` | `v5` | v5.0.1 (GitHub release, actions/upload-pages-artifact) | major | current |  |
-| `codecov/codecov-action` | `.github/workflows/rust.yml` | `v7` | v7.1.1 (GitHub release, codecov/codecov-action) | major | current |  |
+| `codecov/codecov-action` | `.github/workflows/rust.yml` | `v7` | v7.2.0 (GitHub release, codecov/codecov-action) | major | current |  |
 | `docker/build-push-action` | `.github/workflows/rust.yml` | `v7` | v7.4.0 (GitHub release, docker/build-push-action) | major | current |  |
 | `docker/login-action` | `.github/workflows/rust.yml` | `v4` | v4.8.0 (GitHub release, docker/login-action) | major | current |  |
 | `docker/metadata-action` | `.github/workflows/rust.yml` | `v6` | v6.2.0 (GitHub release, docker/metadata-action) | major | current |  |
@@ -887,9 +887,9 @@ they are.
 | `ocaml/setup-ocaml` | `.github/workflows/ci.yml` | `v3` | v3.9.1 (GitHub release, ocaml/setup-ocaml) | major | current |  |
 | `peter-evans/create-pull-request` | `.github/workflows/rust.yml` | `v8` | v8.1.4 (GitHub release, peter-evans/create-pull-request) | major | current |  |
 | `taiki-e/install-action` | `.github/workflows/rust.yml` | `cargo-llvm-cov` |  | floating | current |  |
-| `taiki-e/install-action` | `.github/workflows/rust.yml` | `v2` | v2.91.7 (GitHub release, taiki-e/install-action) | major | current |  |
-| `dtolnay/rust-toolchain` | `.github/workflows/ci.yml`, `.github/workflows/rust.yml` | `1.99.1` | 1.100.1 (GitHub release, rust-lang/rust) | version | behind | Held by the native assertion profile, which covers Rust >=1.90.0 <1.100.0. The GitHub release list identifies 1.99.1 as its newest stable toolchain. |
-| `dtolnay/rust-toolchain` | `.github/workflows/ci.yml`, `.github/workflows/dependency-refresh.yml` | `1.100.1` | 1.100.1 (GitHub release, rust-lang/rust) | version | current |  |
+| `taiki-e/install-action` | `.github/workflows/rust.yml` | `v2` | v2.91.10 (GitHub release, taiki-e/install-action) | major | current |  |
+| `dtolnay/rust-toolchain` | `.github/workflows/ci.yml`, `.github/workflows/rust.yml` | `1.99.1` | 1.101.0 (GitHub release, rust-lang/rust) | version | behind | Held by the native assertion profile, which covers Rust >=1.90.0 <1.100.0. The GitHub release list identifies 1.99.1 as its newest stable toolchain. |
+| `dtolnay/rust-toolchain` | `.github/workflows/ci.yml`, `.github/workflows/dependency-refresh.yml` | `1.101.0` | 1.101.0 (GitHub release, rust-lang/rust) | version | current |  |
 
 ## Build images
 
@@ -1013,6 +1013,7 @@ they are.
 | `src/data/pdf-font-encodings.lino` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
 | `src/data/pest-built-ins.lino` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
 | `src/data/self-description.lino` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
+| `src/data/concept-syntax.lino` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
 
 ## Behind the current stable release
 
@@ -1050,6 +1051,6 @@ they are.
 - `bitflags` `1.3.2` → `2.13.2` (`rust/Cargo.lock`): Held by the requirement of `kanaria` 0.2.0 (`^1.2.1`), which does not admit 2.13.2; it moves when that dependent does. Delivered at its newest compatible release `1.3.2`, held by `crate rust/Cargo.lock kanaria@0.2.0` (`^1.2.1`).
 - `object` `0.39.1` → `0.41.1` (`rust/Cargo.lock`): Held by the requirement of `ar_archive_writer` 0.5.5 (`^0.39`), which does not admit 0.41.1; it moves when that dependent does. Delivered at its newest compatible release `0.39.1`, held by `crate rust/Cargo.lock ar_archive_writer@0.5.5` (`^0.39`).
 - `platform-mem` `0.4.0` → `0.9.0` (`rust/Cargo.lock`): Held by the requirement of `doublets` 0.21.0 (`^0.4.0`), which does not admit 0.9.0; it moves when that dependent does. Delivered at its newest compatible release `0.4.0`, held by `crate rust/Cargo.lock doublets@0.21.0` (`^0.4.0`).
-- `dtolnay/rust-toolchain` `1.99.1` → `1.100.1` (`.github/workflows/ci.yml`, `.github/workflows/rust.yml`): Held by the native assertion profile, which covers Rust >=1.90.0 <1.100.0. The GitHub release list identifies 1.99.1 as its newest stable toolchain. Delivered at its newest compatible release `1.99.1`, held by `toolchain rust/src/data/declaration-dependency-rules.lino@profile` (`>=1.90.0 <1.100.0`).
+- `dtolnay/rust-toolchain` `1.99.1` → `1.101.0` (`.github/workflows/ci.yml`, `.github/workflows/rust.yml`): Held by the native assertion profile, which covers Rust >=1.90.0 <1.100.0. The GitHub release list identifies 1.99.1 as its newest stable toolchain. Delivered at its newest compatible release `1.99.1`, held by `toolchain rust/src/data/declaration-dependency-rules.lino@profile` (`>=1.90.0 <1.100.0`).
 - `allocator-api2` `0.2.22` → `0.4.0` (`rust/Cargo.lock`): Held by the requirement of `hashbrown` 0.15.5 (`^0.2.9`), `hashbrown` 0.17.2 (`^0.2.9`), which does not admit 0.4.0; it moves when that dependent does. Delivered at its newest compatible release `0.2.22`, held by `crate rust/Cargo.lock hashbrown@0.15.5` (`^0.2.9`), `crate rust/Cargo.lock hashbrown@0.17.2` (`^0.2.9`).
 - `node` `24.24.0` → `26.15.1` (`.github/workflows/ci.yml`, `.github/workflows/rust.yml`): The complete test jobs share an exact Node version, and the recorded JavaScript assertions only cover >=22.15.0 <23.0.0 || >=24.0.0 <25.0.0. Delivered at its newest compatible release `24.24.0`, held by `toolchain js/src/translation/data/ascii-text-predicate-rules.lino@profile` (`>=22.15.0 <23.0.0 \|\| >=24.0.0 <25.0.0`).

@@ -1205,6 +1205,8 @@ export class LinkNetwork {
     children?: Array<LinkId | number>,
     metadata?: { named?: boolean; span?: SourceSpan; flags?: LinkFlags },
   ): LinkId;
+  reconstructConcept(concept: string, language: string): string | undefined;
+  seedStatehoodWorkedExample(): { proposition: LinkId; subject: LinkId; object: LinkId };
   insertConceptExpression(concept: string, language: string, text: string): LinkId;
   /** Assigns a concept record (by record, identity or former name) and returns its concept link. */
   insertConceptRecord(nameOrRecord: string | ConceptRecord): LinkId;
@@ -1975,6 +1977,9 @@ export function createDiscoveredConceptLinks(
   sources: readonly GlobalConceptSource[], options?: GlobalConceptOptions,
 ): DiscoveredConceptLinks;
 export function readDiscoveredConceptLinks(network: LinkNetwork, root: LinkIdValue): DiscoveredConceptGraph;
+
+/** Resolve ordered language and spelling pairs for each declared concept. */
+export function resolveConceptSyntax(source: string): Map<string, readonly (readonly [string, string])[]>;
 
 export interface ConceptViews {
   network: LinkNetwork;

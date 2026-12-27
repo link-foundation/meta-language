@@ -1276,6 +1276,32 @@ identity and definition where the views intersect, while allowing concepts to
 belong to only one view. A taxonomy root can also carry an explicit archived
 type model. Execution records follow all assertions; native records require CI.
 
+### Compound concept syntax
+
+Both engines read the same Links Notation document from
+`src/data/concept-syntax.lino` in each package. Each anonymous row of
+`languages` lists a canonical name followed by its aliases. A spelling
+declares one row per canonical language. A `literal` contributes the same
+text in every language. A `sequence` lists concept references in output
+order. Its leaves supply all spaces and punctuation. The statehood example
+references the subject, relation, object and full stop. Changing the English
+subject once changes both English spellings of every referring sentence.
+
+`resolveConceptSyntax` and `resolve_concept_syntax` index the named declarations
+then walk the graph once for all languages. Forward references are valid.
+Every occurrence contributes its target's text, including repeated references
+to a completed sequence. Unknown references and cycles report the path from
+the current root with zero-based positions. Duplicate names, ambiguous
+language labels and incomplete mappings fail before the caller receives any
+results. Documents support up to 100,000 row operands and 100,000 output pairs,
+with separate 128 MiB limits on input and expanded UTF-8 text including labels.
+
+Both resolvers return concepts in declaration order and pairs in language and
+alias order. The worked example materializes the original twelve mappings for
+the three concept identities. Seeding and sentence recognition use these same
+mappings. Consumers can insert the returned pairs into a link network without
+knowing which concepts refer to one another.
+
 ### Links as fundamental entities and relationships
 
 Concepts, entities, relationships, roots and definitions are all links or
@@ -2970,6 +2996,11 @@ Temporary acquisition retries recognized transport failures, timeouts and HTTP
 millisecond backoffs. Each attempt keeps its finite timeout and existing worker
 limit. Checksum, size, HTTPS and storage failures remain fatal; partial response
 bytes never become an authenticated cache or materialized asset.
+After transient failures exhaust a pinned raw GitHub download from this
+repository, the cache can read the same commit and path from local Git.
+If the object is absent, the GitHub contents API supplies the same pinned
+bytes under the same retry, size and checksum controls. Neither route
+requires extending a shallow checkout.
 Before acquisition or cache replay, Git-backed materialization checks every
 selected destination against the actual worktree's ignore rules and tracked
 index. Nested project roots and outside-worktree caches retain this requirement;
@@ -3281,8 +3312,8 @@ Skipped execution produces no translation evidence. Normal CI continues scoped
 JavaScript and Rust checks, grammar generation, candidate packaging and
 downstream validation. The complete acceptance path remains available on opt-in.
 Pre-merge and release-delivery evidence use Rust 1.99.1, within the frozen
-compiler range `>=1.90.0 <1.100.0`. The post-merge report uses Rust 1.100.1.
-Complete JavaScript and Rust test jobs share the exact Node 24.22.3 release
+compiler range `>=1.90.0 <1.100.0`. The post-merge report uses Rust 1.101.0.
+Complete JavaScript and Rust test jobs share the exact Node 24.24.0 release
 within the frozen JavaScript oracle range `>=22.15.0 <23 || >=24 <25`.
 Live dependency and publication checks use the current audited Node release.
 
@@ -3952,7 +3983,11 @@ eight-cell successors for Windows remaining tests, Ubuntu grammar and translatio
 tests, and Ubuntu instrumented grammar and translation coverage. Fresh Merge similarly
 subdivides its original eight partitions into sixteen after a twenty-minute job
 timeout. Both expansions preserve the exact union of every old hash partition,
-all original filters and deadlines. After CI39113660901's macOS grammar test
+all original filters and deadlines. After [shard six reached the deadline](../parity/fixtures/fresh-merge-deadline-2026-12-27.lino),
+Fresh Merge assigns its first four long-running tests to sibling shard fourteen.
+The runner and receipt verifier enforce the same assignments within the
+original partition. Unmeasured tests retain their hash assignments.
+After CI39113660901's macOS grammar test
 partition exceeded its fifteen-minute job deadline, that profile also uses
 eight physical cells. Its exact timeout annotation and source identity are
 retained in

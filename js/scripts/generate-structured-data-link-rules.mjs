@@ -1,5 +1,6 @@
 // Translate the shared decisions automatically; recorded emitter decorators
 // adapt the generated functions to the native borrowed-string library boundary.
+import { applyReviewedNativeSourceStyle } from './reviewed-native-source-styles.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { parseJavaScript } from '../src/translation/javascript.js';
@@ -51,9 +52,9 @@ if (process.argv.includes('--update-styles')) {
 const decorated = DecoratorSet.fromLino(readFileSync(styleFile, 'utf8')).decorate('emitter', { format: 'Rust', source: raw }).source;
 const formatted = spawnSync('rustfmt', ['--edition', '2024', '--emit', 'stdout'], { input: decorated, encoding: 'utf8', maxBuffer: 1024 * 1024 });
 if (formatted.error || formatted.status !== 0) throw formatted.error ?? new Error(formatted.stderr);
-const generated = '// Generated automatically from js/src/structured-data-link-rules.js.\n'
+const generated = applyReviewedNativeSourceStyle('rust/src/structured_data_link_rules.rs', '// Generated automatically from js/src/structured-data-link-rules.js.\n'
   + '// Emitter styles are recorded in parity/self-translation/structured-data-link-rules-decorators.lino.\n'
-  + '// Do not edit by hand.\n' + formatted.stdout;
+  + '// Do not edit by hand.\n' + formatted.stdout);
 const output = new URL('../../rust/src/structured_data_link_rules.rs', import.meta.url);
 if (process.argv.includes('--check')) {
   if (readFileSync(output, 'utf8') !== generated) throw new Error('structured data link decisions are stale');

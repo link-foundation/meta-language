@@ -693,8 +693,8 @@ pub fn read_callable_eager_effects(
                     let kind = self::callable_emission_text(
                         texts, starts, counts, labels, targets, node, "k",
                     );
-                    if (self::accept_callable_creation_effect_traversal(&(kind))) {
-                        if (self::require_callable_output_effect(
+                    (self::accept_callable_creation_effect_traversal(&(kind)))
+                        && if (self::require_callable_output_effect(
                             &(kind),
                             &(self::callable_emission_text(
                                 texts,
@@ -789,9 +789,6 @@ pub fn read_callable_eager_effects(
                                     }
                             }
                         }
-                    } else {
-                        false
-                    }
                 }
             }
         }

@@ -29,6 +29,8 @@ const integratedSources = {
   ],
   translationPause: [
     ...mainNamingSources,
+    'js/scripts/generate-shared-numeric-function-rules.mjs',
+    'js/scripts/boolean-value-source-history.mjs',
     'experiments/grammar-context-source-metadata/generate.mjs',
     'js/scripts/array-relative-element-history.mjs',
     'js/scripts/grammar-context-metadata-history.mjs',

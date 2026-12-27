@@ -264,6 +264,16 @@ fn sync_js_package_version(new_version: &str) -> Result<Vec<PathBuf>, String> {
         println!("{}", stdout.trim());
     }
 
+    // The release commit must carry the fingerprints for the bumped manifests.
+    let status = Command::new("bash")
+        .arg("scripts/prepare-release-fixtures.sh")
+        .current_dir(&js_root)
+        .status()
+        .map_err(|error| format!("Could not prepare release fixtures: {error}"))?;
+    if !status.success() {
+        return Err(format!("Release fixture verification failed: {status}"));
+    }
+
     let mut changed_files = vec![package_json];
     if package_lock.exists() {
         changed_files.push(package_lock);

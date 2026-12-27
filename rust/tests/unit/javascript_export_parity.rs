@@ -717,6 +717,7 @@ const EXPORTS: &[(&str, &str, &str)] = &[
     ("renderRuleFieldLinks", "render_rule_fields", "function"),
     ("renderRuleLink", "render_rule_link", "function"),
     ("renderSyntaxTree", "SyntaxTree::render", "method"),
+    ("resolveConceptSyntax", "resolve_concept_syntax", "function"),
     ("restoreSourceNames", "restore_source_names", "function"),
     ("runApiStyleFixture", "run_api_style_fixture", "function"),
     ("runGrammarCommand", "run_grammar_command", "function"),

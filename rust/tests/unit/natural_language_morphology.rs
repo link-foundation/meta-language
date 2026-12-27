@@ -150,10 +150,11 @@ fn catalog_words_have_dictionary_readings() {
                 .any(|reading| reading.lemma == lemma
                     && reading.upos == upos
                     && reading.source == "dictionary"
-                    && feature.as_ref().map_or_else(
-                        || reading.features.is_empty(),
-                        |feature| reading.features.contains(feature)
-                    )),
+                    && feature
+                        .as_ref()
+                        .map_or(reading.features.is_empty(), |feature| {
+                            reading.features.contains(feature)
+                        })),
             "{language}"
         );
     }

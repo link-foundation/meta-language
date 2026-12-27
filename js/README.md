@@ -134,6 +134,30 @@ with UTF-8 HTML or Markdown, PDF or DOCX. PDF and DOCX have format-specific
 text rules. For compressed text, inspect `span.origin` for the stream or part
 name and decoded byte interval. The source interval covers the encoded payload.
 
+### Compose a sentence from concepts
+
+Bind language aliases once. The sequence joins spellings verbatim, so the
+punctuation belongs to the final literal.
+
+```js
+import { LinkNetwork, resolveConceptSyntax } from 'meta-language';
+
+const syntax = resolveConceptSyntax(`languages:
+  English en
+sentence:
+  sequence greeting punctuation
+greeting:
+  English Hello
+punctuation:
+  literal "!"
+`);
+const network = new LinkNetwork();
+for (const [alias, text] of syntax.get('sentence')) {
+  network.insertConceptExpression('sentence', alias, text);
+}
+console.log(network.reconstructConcept('sentence', 'en')); // Hello!
+```
+
 ### Analyze and inflect words
 
 ```js

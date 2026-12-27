@@ -149,6 +149,8 @@ export const ISSUE_195_SOURCES = Object.freeze({
   runtimeGrammarAvailability: 'https://github.com/link-foundation/meta-language/issues/244',
   visibleText: 'https://github.com/link-foundation/meta-language/issues/238',
   naturalLanguageValues: 'https://github.com/link-foundation/meta-language/issues/242',
+  conceptSyntax: 'https://github.com/link-foundation/meta-language/issues/279',
+  conceptSyntaxDelivery: 'https://github.com/link-foundation/meta-language/issues/279#issuecomment-8079139872',
   documentText: 'https://github.com/link-foundation/meta-language/issues/239',
 });
 
@@ -1399,6 +1401,7 @@ export async function buildIssue195Manifest(root) {
     ...buildRuntimeGrammarAvailabilityRequirements(fixtureCatalog),
     ...buildDocumentTextRequirements(fixtureCatalog),
     ...buildVisibleTextRequirements(fixtureCatalog),
+    ...buildConceptSyntaxRequirements(fixtureCatalog),
     ...buildValueRequirements(fixtureCatalog),
   ];
   const consumersByRow = downstreamByRow(parseConsumerMatrix(consumerMatrixText));
@@ -1469,6 +1472,34 @@ function buildValueRequirements(fixtureCatalog) {
       implementationEntryPoints: {
         javascript: ['js/src/natural-language.js', 'js/src/natural-language-values.js'],
         rust: ['rust/src/natural_language.rs', 'rust/src/natural_language_values.rs'],
+      },
+      verifications: runtimes.map(runtime => verification({
+        requirementId: id, runtime, suffix: 'behavior', fixtureIds: [fixtureId], assertions: [group],
+      })),
+    });
+  });
+}
+
+function buildConceptSyntaxRequirements(fixtureCatalog) {
+  const runtimes = ['javascript', 'rust'];
+  return Object.entries({
+    propagation: 'Propagate an edited subject through both English aliases and nested sentences, preserving Russian, repeated references and unrelated sentences. Apply edits to the relation, object and punctuation only where referenced.',
+    compatibility: 'Preserve all twelve worked-example spellings and their order in the resolved mappings and reconstruct each seeded spelling.',
+    references: 'Report the complete path with zero-based occurrence positions for both missing and cyclic references.',
+    validation: 'Reject duplicate identities, ambiguous language aliases, incomplete or malformed spellings and unresolved unused definitions.',
+  }).map(([group, expectedBehavior]) => {
+    const id = 'I195-CONCEPT-SYNTAX-' + group.toUpperCase();
+    const fixtureId = 'concept-syntax:' + group;
+    fixtureCatalog[fixtureId] = pinnedFixture('parity/fixtures/concept-syntax.lino', group);
+    return requirement({
+      id, area: 'concept-syntax', expectedBehavior,
+      source: group === 'validation' ? ISSUE_195_SOURCES.conceptSyntaxDelivery : ISSUE_195_SOURCES.conceptSyntax,
+      scope: { language: 'Links Notation', version: '1', edition: 'Compound concept syntax',
+        aliases: ['English', 'en', 'Russian', 'ru'], extensions: ['.lino'], construct: group },
+      requiredRuntimes: runtimes,
+      implementationEntryPoints: {
+        javascript: ['js/src/concept-syntax.js', 'js/src/concept-ontology.js', 'js/src/data/concept-syntax.lino'],
+        rust: ['rust/src/concept_ontology/syntax.rs', 'rust/src/concept_ontology.rs', 'rust/src/data/concept-syntax.lino'],
       },
       verifications: runtimes.map(runtime => verification({
         requirementId: id, runtime, suffix: 'behavior', fixtureIds: [fixtureId], assertions: [group],

@@ -608,6 +608,16 @@ test('fresh merge keeps build artifacts out of its cache and optimizes the uncha
   assert.doesNotMatch(cache.text, /(?:^|\n)\s*(?:rust\/)?target(?:\/|\s|$)/u, 'large build artifacts do not consume the cache-save deadline');
   assert.match(job.header, /timeout-minutes: 20/u);
   const script = read('rust/scripts/simulate-fresh-merge.sh');
+  const diagnostic = script.match(/^if \[ "\$\{status\}" -ne 0 \]; then\n[^\n]+\nfi$/mu)?.[0];
+  assert.ok(diagnostic);
+  for (const status of ['0', '1']) {
+    const result = spawnSync('bash', ['-eu', '-c', diagnostic], {
+      encoding: 'utf8', env: {status, HEAD_SHA: 'abc', BASE_SHA: 'def', BASE_REF: 'main'},
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, status === '0' ? '' :
+      '::error::Checks failed on the simulated merge of abc with base def. See the failed command above.\n');
+  }
   assert.match(script, /with-cache-cleanup\.mjs --event test -- cargo test --no-fail-fast --all-features/u);
   assert.match(script, /profile\.test\.package\.meta-language\.opt-level=3/u);
   assert.match(script, /profile\.test\.package\.meta-language\.debug-assertions=true/u);

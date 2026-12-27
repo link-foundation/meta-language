@@ -38,10 +38,10 @@ pub fn accept_shared_numeric_binary(operation: &str, domain: &str, semantics: &s
         domain == "float" && semantics == "ieee"
     } else if operation == "eq" || operation == "ne" {
         (domain == "float" || domain == "bool") && semantics.is_empty()
-    } else if operation == "lt" || operation == "le" || operation == "gt" || operation == "ge" {
-        domain == "float" && semantics.is_empty()
     } else {
-        false
+        (operation == "lt" || operation == "le" || operation == "gt" || operation == "ge")
+            && domain == "float"
+            && semantics.is_empty()
     }
 }
 

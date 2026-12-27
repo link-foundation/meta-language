@@ -26,6 +26,7 @@ import { Parser } from 'links-notation';
 
 import { areSynonyms, baseForms, PARTS_OF_SPEECH, partsOfSpeech, synsetsOf } from './english-vocabulary.mjs';
 import { readProjectData, resolveProjectDataPath } from './project-data.mjs';
+import { resolveConceptSyntax } from '../src/concept-syntax.js';
 import { readStructuredDataLino } from '../src/structured-data-links.js';
 import { readNamingSourceBindings } from './naming-source-bindings.mjs';
 
@@ -420,6 +421,14 @@ const nativeRuleConcepts = (text) => [...text.matchAll(/^\(rule ([a-z0-9_]+) [^\
  * names) and only its words are checked.
  */
 const BASE_NAME_INVENTORIES = Object.freeze([
+  {
+    inventory: 'concept syntax',
+    files: ['js/src/concept-syntax.js', 'rust/src/concept_ontology/syntax.rs'],
+    extract: (text) => captures(text,
+      /^(?:export function|pub fn) (resolveConceptSyntax|resolve_concept_syntax)\b/gmu)
+      .map((name) => name.replace(/([a-z])([A-Z])/gu, '$1-$2').replaceAll('_', '-').toLowerCase()),
+    recordOf: (name) => 'ontology.' + name,
+  },
   {
     inventory: 'natural language values',
     files: ['js/src/natural-language-values.js', 'rust/src/natural_language_values.rs'],
@@ -1414,14 +1423,13 @@ const BASE_NAME_INVENTORIES = Object.freeze([
     inventory: 'worked example concepts',
     files: ['rust/src/concept_ontology.rs'],
     extract: (text) => captures(text, /insert_typed_point\(\s*"([^"]+)",\s*LinkType::Concept/gu),
-    describe: (text) =>
+    describe: (text, file, root) =>
       [...text.matchAll(new RegExp(String.raw`insert_typed_point\(\s*"(statehood)",\s*LinkType::Concept,\s*Some\(${RUST_STRING}\)`, 'gu'))].map(
         ([, name, definition]) => ({
           name,
           definition: rustString(definition),
-          sourceAliases: [...block(text, 'const STATEHOOD_PROPOSITION_SYNTAX', '\n];').matchAll(/\(\s*"([^"]+)",\s*"([^"]+)"\s*\)/gu)].map(
-            ([, source, alias]) => ({ source, name: alias }),
-          ),
+          sourceAliases: resolveConceptSyntax(inventoryText(root, 'rust/src/data/concept-syntax.lino')).get(name)
+            .map(([source, alias]) => ({ source, name: alias })),
         }),
       ),
   },
@@ -61785,7 +61793,7 @@ export function extractSourceDescriptions(root, inventories = NAME_INVENTORIES) 
     if (!describe) continue;
     for (const file of files) {
       const text = inventoryText(root, file);
-      for (const entry of describe(text, file)) descriptions.push({ inventory, file, ...entry, record: recordOf(entry.name) });
+      for (const entry of describe(text, file, root)) descriptions.push({ inventory, file, ...entry, record: recordOf(entry.name) });
     }
   }
   return descriptions;

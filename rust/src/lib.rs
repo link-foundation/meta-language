@@ -106,9 +106,9 @@ pub use concept_distinctions::{
     grammar_precedence_concepts, source_meanings_in,
 };
 pub use concept_ontology::{
-    ConceptOntologyImportReport, ConceptOntologySeedReport, ConceptRecordSeedReport, ConceptViews,
-    FORMER_CONCEPT_ID_VOCABULARY, FORMER_CONCEPT_IDS, create_concept_views, current_concept_id,
-    read_concept_ontology, read_concept_taxonomy,
+    ConceptOntologyImportReport, ConceptOntologySeedReport, ConceptRecordSeedReport, ConceptSyntax,
+    ConceptViews, FORMER_CONCEPT_ID_VOCABULARY, FORMER_CONCEPT_IDS, create_concept_views,
+    current_concept_id, read_concept_ontology, read_concept_taxonomy, resolve_concept_syntax,
 };
 pub use concept_records::{
     ConceptDistinction, ConceptRecord, ConceptRole, SourceAlias, concept_record, concept_records,

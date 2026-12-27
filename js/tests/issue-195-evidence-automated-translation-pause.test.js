@@ -41,6 +41,18 @@ test('native CI uses the covered toolchain for test harnesses, grammar artifacts
     /native-transport\/runner\/run\.mjs --native$/mu);
 });
 
+test('native tests still use the configured partitions after failed grammar provisioning', () => {
+  const provision = step(rust.test, 'Provision the pinned external grammar test inputs');
+  const configure = step(rust.test, 'Configure actual native test partitions');
+  const run = step(rust.test, 'Run tests');
+  assert.ok(rust.test.steps.indexOf(provision) < rust.test.steps.indexOf(configure));
+  assert.ok(rust.test.steps.indexOf(configure) < rust.test.steps.indexOf(run));
+  assert.equal(configure.afterFailure, true);
+  assert.ok(configure.text.includes('id: native-partitions\n'));
+  assert.ok(run.text.includes("if: ${{ !cancelled() && steps.native-partitions.outcome == 'success' }}\n"));
+  for (const entry of [provision, configure, run]) assert.doesNotMatch(entry.text, /continue-on-error/u);
+});
+
 test('native job-scoped cache assertions cover the toolchain-specific target keys', () => {
   const oracle = read('rust/tests/unit/ci-cd/workflow_release.rs');
   const cacheTest = oracle.split('fn cargo_cache_keys_are_scoped_by_job() {')[1].split('\n#[test]')[0];
@@ -131,6 +143,15 @@ test('Linux scheduling preserves every native platform definition and all strict
       .replace('node-version: 24.22.0', node)
       .replace('--out issue-195-artifacts/platform/report.lino', '--dependency-upgrade\n          --out issue-195-artifacts/platform/report.lino')
       .replace("github.event_name != 'pull_request'", "github.event_name == 'push' && github.ref == 'refs/heads/main'");
+    // A failed download must never turn a physical partition into an unfiltered Cargo invocation.
+    if (entry.name === 'Configure actual native test partitions') {
+      return { ...entry, afterFailure: true, text: entry.text.replace('        working-directory:',
+        '        id: native-partitions\n        if: ${{ !cancelled() }}\n        working-directory:') };
+    }
+    if (entry.name === 'Run tests') {
+      return { ...entry, text: entry.text.replace('if: ${{ !cancelled() }}',
+        "if: ${{ !cancelled() && steps.native-partitions.outcome == 'success' }}") };
+    }
     return { ...entry, text: update(entry.text), run: update(entry.run) };
   });
   assert.deepEqual(rust.test.steps, refreshed(savedRust.steps,
@@ -452,6 +473,8 @@ test('strict commands and native selectors remain available without claiming pau
           assert.ok(guarded.trimEnd().endsWith('\n' + oldStep.run.slice(2).trimEnd()));
         } else {
           const updated = oldStep.run.trim().replaceAll('1.99.0', '1.99.1')
+            // Secretlint 14 and later include this preset under the same rule ID.
+            .replace('-p secretlint -p @secretlint/secretlint-rule-preset-recommend secretlint', '-p secretlint secretlint')
             .replace('leanprover/lean4:v4.34.1', 'leanprover/lean4:v4.37.1')
             .replace('rocq-core=9.3.0', 'rocq-core=9.3.1')
             .replace('--partitions 6 ', '--partitions 10 ')

@@ -177,7 +177,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Run secretlint
-        run: npx --yes -p secretlint -p @secretlint/secretlint-rule-preset-recommend secretlint --secretlintignore .gitignore "**/*"
+        run: npx --yes -p secretlint secretlint --secretlintignore .gitignore "**/*"
 
       - name: Clean regenerable caches
         if: ${{ !cancelled() && hashFiles('scripts/clean-caches.mjs') != '' }}
@@ -826,6 +826,8 @@ jobs:
       # Tests and doc tests run through the cleanup wrapper; examples are
       # only checked, not linked, so the target stays small.
       - name: Configure actual native test partitions
+        id: native-partitions
+        if: ${{ !cancelled() }}
         working-directory: ${{ github.workspace }}
         run: node js/scripts/rust-test-shards.mjs --configure
 
@@ -855,7 +857,7 @@ jobs:
           NODE
 
       - name: Run tests
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.native-partitions.outcome == 'success' }}
         shell: bash
         env:
           SUITE_FILTERS: ${{ matrix.filters }}
@@ -1480,6 +1482,11 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Setup Node.js for release verification
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.1
+
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
@@ -1677,6 +1684,11 @@ jobs:
         with:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js for release verification
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.1
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable

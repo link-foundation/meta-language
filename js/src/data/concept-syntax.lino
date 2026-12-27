@@ -1,0 +1,16 @@
+languages:
+  English en
+  Russian ru
+statehood:
+  sequence Q782 "is a" Q35657 "full stop"
+Q782:
+  English Hawaii
+  Russian Гавайи
+"is a":
+  English " is a "
+  Russian " это "
+Q35657:
+  English state
+  Russian штат
+"full stop":
+  literal "."

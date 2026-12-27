@@ -17,13 +17,7 @@ pub fn read_program_container_kind(term: &str) -> String {
 /// Read the corresponding decision of the shared typed program links schema.
 #[must_use]
 pub fn accept_program_container_fields(kind: &str, has_fields: bool) -> bool {
-    if kind == "record" {
-        true
-    } else if kind == "array" || kind == "map" {
-        !has_fields
-    } else {
-        false
-    }
+    kind == "record" || ((kind == "array" || kind == "map") && !has_fields)
 }
 
 /// Read the corresponding decision of the shared typed program links schema.
@@ -353,10 +347,9 @@ pub fn accept_program_expression_field(kind: &str, field: &str) -> bool {
             || field == "span"
     } else if kind == "collectionSize" {
         ((field == "k" || field == "object") || field == "type") || field == "span"
-    } else if kind == "truthy" {
-        ((field == "k" || (field == "arg")) || field == "type") || field == "span"
     } else {
-        false
+        kind == "truthy"
+            && (((field == "k" || (field == "arg")) || field == "type") || field == "span")
     }
 }
 
@@ -563,11 +556,11 @@ pub fn accept_program_expression_operation(kind: &str, operation: &str) -> bool 
         operation == "get" || operation == "has"
     } else if kind == "collectionItems" {
         (operation == "keys" || operation == "values") || operation == "entries"
-    } else if kind == "optionalPredicate" {
-        ((operation == "isInteger" || operation == "isSafeInteger") || operation == "isFinite")
-            || operation == "isNaN"
     } else {
-        false
+        kind == "optionalPredicate"
+            && (((operation == "isInteger" || operation == "isSafeInteger")
+                || operation == "isFinite")
+                || operation == "isNaN")
     }
 }
 

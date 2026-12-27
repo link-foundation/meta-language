@@ -7,6 +7,7 @@ import { formatProductRuleSource } from './product-rule-style-corrections.mjs';
 const reviews = [
   new URL('../../parity/self-translation/native-source-style-review-137557959068.lino', import.meta.url),
   new URL('../../parity/self-translation/native-source-style-review-137903731323.lino', import.meta.url),
+  new URL('../../parity/self-translation/native-source-style-review-160872127373.lino', import.meta.url),
 ];
 let modules;
 

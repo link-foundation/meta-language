@@ -1,27 +1,16 @@
 // Worked-example concepts shared with Rust's `concept_ontology.rs`.
+import { readFileSync } from 'node:fs';
+import { resolveConceptSyntax } from './concept-syntax.js';
 import { LinkType } from './primitives.js';
 export { createConceptViews, readConceptOntology, readConceptTaxonomy } from './concept-views.js';
 
-export const STATEHOOD_PROPOSITION_SYNTAX = Object.freeze([
-  ['English', 'Hawaii is a state.'],
-  ['en', 'Hawaii is a state.'],
-  ['Russian', 'Гавайи это штат.'],
-  ['ru', 'Гавайи это штат.'],
-]);
+const workedExample = resolveConceptSyntax(
+  readFileSync(new URL('./data/concept-syntax.lino', import.meta.url), 'utf8'),
+);
 
-export const HAWAII_ENTITY_SYNTAX = Object.freeze([
-  ['English', 'Hawaii'],
-  ['en', 'Hawaii'],
-  ['Russian', 'Гавайи'],
-  ['ru', 'Гавайи'],
-]);
-
-export const UNITED_STATES_STATE_SYNTAX = Object.freeze([
-  ['English', 'state'],
-  ['en', 'state'],
-  ['Russian', 'штат'],
-  ['ru', 'штат'],
-]);
+export const STATEHOOD_PROPOSITION_SYNTAX = workedExample.get('statehood');
+export const HAWAII_ENTITY_SYNTAX = workedExample.get('Q782');
+export const UNITED_STATES_STATE_SYNTAX = workedExample.get('Q35657');
 
 /**
  * Seeds the statehood proposition connecting Hawaii (Q782) to U.S. state

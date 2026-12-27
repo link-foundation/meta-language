@@ -393,6 +393,18 @@ export function buildDiagnosticOrderFixtures(root=repository,{archive}={}) {
       release:{version:'3.2.0',lock:'3d23405367e27c6370c8b0b5e4a1434dfebec49f9feada51af187a2d41cdf011',
         manifest:'fd6d614d2d850aea356fab376dcee9a9babb5d0c19197cf7a0d34797d24d617a'},
     },
+    {
+      before:{lock:'6ae02a14192fb4ea2e2e0a4cb69b832922d5a5b09f886510aee32ceed9a6a7f9',
+        manifest:'70b19e6fa6d60becad47d2d3a7c1abfbf6bb32bd2479aa0fafc262cdc4c96f4f'},
+      release:{version:'3.3.0',lock:'62eb00e43a21a9ab87bd255b572945d36dec7892867852cb2311bef5eef467ba',
+        manifest:'9f523f5ced8e0c53e17c450fc4a6f35c5fc30a4b0ad77a4ef8c459fa15ceff52'},
+    },
+    {
+      before:{lock:'bcef95c3f081175432f3263dd8dae26f85db6e840dbba0403e1f7dec503a2b1c',
+        manifest:'1cc6ca9e2978de351ad02ce401dcf7e3c3fc5f6bd2a0a74bf9736f5434520d65'},
+      release:{version:'3.3.0',lock:'2400f69f2af33de77dd289211cb06afd148a4ed3d16de015dba63083a01cbf44',
+        manifest:'fa8ed648efccc74b1abb33a15df4f1a25e225397f90eba8644387829376e62c2'},
+    },
   ];
   const matchesProfile=({lock,manifest})=>dependencyProfile.lock.sha256===lock&&dependencyProfile.manifest.sha256===manifest;
   const packageProfile=packageProfiles.find(({before,release})=>matchesProfile(before)||matchesProfile(release));

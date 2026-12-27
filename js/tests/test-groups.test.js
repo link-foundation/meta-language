@@ -45,14 +45,40 @@ test('four tooling shards keep every file while balancing observed whole-file co
   const actual = Array.from({ length: 4 }, (_, index) => partitionGroupFiles(files, `${index + 1}/4`));
   const batches = actual.flatMap(shard => testBatches('tooling', shard));
   assert.deepEqual(batches.flatMap(batch => batch.files).sort(), files);
-  assert.equal(batches.filter(batch => batch.options.includes('--experimental-test-isolation=none'))
-    .flatMap(batch => batch.files).length, 16);
+  const shared = batches.filter(batch => batch.options.includes('--experimental-test-isolation=none'))
+    .flatMap(batch => batch.files);
+  assert.deepEqual(shared.sort(), [
+    'aggregate-failure-history', 'ci-node-runtime', 'concurrency-history', 'conformance-history',
+    'dag', 'dependency-appends', 'formal-ai-partitions', 'generated-owner-history',
+    'grammar-test-partitions', 'native-coverage-history', 'native-test-profile',
+    'node-test-placement', 'platform-test-deadline', 'raw-contract-partitions',
+    'raw-oracle-partitions', 'raw-planning-deadline', 'resources', 'rust-shards',
+    'tooling-partitions', 'translation-feedback', 'translation-partition-conservation',
+    'windows-linker-timeout',
+  ].map(name => `issue-195-evidence-${name}.test.js`));
   assert.deepEqual(actual.flat().sort(), files);
   const observedCosts = new Map(costs.entries.map(({ file, milliseconds }) => [file.slice('js/tests/'.length), milliseconds]));
   assert.ok(files.filter(file => observedCosts.has(file)).length >= files.length * 0.9);
   const estimates = actual.map(shard => shard.reduce((total, file) => total + (observedCosts.get(file) ?? 0), 0));
   assert.ok(Math.max(...estimates) <= 600_000, `observed tooling costs by shard: ${estimates.join(', ')} ms`);
   assert.deepEqual(costs.logs.filter(log => !log.completed).map(log => log.job), [137733805955]);
+});
+
+test('tooling charges the median rate only for growth beyond the previously timed source', () => {
+  const sources = new Map([['workflow.js', 'a'.repeat(100)], ['slow.js', 'bbb'], ['fast.js', 'cc']]);
+  const entries = [...sources].map(([file, source], index) => ({
+    file, bytes: source.length, sha256: createHash('sha256').update(source).digest('hex'),
+    milliseconds: [10, 30, 20][index],
+  }));
+  const costs = { schemaVersion: 1, model: 'observed CI workload scheduling costs 1', run: 39615628279,
+    revision: '8bc0ef9725388c7927acf1854870bf46f5e365be', entries };
+  const schedule = () => partitionMeasuredWorkloads([...sources.keys()], 2, {
+    costs, readSource: file => sources.get(file), prioritizeUnmeasured: true, retainObservedCost: true, estimateGrowth: true,
+  });
+  sources.set('workflow.js', 'd'.repeat(100));
+  assert.deepEqual(schedule(), [['fast.js', 'workflow.js'], ['slow.js']]);
+  sources.set('workflow.js', 'd'.repeat(103));
+  assert.deepEqual(schedule(), [['workflow.js'], ['fast.js', 'slow.js']]);
 });
 
 test('tooling spreads changed and unmeasured files before balancing measured work', () => {

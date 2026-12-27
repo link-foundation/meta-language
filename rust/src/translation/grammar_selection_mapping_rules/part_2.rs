@@ -34,7 +34,7 @@ pub fn read_grammar_selection_mapped_offset(intervals: &[f64], offset: f64) -> f
                         {
                             let last = (intervals.len() as f64) - 4f64;
                             if match (offset, self::ml_array::optional_at(intervals, self::ml_array::number_index(last + 2f64))) { (ml_left, Some(ml_right)) => ml_left == ml_right, _ => false } {
-                                (self::ml_array::optional_at(intervals, self::ml_array::number_index(last))).unwrap_or_else(|| -1f64)
+                                (self::ml_array::optional_at(intervals, self::ml_array::number_index(last))).unwrap_or(-1f64)
                             } else {
                                 -1f64
                             }
@@ -72,7 +72,7 @@ pub fn read_grammar_selection_mapped_cover(
             if ((closing.len() as f64) != 4f64)
                 || (end
                     > ((self::ml_array::optional_at(&closing, self::ml_array::number_index(3f64)))
-                        .unwrap_or_else(|| -1f64)))
+                        .unwrap_or(-1f64)))
             {
                 Vec::<f64>::new()
             } else if (start == end)
@@ -86,11 +86,11 @@ pub fn read_grammar_selection_mapped_cover(
             {
                 vec![
                     (self::ml_array::optional_at(&closing, self::ml_array::number_index(0f64)))
-                        .unwrap_or_else(|| -1f64),
+                        .unwrap_or(-1f64),
                     (self::ml_array::optional_at(&closing, self::ml_array::number_index(0f64)))
-                        .unwrap_or_else(|| -1f64),
+                        .unwrap_or(-1f64),
                     (self::ml_array::optional_at(&closing, self::ml_array::number_index(1f64)))
-                        .unwrap_or_else(|| -1f64),
+                        .unwrap_or(-1f64),
                 ]
             } else {
                 {
@@ -105,10 +105,10 @@ pub fn read_grammar_selection_mapped_cover(
                                     self::MlReadGrammarSelectionMappedCoverLoop12Result::MlReadGrammarSelectionMappedCoverLoop12Done(low_2, high_2) => {
                                         {
                                             let first = (self::ml_array::optional_at(intervals, self::ml_array::number_index(low_2))).unwrap_or_default();
-                                            if (((first.len() as f64) != 4f64) || (((self::ml_array::optional_at(&first, self::ml_array::number_index(2f64))).unwrap_or_else(|| -1f64)) > start)) || (start >= ((self::ml_array::optional_at(&first, self::ml_array::number_index(3f64))).unwrap_or_else(|| -1f64))) {
+                                            if (((first.len() as f64) != 4f64) || (((self::ml_array::optional_at(&first, self::ml_array::number_index(2f64))).unwrap_or(-1f64)) > start)) || (start >= ((self::ml_array::optional_at(&first, self::ml_array::number_index(3f64))).unwrap_or(-1f64))) {
                                                 Vec::<f64>::new()
                                             } else if start == end {
-                                                    vec![(self::ml_array::optional_at(&first, self::ml_array::number_index(0f64))).unwrap_or_else(|| -1f64), (self::ml_array::optional_at(&first, self::ml_array::number_index(0f64))).unwrap_or_else(|| -1f64), (self::ml_array::optional_at(&first, self::ml_array::number_index(1f64))).unwrap_or_else(|| -1f64)]
+                                                    vec![(self::ml_array::optional_at(&first, self::ml_array::number_index(0f64))).unwrap_or(-1f64), (self::ml_array::optional_at(&first, self::ml_array::number_index(0f64))).unwrap_or(-1f64), (self::ml_array::optional_at(&first, self::ml_array::number_index(1f64))).unwrap_or(-1f64)]
                                                 } else {
                                                     {
                                                         let high_3 = (intervals.len() as f64) - 1f64;
@@ -116,10 +116,10 @@ pub fn read_grammar_selection_mapped_cover(
                                                             let low_3 = self::ml_read_grammar_selection_mapped_cover_loop13(intervals, end, low_2, high_3);
                                                             {
                                                                 let last = (self::ml_array::optional_at(intervals, self::ml_array::number_index(low_3))).unwrap_or_default();
-                                                                if ((last.len() as f64) != 4f64) || (end > ((self::ml_array::optional_at(&last, self::ml_array::number_index(3f64))).unwrap_or_else(|| -1f64))) {
+                                                                if ((last.len() as f64) != 4f64) || (end > ((self::ml_array::optional_at(&last, self::ml_array::number_index(3f64))).unwrap_or(-1f64))) {
                                                                     Vec::<f64>::new()
                                                                 } else {
-                                                                    vec![(self::ml_array::optional_at(&first, self::ml_array::number_index(0f64))).unwrap_or_else(|| -1f64), (self::ml_array::optional_at(&first, self::ml_array::number_index(0f64))).unwrap_or_else(|| -1f64), (self::ml_array::optional_at(&last, self::ml_array::number_index(1f64))).unwrap_or_else(|| -1f64)]
+                                                                    vec![(self::ml_array::optional_at(&first, self::ml_array::number_index(0f64))).unwrap_or(-1f64), (self::ml_array::optional_at(&first, self::ml_array::number_index(0f64))).unwrap_or(-1f64), (self::ml_array::optional_at(&last, self::ml_array::number_index(1f64))).unwrap_or(-1f64)]
                                                                 }
                                                             }
                                                         }
@@ -573,15 +573,15 @@ pub fn ml_read_grammar_selection_mapped_offset_loop11(
                     intervals,
                     self::ml_array::number_index(index + 2f64),
                 ))
-                .unwrap_or_else(|| -1f64);
+                .unwrap_or(-1f64);
                 {
                     let end = (self::ml_array::optional_at(
                         intervals,
                         self::ml_array::number_index(index + 3f64),
                     ))
-                    .unwrap_or_else(|| -1f64);
+                    .unwrap_or(-1f64);
                     if (start <= offset) && (offset < end) {
-                        self::MlReadGrammarSelectionMappedOffsetLoop11Result::MlReadGrammarSelectionMappedOffsetLoop11Return((self::ml_array::optional_at(intervals, self::ml_array::number_index(index))).unwrap_or_else(|| -1f64))
+                        self::MlReadGrammarSelectionMappedOffsetLoop11Result::MlReadGrammarSelectionMappedOffsetLoop11Return((self::ml_array::optional_at(intervals, self::ml_array::number_index(index))).unwrap_or(-1f64))
                     } else {
                         {
                             let index_2 = index + 4f64;
@@ -619,7 +619,7 @@ pub fn ml_read_grammar_selection_mapped_cover_loop13(
                     ))
                     .unwrap_or_default();
                     if ((self::ml_array::optional_at(&row, self::ml_array::number_index(3f64)))
-                        .unwrap_or_else(|| -1f64))
+                        .unwrap_or(-1f64))
                         < end
                     {
                         {
@@ -671,7 +671,7 @@ pub fn ml_read_grammar_selection_mapped_cover_loop12(
                     ))
                     .unwrap_or_default();
                     if ((self::ml_array::optional_at(&row, self::ml_array::number_index(3f64)))
-                        .unwrap_or_else(|| -1f64))
+                        .unwrap_or(-1f64))
                         <= start
                     {
                         {

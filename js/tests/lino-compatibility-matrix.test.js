@@ -49,7 +49,9 @@ function ownReading(source) {
 const hasErrorNode = (node) => node.term === 'ERROR' || node.children.some(hasErrorNode);
 
 test('Peggy reproduces the released Links Notation parser byte for byte', () => {
-  const grammar = readFileSync(repositoryFile(`parity/grammars/links-notation-${version}.pegjs`), 'utf8');
+  const { specification } = readJson('parity/language-grammar-inventory.json').builtinGrammars['links-notation'];
+  const grammar = readFileSync(repositoryFile(specification), 'utf8');
+  assert.equal(grammar, readFileSync(repositoryFile('js/node_modules/links-notation/src/grammar.pegjs'), 'utf8'));
   const parser = readFileSync(repositoryFile('js/node_modules/links-notation/src/parser-generated.js'), 'utf8');
   assert.equal(peggy.generate(grammar, { format: 'es', output: 'source' }), parser);
   assert.equal(peggy.VERSION, readJson('js/package-lock.json').packages['node_modules/peggy'].version);

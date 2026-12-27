@@ -64,7 +64,9 @@ async function main() {
     const npm = report.npm.dependencyUpgrade;
     const { currentLinks, current } = report.crate.dependencyUpgrade;
     if (npm.linksNotation !== npm.expectedLinksNotation || npm.declaration !== npm.expectedDeclaration
-      || npm.localOverrides.length !== 0) throw new Error('npm consumer did not resolve the audited Links Notation dependency');
+      || npm.localOverrides.length !== 0) {
+      throw new Error('npm consumer did not resolve the audited Links Notation dependency: ' + JSON.stringify(npm));
+    }
     for (const { patch, linksNotation, treeSitter } of current) {
       if (linksNotation.join() !== currentLinks || treeSitter.join() !== patch) {
         throw new Error(`crate consumer did not resolve one Links Notation ${currentLinks} and one Tree-sitter ${patch}`);
@@ -494,9 +496,23 @@ dns.promises.resolve = deny('dns.promises.resolve');
 globalThis.fetch = deny('fetch');
 `;
 
+const QUESTION = JSON.stringify(`languages:
+  English en
+question:
+  sequence subject mark
+subject:
+  English Hawaii
+mark:
+  literal "?"
+`);
+
 const NPM_CONSUMER = `import { readFileSync, writeFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
 import * as api from 'meta-language';
 
+assert.deepEqual(api.resolveConceptSyntax(${QUESTION}).get('question'), [
+  ['English', 'Hawaii?'], ['en', 'Hawaii?'],
+]);
 const [corpusPath, outputPath] = process.argv.slice(2);
 const corpus = JSON.parse(readFileSync(corpusPath, 'utf8'));
 const { LinkNetwork, LinkType, analyzeProgram, constructProgram, translateProgram, decodeProgramTranslation, readTranslationProvenance } = api;
@@ -569,6 +585,11 @@ fn text<'a>(value: &'a Value, key: &str) -> &'a str {
 }
 
 fn main() {
+    let syntax = meta_language::resolve_concept_syntax(${QUESTION}).expect("concept syntax");
+    assert_eq!(syntax["question"], [
+        ("English".to_owned(), "Hawaii?".to_owned()),
+        ("en".to_owned(), "Hawaii?".to_owned()),
+    ]);
     let arguments: Vec<String> = std::env::args().collect();
     let corpus: Value =
         serde_json::from_str(&std::fs::read_to_string(&arguments[1]).expect("corpus")).expect("json");

@@ -85,10 +85,27 @@ export function readHarnessInventory(output) {
   return names.sort((left, right) => left.name < right.name ? -1 : left.name > right.name ? 1 : 0);
 }
 
-// Identity hashing spreads independently expensive tests across cells without
-// dropping new names or binding scheduling to host-specific binary hashes.
-export function selectPhysicalTests(inventory, shard, count, observationScopes = null) {
+const hashedShard = (name, count) => Number.parseInt(digest(name).slice(0, 8), 16) % count + 1;
+
+// Only siblings of the same original partition can exchange work. Unmeasured
+// names and all other profiles keep their exact hash placement.
+function freshMergeAssignments(count) {
+  const deadline = read(path.join(repository, 'parity/fixtures/fresh-merge-deadline-2026-12-27.lino'));
+  if (count !== deadline.count) return null;
+  const assignments = new Map();
+  const original = readPhysicalShardPolicy().freshMergeShards;
+  for (const {name, assignedShard} of deadline.tests) {
+    requireValue(!assignments.has(name) && hashedShard(name, count) === deadline.shard
+      && Number.isSafeInteger(assignedShard) && assignedShard >= 1 && assignedShard <= count
+      && (assignedShard - deadline.shard) % original === 0, 'invalid fresh merge assignment');
+    assignments.set(name, assignedShard);
+  }
+  return assignments;
+}
+
+export function selectPhysicalTests(inventory, shard, count, observationScopes = null, profile = null) {
   requireValue(Number.isSafeInteger(shard) && Number.isSafeInteger(count) && shard >= 1 && shard <= count, 'invalid physical shard');
+  const assignments = profile === 'fresh-merge' ? freshMergeAssignments(count) : null;
   if (observationScopes !== null) {
     requireValue(Array.isArray(observationScopes) && observationScopes.every(group => Array.isArray(group)
       && group.length >= 2 && group.every(name => typeof name === 'string' && /^[A-Za-z_][A-Za-z_0-9]*$/u.test(name))), 'invalid shared observation scopes');
@@ -99,8 +116,13 @@ export function selectPhysicalTests(inventory, shard, count, observationScopes =
     const module = row.name.split('::')[0];
     const group = observationScopes?.find(group => group.includes(module));
     const identity = observationScopes === null ? row.name : group ? JSON.stringify([...group].sort()) : module;
-    return Number.parseInt(digest(identity).slice(0, 8), 16) % count === shard - 1;
+    return (assignments?.get(identity) ?? hashedShard(identity, count)) === shard;
   });
+}
+
+function selectHarnessTests(inventory, shard, count, profile) {
+  const scopes = profile === 'evidence' ? readPhysicalShardPolicy().evidence.sharedScopes : null;
+  return selectPhysicalTests(inventory, shard, count, scopes, profile);
 }
 
 export function exactHarnessArguments(original, selected) {
@@ -189,8 +211,7 @@ export function nativeTestArguments(arguments_, profile, automatedTranslation, i
 export function verifyHarnessExecution(receipt) {
   requireValue(receipt.allInventoryDigest === digest(JSON.stringify(receipt.allInventory)), 'changed unfiltered inventory');
   requireValue(JSON.stringify(receipt.allInventory.filter(row => matchesLogicalFilters(row.name, receipt.arguments))) === JSON.stringify(receipt.inventory), 'logical inventory differs from the complete native inventory');
-  const selected = selectPhysicalTests(receipt.inventory, receipt.shard, receipt.count,
-    receipt.identity.profile === 'evidence' ? readPhysicalShardPolicy().evidence.sharedScopes : null);
+  const selected = selectHarnessTests(receipt.inventory, receipt.shard, receipt.count, receipt.identity.profile);
   requireValue(JSON.stringify(selected) === JSON.stringify(receipt.selected), 'changed selected inventory');
   requireValue(receipt.inventoryDigest === digest(JSON.stringify(receipt.inventory)), 'changed complete inventory');
   const observed = receipt.outcomes.map(row => row.name).sort();
@@ -215,8 +236,7 @@ export async function executePhysicalHarness({binary, arguments: original, ident
   allListed ??= await listCompleteInventory();
   const allInventory = readHarnessInventory(allListed.stdout);
   requireValue(!inventory.some(row => row.name === '__meta_language_empty_physical_partition__'), 'reserved partition identity');
-  const selected = selectPhysicalTests(inventory, shard, count,
-    identity.profile === 'evidence' ? readPhysicalShardPolicy().evidence.sharedScopes : null);
+  const selected = selectHarnessTests(inventory, shard, count, identity.profile);
   // Empty harnesses remain actual executions, with an explicitly empty cell.
   const actual = await invoke(binary, exactHarnessArguments(filters, selected), false);
   return {schemaVersion: 1, identity, binary: path.basename(binary), arguments: filters,

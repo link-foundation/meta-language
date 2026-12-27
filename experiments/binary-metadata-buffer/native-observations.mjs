@@ -46,9 +46,16 @@ export function verifyBinaryMetadataBufferNativeModel(read=readFileSync){
   if(file==='js/scripts/generate-link-network-binary-rules.mjs'){
    actualBytes=Buffer.from(restoreAutomatedTranslationPauseSource(physicalBytes.toString('utf8'),file));
   }
-  if(file==='rust/src/translation/frontend_rules.rs'&&sha256(physicalBytes)==='3c9be49f013c6ed1d3e8f2c5a9235236160f6eed4cc3e60b27b415ef5d7d55e7'){
-   assert.equal(physicalBytes.length,43982);
-   const physical=physicalBytes.toString('utf8'),current=readSourceTextRustBlock(physical,'fn','accept_java_script_optional_tuple_context');
+  if(file==='rust/src/translation/frontend_rules.rs'&&sha256(physicalBytes)==='7d54b5afc43a5320d441b663a4e3183d045d4e0cb429333a9bbe6c4b7a014731'){
+   const source=physicalBytes.toString('utf8');
+   const prior=restoreAutomatedTranslationPauseSource(source,file);
+   assert.equal(sha256(prior),'3c9be49f013c6ed1d3e8f2c5a9235236160f6eed4cc3e60b27b415ef5d7d55e7',refusal);
+   assert.equal(readSourceTextRustBlock(source,'mod','ml_array'),readSourceTextRustBlock(prior,'mod','ml_array'),refusal);
+   actualBytes=Buffer.from(prior);
+  }
+  if(file==='rust/src/translation/frontend_rules.rs'&&sha256(actualBytes)==='3c9be49f013c6ed1d3e8f2c5a9235236160f6eed4cc3e60b27b415ef5d7d55e7'){
+   assert.equal(actualBytes.length,43982);
+   const physical=actualBytes.toString('utf8'),current=readSourceTextRustBlock(physical,'fn','accept_java_script_optional_tuple_context');
    const receipt=read(new URL('experiments/binary-metadata-buffer/frontend-owner-string-construction-revision.lino',root));
    assert.equal(sha256(receipt),'434c61e21c16876f6ea5910a146fee3bfeaa019a79ba95005f2e83490bbcdcac',refusal+' successor receipt');
    const retained=readStructuredDataLino(receipt.toString('utf8'));
