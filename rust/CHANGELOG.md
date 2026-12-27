@@ -83,6 +83,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+
+## [3.3.0] - 2026-12-27
+
+### Added
+- Compose multilingual concept spellings from ordered Links Notation references with `resolveConceptSyntax` in JavaScript and `resolve_concept_syntax` in Rust.
+
+### Fixed
+- Keep statehood sentence recognition and seeding in sync when a constituent spelling changes.
+- Refresh dependency and release checks for the current package versions.
+
 ## [3.2.1] - 2026-12-23
 
 ### Fixed
