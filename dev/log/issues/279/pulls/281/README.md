@@ -270,3 +270,32 @@ authenticates the exact path, revision and response format of the contents
 request. It also checks retry exhaustion, incorrect bytes and oversized
 responses before accepting a verified archive. The extra route uses no
 credentials and does not fetch repository history.
+
+The [job inventory](https://github.com/link-foundation/meta-language/actions/runs/52023407560)
+also explains why the grammar shard ran 606 tests. Of 30 Rust test jobs,
+26 provisioned the grammar inputs, configured their partitions and passed.
+In all four other jobs, provisioning failed and GitHub skipped partition
+configuration. Cargo used the logical suite filters alone. This repeated
+work and unintentionally enabled opt-in translation tests during the
+[#248 pause](https://github.com/link-foundation/meta-language/issues/248).
+
+* [Remaining shard 1](https://github.com/link-foundation/meta-language/actions/runs/52023407560/job/160874251613)
+  lost TypeScript at line 682. It ran all 516 tests in that logical
+  unit suite at line 1843 and hit the job deadline at line 4025.
+  [Another remaining shard](https://github.com/link-foundation/meta-language/actions/runs/52023407560/job/160874251731)
+  lost CSS at line 676 and ran the same suite. Lines 2578–2592 report
+  the opt-in sibling assertion's uncovered 3.2.1 profile, missing Clippy
+  and the typed adapter's unknown `collectionSize` variant.
+* [Translation](https://github.com/link-foundation/meta-language/actions/runs/52023407560/job/160874251914)
+  lost Rust and Elm inputs at lines 676–677. With automated translation
+  set to false at line 697, the unconfigured command nevertheless ran
+  the whole-helper ASCII translation case and overflowed its stack at
+  lines 2013–2014.
+
+The workflow regression failed on the original configuration step. It
+requires configuration even after earlier failures and checks that Cargo
+requires a successful configuration. Provisioning errors still fail the
+job. This retains all existing test selectors, commands, opt-in tests and
+timeouts. The accidental executions supply no evidence of passing opt-in
+translation and those separate translator limitations remain observable
+when enabled.

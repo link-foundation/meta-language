@@ -826,6 +826,8 @@ jobs:
       # Tests and doc tests run through the cleanup wrapper; examples are
       # only checked, not linked, so the target stays small.
       - name: Configure actual native test partitions
+        id: native-partitions
+        if: ${{ !cancelled() }}
         working-directory: ${{ github.workspace }}
         run: node js/scripts/rust-test-shards.mjs --configure
 
@@ -855,7 +857,7 @@ jobs:
           NODE
 
       - name: Run tests
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.native-partitions.outcome == 'success' }}
         shell: bash
         env:
           SUITE_FILTERS: ${{ matrix.filters }}

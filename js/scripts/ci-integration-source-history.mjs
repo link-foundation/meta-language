@@ -70,7 +70,7 @@ export const ciIntegrationNamingSources = Object.freeze({
   'rust/tests/unit/typescript_erasure.rs': 'B70 physical field source view names',
 });
 const root = new URL('../../', import.meta.url);
-const archiveDigest = 'f60084ccf4f51339b263b92e359f865f9adc93e6e0dbf016009fa8d21b3169ce';
+const archiveDigest = '3ae727f182777d43ebd3b862ec03dce3a1995f90593aaf5fb6fbfb933dad4b9b';
 const digest = source => createHash('sha256').update(source).digest('hex');
 let archive;
 
