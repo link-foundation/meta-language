@@ -4626,7 +4626,7 @@
 (4626: 310 4625 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (4627: (meta: (t: semantic) (n: 1) (term: string%20value) (def: values) (lang: meta-language%20structured%20data)))
 (4628: 313 4627 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
-(4629: (meta: (t: semantic) (n: 1) (term: string%20value) (def: 976b66ae9e7db68f989ddba29c08638b571e3ea5c5eb5b5ef776ccb9028afb58) (lang: meta-language%20structured%20data)))
+(4629: (meta: (t: semantic) (n: 1) (term: string%20value) (def: 35d13d5380879019e945e4a682cc648856948562239bf2255568707010e5fd65) (lang: meta-language%20structured%20data)))
 (4630: 316 4629 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (4631: 4623 4624 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (4632: (meta: (t: semantic) (n: 1) (term: string%20value) (def: json-schema%3Aobjects) (lang: meta-language%20structured%20data)))

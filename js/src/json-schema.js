@@ -217,7 +217,8 @@ export function validateJson(text, schema) {
       let at = path;
       if (kind === 'member' && key !== undefined) at = pointer(path, key);
       if (kind === 'array' && values.has(label(child))) at = pointer(path, value.length);
-      const result = visit(child, at, kind);
+      const childRegion = kind === 'trailing_comma' ? (region === 'array' ? ']' : '}') : kind;
+      const result = visit(child, at, childRegion);
       children.push(result.link);
       if (kind === 'object' && label(child) === 'member' && result.key !== undefined) value[result.key] = result.value;
       if (values.has(label(child))) {
@@ -238,8 +239,11 @@ export function validateJson(text, schema) {
     const location = { link, span };
     if (type === 'missing') issue(location, 'syntax', [kind], path);
     if (type === 'error') {
-      const expected = region === 'trailing_region' ? ['end of input'] :
-        region === 'trailing_comma' ? ['}', ']'] : ['value'];
+      let expected = ['value'];
+      if (region === 'trailing_region') expected = ['end of input'];
+      if (region === '}' || region === ']') expected = [region];
+      if (region === 'malformed_escape') expected = ['\\"', '\\\\', '\\/', '\\b', '\\f', '\\n', '\\r', '\\t', '\\u'];
+      if (region === 'unescaped_control') expected = ['escaped character'];
       issue(location, 'syntax', expected, path);
     }
     if (values.has(kind)) {

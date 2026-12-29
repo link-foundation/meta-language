@@ -99,7 +99,12 @@ impl Document<'_> {
                     }
                     _ => path.to_owned(),
                 };
-                let result = self.visit(child, &at, name);
+                let child_region = match (name, region) {
+                    ("trailing_comma", "array") => "]",
+                    ("trailing_comma", _) => "}",
+                    _ => name,
+                };
+                let result = self.visit(child, &at, child_region);
                 links.push(result.location.link);
                 if matches!(name, "object" | "array") && child.end() == end {
                     self.ends.insert(path.to_owned(), result.location);
@@ -151,7 +156,12 @@ impl Document<'_> {
                 path,
                 match region {
                     "trailing_region" => &["end of input"],
-                    "trailing_comma" => &["}", "]"],
+                    "malformed_escape" => &[
+                        "\\\"", "\\\\", "\\/", "\\b", "\\f", "\\n", "\\r", "\\t", "\\u",
+                    ],
+                    "unescaped_control" => &["escaped character"],
+                    "]" => &["]"],
+                    "}" => &["}"],
                     _ => &["value"],
                 },
             ),
