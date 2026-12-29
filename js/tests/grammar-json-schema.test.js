@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { readProjectData } from '../scripts/project-data.mjs';
 import {
-  compileGrammar, emitAbnf, emitAntlr, emitBnf, emitEbnf, emitGbnf, emitJsonSchema, emitLark,
+  DecoratorSet, compileGrammar, emitAbnf, emitAntlr, emitBnf, emitEbnf, emitGbnf, emitJsonSchema, emitLark,
   emitPest, emitTreeSitterJson, importGbnf, importJsonSchema,
   importLark, parseGrammarLinks, renderGrammarLinks, validateJson,
 } from '../src/index.js';
@@ -85,6 +85,9 @@ verify('reverse', () => {
 });
 
 test('JSON Schema uses the same vocabulary and keyword decorators in both packages', () => {
+  const source = readFileSync(new URL('../src/data/json-schema-decorators.lino', import.meta.url), 'utf8');
+  // Rust requires percent-encoded keyword values even when JavaScript can read the raw text.
+  assert.deepEqual(DecoratorSet.fromLino(source).toLino().split('\n').sort(), source.split('\n').sort());
   for (const file of ['json-schema-grammar.lino', 'json-schema-decorators.lino']) {
     assert.deepEqual(readFileSync(new URL('../src/data/' + file, import.meta.url)),
       readFileSync(new URL('../../rust/src/data/' + file, import.meta.url)));
