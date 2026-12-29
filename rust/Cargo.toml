@@ -31,6 +31,8 @@ include = [
     "src/data/native-grammars/*.lino",
     "src/data/json-recovery-decorators.lino",
     "src/data/json-recovery-grammar.lino",
+    "src/data/json-schema-decorators.lino",
+    "src/data/json-schema-grammar.lino",
     "src/data/concept-records.lino",
     "src/data/controlled-language-english.lino",
     "src/data/controlled-language-russian.lino",

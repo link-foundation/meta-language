@@ -21,6 +21,7 @@ export const ISSUE_195_SOURCES = Object.freeze({
   peggyParserGeneration: 'https://github.com/link-foundation/meta-language/issues/197#issuecomment-7946162742',
   remainingScope: 'https://github.com/link-foundation/meta-language/issues/199',
   larkRegexTerminals: 'https://github.com/link-foundation/meta-language/issues/233',
+  jsonSchema: 'https://github.com/link-foundation/meta-language/issues/240',
   jsonRecovery: 'https://github.com/link-foundation/meta-language/issues/241',
   automatedTranslationPause: 'https://github.com/link-foundation/meta-language/issues/248',
   dependencyPullRequestCiPause: 'https://github.com/link-foundation/meta-language/pull/249#issuecomment-7127808977',
@@ -1403,6 +1404,7 @@ export async function buildIssue195Manifest(root) {
     ...buildVisibleTextRequirements(fixtureCatalog),
     ...buildConceptSyntaxRequirements(fixtureCatalog),
     ...buildValueRequirements(fixtureCatalog),
+    ...buildJsonSchemaRequirements(fixtureCatalog),
   ];
   const consumersByRow = downstreamByRow(parseConsumerMatrix(consumerMatrixText));
   for (const entry of requirements) {
@@ -1500,6 +1502,41 @@ function buildConceptSyntaxRequirements(fixtureCatalog) {
       implementationEntryPoints: {
         javascript: ['js/src/concept-syntax.js', 'js/src/concept-ontology.js', 'js/src/data/concept-syntax.lino'],
         rust: ['rust/src/concept_ontology/syntax.rs', 'rust/src/concept_ontology.rs', 'rust/src/data/concept-syntax.lino'],
+      },
+      verifications: runtimes.map(runtime => verification({
+        requirementId: id, runtime, suffix: 'behavior', fixtureIds: [fixtureId], assertions: [group],
+      })),
+    });
+  });
+}
+
+function buildJsonSchemaRequirements(fixtureCatalog) {
+  const runtimes = ['javascript', 'rust'];
+  return Object.entries({
+    values: 'Constrain JSON types, enumerations and constant values.',
+    objects: 'Enforce property schemas, required names and additional property policies.',
+    arrays: 'Enforce tuple prefixes, item schemas and array length bounds.',
+    alternatives: 'Distinguish inclusive and exclusive schema alternatives.',
+    references: 'Resolve local JSON Pointer references and recursive definitions.',
+    patterns: 'Match string patterns with explicit anchor semantics.',
+    formats: 'Check date, date-time, UUID and email strings.',
+    numbers: 'Enforce inclusive and exclusive numeric bounds.',
+    unsupported: 'Report unsupported keywords, invalid schemas and unresolved references.',
+    locations: 'Report keywords, expected tokens, escaped pointers and original UTF-8 spans on concrete syntax links, including malformed and truncated input.',
+    decoding: 'Emit constrained GBNF and Lark grammars from the same native grammar and check their document languages.',
+    reverse: 'Recover provider schemas from linked grammars and finite sample languages.',
+  }).map(([group, expectedBehavior]) => {
+    const id = 'I195-JSON-SCHEMA-' + group.toUpperCase();
+    const fixtureId = 'json-schema:' + group;
+    fixtureCatalog[fixtureId] = pinnedFixture('parity/fixtures/json-schema.lino', group);
+    return requirement({
+      id, area: 'structured-transformation', expectedBehavior, source: ISSUE_195_SOURCES.jsonSchema,
+      scope: { language: 'JSON Schema', version: '2020-12', edition: 'December 2020',
+        aliases: ['json-schema'], extensions: ['.json'], construct: group },
+      requiredRuntimes: runtimes,
+      implementationEntryPoints: {
+        javascript: ['js/src/json-schema.js', 'js/src/json-schema-grammar.js', 'js/src/data/json-schema-decorators.lino'],
+        rust: ['rust/src/transform/json_schema.rs', 'rust/src/transform/json_schema/grammar.rs', 'rust/src/data/json-schema-decorators.lino'],
       },
       verifications: runtimes.map(runtime => verification({
         requirementId: id, runtime, suffix: 'behavior', fixtureIds: [fixtureId], assertions: [group],

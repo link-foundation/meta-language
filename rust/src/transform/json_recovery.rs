@@ -121,7 +121,7 @@ pub struct JsonRecoveryResult {
     pub issues: Vec<JsonRecoveryIssue>,
 }
 
-fn parse_recovery_tree(
+pub(super) fn parse_recovery_tree(
     text: &str,
     start_rule: &str,
     offset: usize,

@@ -2849,6 +2849,22 @@ the following work end to end on the common representation:
 A separate string-to-string compiler does not establish integration with the
 editable shared representation.
 
+JSON Schema import and document validation share a provider vocabulary for
+draft 2020-12. Transformation decorators in Links classify each keyword and
+its argument shape. Both runtimes resolve document-local references and
+reject unknown constraints before processing a document. Import specializes
+the shared JSON productions into ordinary grammar rules. The native parser
+and grammar emitters consume those rules. A closed macro retains the provider
+tokens through Links interchange. Reverse conversion checks that rebuilding
+those rules reproduces the grammar, or derives a constant or enumeration
+from a finite grammar of JSON samples.
+
+Validation uses the recovery grammar on the original UTF-8 bytes. It checks
+completed values even when a sibling is unfinished. Each error identifies a
+concrete syntax link, its half-open byte range, the instance JSON Pointer,
+the keyword and the expected tokens. An absent property uses the closing
+delimiter or its zero-width missing link. Validation leaves the input intact.
+
 Malformed JSON recovery is an opt-in transformation over a native concrete
 syntax tree. Both runtimes load the same Links grammar and transformation
 decorators. The decorators select an operation by the recovery node and its
