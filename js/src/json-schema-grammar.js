@@ -360,26 +360,74 @@ export function schemaGrammar(schema, resolve, accepts) {
   return new Grammar('root', grammar.rules, 'gbnf', { macros: [{ name: 'provider', parameters: [], expression }] });
 }
 
-export function finiteLanguage(grammar, expression, stack = new Set()) {
-  if (stack.size > 64) unsupported('deep sample grammar');
-  if (expression.kind === 'literal') return [expression.value];
-  if (expression.kind === 'empty') return [''];
-  if (expression.kind === 'ref' && !stack.has(expression.name)) {
-    const target = grammar.rule(expression.name);
-    if (target) return finiteLanguage(grammar, target.expression, new Set(stack).add(expression.name));
+// Charge intermediate work as well as alternatives. Even a grammar with
+// one result can double the length of its only word at every reference.
+export function finiteLanguage(grammar, expression) {
+  let remaining = 8 * 1024 * 1024;
+  function charge(bytes) {
+    remaining -= bytes;
+    if (remaining < 0) unsupported('large sample language');
   }
-  if (['choice', 'seq', 'optional'].includes(expression.kind)) {
-    let values = expression.kind === 'seq' ? [''] : [];
-    for (const item of expression.items ?? [expression.item]) {
-      const next = finiteLanguage(grammar, item, stack);
-      if (expression.kind === 'seq') {
-        if (values.length * next.length > 4096) unsupported('large sample language');
-        values = values.flatMap(left => next.map(right => left + right));
-      } else values.push(...next);
-      if (values.length > 4096) unsupported('large sample language');
+  function product(left, right) {
+    if (left.length * right.length > 4096) unsupported('large sample language');
+    return left.flatMap(a => right.map(b => {
+      charge(Buffer.byteLength(a) + Buffer.byteLength(b));
+      return a + b;
+    }));
+  }
+  function expand(part, depth) {
+    charge(1);
+    if (depth > 128) unsupported('deep sample grammar');
+    if (part.kind === 'literal') {
+      charge(Buffer.byteLength(part.value));
+      return [part.value];
     }
-    if (expression.kind === 'optional') values.push('');
-    return values;
+    if (part.kind === 'empty') return [''];
+    if (part.kind === 'ref') {
+      const target = grammar.rule(part.name);
+      if (target) return expand(target.expression, depth + 1);
+    }
+    if (part.kind === 'charRange' || part.kind === 'charClass' && !part.negated && part.items) {
+      const values = [];
+      for (const item of part.items ?? [part]) {
+        const first = (item.value ?? item.start).codePointAt(0);
+        const last = (item.value ?? item.end).codePointAt(0);
+        for (let code = first; code <= last; code++) {
+          if (code >= 0xd800 && code <= 0xdfff) continue;
+          values.push(String.fromCodePoint(code));
+          if (values.length > 4096) unsupported('large sample language');
+        }
+      }
+      return values;
+    }
+    if (part.kind === 'repeat' && Number.isSafeInteger(part.max) && part.max <= 4096) {
+      const unit = expand(part.item, depth + 1);
+      let words = [''];
+      const values = part.min ? [] : [''];
+      for (let count = 1; count <= part.max; count++) {
+        words = product(words, unit);
+        if (count >= part.min) values.push(...words);
+        if (values.length > 4096) unsupported('large sample language');
+      }
+      return values;
+    }
+    if (['choice', 'seq', 'optional'].includes(part.kind)) {
+      if (part.kind === 'seq' && part.items.every(item => item.kind === 'literal')) {
+        for (const item of part.items) charge(Buffer.byteLength(item.value));
+        return [part.items.map(item => item.value).join('')];
+      }
+      let values = part.kind === 'seq' ? [''] : [];
+      for (const item of part.items ?? [part.item]) {
+        const next = expand(item, depth + 1);
+        if (part.kind === 'seq') values = product(values, next);
+        else values.push(...next);
+        if (values.length > 4096) unsupported('large sample language');
+      }
+      if (part.kind === 'optional') values.push('');
+      if (values.length > 4096) unsupported('large sample language');
+      return values;
+    }
+    unsupported('grammar has no finite JSON sample interpretation');
   }
-  unsupported('grammar has no finite JSON sample interpretation');
+  return expand(expression, 0);
 }

@@ -6,12 +6,14 @@ use std::fmt::Write as _;
 use std::sync::OnceLock;
 
 use super::{Schema, equal, list};
+use crate::CharClassItem;
 use crate::grammar::GrammarMacro;
 use crate::{
     FeatureGrammarParser, FeatureParseOptions, Grammar, GrammarExpr, compile_feature_grammar,
     import_gbnf, parse_grammar_links,
 };
 use serde_json::Value;
+use std::cell::Cell;
 
 fn quote(text: &str) -> String {
     Value::from(text).to_string()
@@ -673,57 +675,146 @@ pub(super) fn build(schema: &Schema<'_>, root: &Value) -> Result<Grammar, String
     Ok(grammar)
 }
 
-fn samples(grammar: &Grammar, expr: &GrammarExpr, depth: usize) -> Result<Vec<String>, String> {
-    if depth > 128 {
-        return Err("deep sample grammar".into());
+// Even a one-word language can double in size at every reference.
+struct Samples<'a> {
+    grammar: &'a Grammar,
+    remaining: Cell<usize>,
+}
+
+impl Samples<'_> {
+    fn charge(&self, bytes: usize) -> Result<(), String> {
+        self.remaining.set(
+            self.remaining
+                .get()
+                .checked_sub(bytes)
+                .ok_or("large sample language")?,
+        );
+        Ok(())
     }
-    let expand = |part| samples(grammar, part, depth + 1);
-    let mut values = Vec::new();
-    match expr {
-        GrammarExpr::Terminal(text) => values.push(text.clone()),
-        GrammarExpr::Empty => values.push(String::new()),
-        GrammarExpr::NonTerminal(key) => {
-            return expand(&grammar.rule(key).ok_or("missing sample rule")?.expr);
+
+    fn product(&self, left: &[String], right: &[String]) -> Result<Vec<String>, String> {
+        if left.len() * right.len() > 4096 {
+            return Err("large sample language".into());
         }
-        GrammarExpr::Choice { alternatives, .. } => {
-            for part in alternatives {
-                values.extend(expand(part)?);
-                if values.len() > 4096 {
-                    return Err("large sample language".into());
-                }
+        let mut values = Vec::new();
+        for a in left {
+            for b in right {
+                self.charge(a.len() + b.len())?;
+                values.push(format!("{a}{b}"));
             }
         }
-        GrammarExpr::Sequence(items) => {
-            values.push(String::new());
-            for part in items {
-                let next = expand(part)?;
-                if values.len() * next.len() > 4096 {
-                    return Err("large sample language".into());
+        Ok(values)
+    }
+
+    fn expand(&self, expr: &GrammarExpr, depth: usize) -> Result<Vec<String>, String> {
+        self.charge(1)?;
+        if depth > 128 {
+            return Err("deep sample grammar".into());
+        }
+        let expand = |part| self.expand(part, depth + 1);
+        let mut values = Vec::new();
+        match expr {
+            GrammarExpr::Terminal(text) => {
+                self.charge(text.len())?;
+                values.push(text.clone());
+            }
+            GrammarExpr::Empty => values.push(String::new()),
+            GrammarExpr::NonTerminal(key) => {
+                return expand(&self.grammar.rule(key).ok_or("missing sample rule")?.expr);
+            }
+            GrammarExpr::CharRange(a, b) => {
+                values.extend((*a..=*b).take(4097).map(|ch| ch.to_string()))
+            }
+            GrammarExpr::CharClass {
+                negated: false,
+                items,
+            } => {
+                for item in items {
+                    match item {
+                        CharClassItem::Char(ch) => values.push(ch.to_string()),
+                        CharClassItem::Range(a, b) => {
+                            values.extend((*a..=*b).take(4097).map(|ch| ch.to_string()))
+                        }
+                    }
+                    if values.len() > 4096 {
+                        return Err("large sample language".into());
+                    }
                 }
-                values = values
+            }
+            GrammarExpr::Repeat {
+                expr: item,
+                min,
+                max: Some(max),
+            } if *max <= 4096 => {
+                let unit = expand(item)?;
+                let mut words = vec![String::new()];
+                if *min == 0 {
+                    values.push(String::new());
+                }
+                for count in 1..=*max {
+                    words = self.product(&words, &unit)?;
+                    if count >= *min {
+                        values.extend_from_slice(&words);
+                    }
+                    if values.len() > 4096 {
+                        return Err("large sample language".into());
+                    }
+                }
+            }
+            GrammarExpr::Choice { alternatives, .. } => {
+                for part in alternatives {
+                    values.extend(expand(part)?);
+                    if values.len() > 4096 {
+                        return Err("large sample language".into());
+                    }
+                }
+            }
+            GrammarExpr::Sequence(items)
+                if items
                     .iter()
-                    .flat_map(|a| next.iter().map(move |b| format!("{a}{b}")))
-                    .collect();
+                    .all(|part| matches!(part, GrammarExpr::Terminal(_))) =>
+            {
+                let mut text = String::new();
+                for item in items {
+                    if let GrammarExpr::Terminal(token) = item {
+                        self.charge(token.len())?;
+                        text.push_str(token);
+                    }
+                }
+                values.push(text);
             }
+            GrammarExpr::Sequence(items) => {
+                values.push(String::new());
+                for part in items {
+                    values = self.product(&values, &expand(part)?)?;
+                }
+            }
+            GrammarExpr::Optional(item) => {
+                values = expand(item)?;
+                values.push(String::new());
+            }
+            _ => return Err("grammar has no finite JSON sample interpretation".into()),
         }
-        GrammarExpr::Optional(item) => {
-            values = expand(item)?;
-            values.push(String::new());
+        if values.len() > 4096 {
+            return Err("large sample language".into());
         }
-        _ => return Err("grammar has no finite JSON sample interpretation".into()),
+        Ok(values)
     }
-    Ok(values)
 }
 
 /// Recover an unchanged provider schema or enumerate a finite JSON language.
 pub fn emit_json_schema(grammar: &Grammar) -> Result<Value, String> {
+    let samples = Samples {
+        grammar,
+        remaining: Cell::new(8 * 1024 * 1024),
+    };
     if let Some(provider) = grammar
         .declarations()
         .macros
         .iter()
         .find(|item| item.name == "provider")
     {
-        let sources = samples(grammar, &provider.expression, 0)?;
+        let sources = samples.expand(&provider.expression, 0)?;
         let schema = serde_json::from_str(sources.first().ok_or("missing schema")?)
             .map_err(|e| e.to_string())?;
         if crate::render_grammar_links(&super::import_json_schema(&schema)?)
@@ -734,11 +825,7 @@ pub fn emit_json_schema(grammar: &Grammar) -> Result<Value, String> {
         return Ok(schema);
     }
     let mut values = Vec::new();
-    for text in samples(
-        grammar,
-        &grammar.start_rule().ok_or("missing start rule")?.expr,
-        0,
-    )? {
+    for text in samples.expand(&grammar.start_rule().ok_or("missing start rule")?.expr, 0)? {
         let value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
         if !values.iter().any(|item| equal(item, &value)) {
             values.push(value);

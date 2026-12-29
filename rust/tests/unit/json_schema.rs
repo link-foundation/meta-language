@@ -109,6 +109,16 @@ fn json_schema_grammar_and_document_parity() {
         emit_json_schema(&import_gbnf(reverse["source"].as_str().unwrap()).unwrap()).unwrap(),
         reverse["expected"]
     );
+    let bounded = &reverse["bounded"];
+    assert_eq!(
+        emit_json_schema(&import_gbnf(bounded["source"].as_str().unwrap()).unwrap()).unwrap(),
+        bounded["expected"]
+    );
+    assert!(
+        emit_json_schema(&import_gbnf(reverse["large"].as_str().unwrap()).unwrap())
+            .unwrap_err()
+            .contains("large sample language")
+    );
     let inferred = infer_cfg(
         &["null".to_owned()],
         &PositiveOnlyOracle,

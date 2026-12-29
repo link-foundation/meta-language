@@ -76,6 +76,8 @@ verify('unsupported', () => {
 
 verify('reverse', () => {
   assert.deepEqual(emitJsonSchema(importGbnf(reverse.source)), reverse.expected);
+  assert.deepEqual(emitJsonSchema(importGbnf(reverse.bounded.source)), reverse.bounded.expected);
+  assert.throws(() => emitJsonSchema(importGbnf(reverse.large)), /large sample language/u);
   const grammar = importJsonSchema(cases[0].schema);
   grammar.rules.delete('start');
   assert.throws(() => emitJsonSchema(grammar), /modified/u);
