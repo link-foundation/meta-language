@@ -411,6 +411,12 @@ export function buildDiagnosticOrderFixtures(root=repository,{archive}={}) {
       release:{version:'3.4.0',lock:'11b8de3b5a6c96e7983b67d171dbcee87c0d677d7db43d662a10ebed19574daf',
         manifest:'96f2fd586d0e412fe71dd31450b9dbc6c59c2170f31f5122689377c02f382986'},
     },
+    {
+      before:{lock:'11b8de3b5a6c96e7983b67d171dbcee87c0d677d7db43d662a10ebed19574daf',
+        manifest:'ed99ddfced2d5875412f4ca3658088a68a1602b4c13844a716c3e67c895ecc27'},
+      release:{version:'3.5.0',lock:'c4edbc06d20210c287c3210765dac343b6713e18fca256bcd4196a0c6e42dfea',
+        manifest:'a40becaf55a6c28659c810aa02d74e3b92c92a54c67730520fc3f9449c38a535'},
+    },
   ];
   const matchesProfile=({lock,manifest})=>dependencyProfile.lock.sha256===lock&&dependencyProfile.manifest.sha256===manifest;
   const packageProfile=packageProfiles.find(({before,release})=>matchesProfile(before)||matchesProfile(release));

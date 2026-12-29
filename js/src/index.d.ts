@@ -2702,3 +2702,23 @@ export interface LocatedSpan extends TextInterval {
 export function locate(network: LinkNetwork, fragment: string, options?: LocateOptions): LocatedSpan[];
 export function wordNgramOverlap(left: string, right: string, n: number, options?: Pick<LocateOptions, 'normalize'>):
   { left: TextInterval; right: TextInterval }[];
+
+/** A JSON Schema 2020-12 document in the supported provider vocabulary. */
+export type JsonSchema = boolean | Record<string, unknown>;
+export interface JsonValidationError {
+  keyword: string;
+  pointer: string;
+  expected: string[];
+  /** Half-open UTF-8 byte range in the original document. */
+  span: JsonRecoverySpan;
+  link: LinkId;
+}
+export interface JsonValidationResult {
+  valid: boolean;
+  network: LinkNetwork;
+  root: LinkId;
+  errors: JsonValidationError[];
+}
+export function importJsonSchema(schema: JsonSchema): Grammar;
+export function emitJsonSchema(grammar: Grammar): JsonSchema;
+export function validateJson(text: string, schema: JsonSchema): JsonValidationResult;

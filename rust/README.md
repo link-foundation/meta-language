@@ -438,6 +438,29 @@ assert_eq!(readings.len(), 2);
 
 Natural-language parses attach the same readings to the original word spans.
 
+### Generate and validate JSON with a schema
+
+```rust
+use meta_language::{emit_gbnf, emit_lark};
+use meta_language::transform::{emit_json_schema, import_json_schema, validate_json};
+
+let schema = serde_json::json!({
+    "type": "object", "required": ["status"], "additionalProperties": false,
+    "properties": { "status": { "enum": ["met", "unknown"] } }
+});
+let grammar = import_json_schema(&schema).unwrap();
+let (gbnf, _) = emit_gbnf(&grammar).unwrap();
+let (lark, _) = emit_lark(&grammar).unwrap();
+assert_eq!(emit_json_schema(&grammar).unwrap(), schema);
+let report = validate_json(r#"{"status":"partial"}"#, &schema).unwrap();
+assert_eq!(report.errors[0].pointer, "/status");
+assert_eq!(report.errors[0].keyword, "enum");
+```
+
+Each diagnostic gives a link in `report.network`, a half-open UTF-8 byte span
+and expected tokens. Validation checks completed values in truncated input.
+Both runtimes use the same [schema vocabulary and decoding limits](../js/README.md#generate-and-validate-json-with-a-schema).
+
 ### Recover malformed JSON
 
 ```rust

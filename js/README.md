@@ -205,6 +205,41 @@ Natural-language parses attach the same readings to the original word spans.
 See the [morphology example](../examples/natural-language-morphology.mjs) for
 an end-to-end Russian parse.
 
+### Generate and validate JSON with a schema
+
+```js
+import { emitGbnf, emitJsonSchema, emitLark, importJsonSchema, validateJson } from 'meta-language';
+
+const schema = {
+  type: 'object', required: ['status', 'evidence'], additionalProperties: false,
+  properties: { status: { enum: ['met', 'unknown'] }, evidence: { type: 'string' } },
+};
+const grammar = importJsonSchema(schema);
+const gbnf = emitGbnf(grammar).source;
+const lark = emitLark(grammar).source;
+const providerSchema = emitJsonSchema(grammar);
+const result = validateJson('{"status":"partial","evidence":"five ye', schema);
+for (const { keyword, pointer, link, expected } of result.errors) {
+  console.log(keyword, pointer, result.network.link(link).metadata().span, expected);
+}
+```
+
+The enum error points to `/status`. The missing quote at `/evidence` has a
+zero-width span at the end of the input. All ranges count original UTF-8
+bytes. Use `result.valid` to check syntax and schema together.
+
+The draft 2020-12 subset covers types, constants, enums, properties, required
+names, additional properties, tuple prefixes, array items and lengths, local
+references through `$defs`, alternatives, numeric bounds, regular patterns,
+dates, date-times, UUIDs and email addresses. Unknown keywords throw.
+Decoding uses canonical spellings for literals and bounded decimals. Objects
+with more than eight declared fields use declaration order to limit grammar
+size. Patterns support groups, character classes, repetitions, alternatives
+and outer anchors. Decoding rejects unsupported intersections and ambiguous
+`oneOf` branches that it cannot separate. Validation counts matching branches.
+Reverse conversion accepts unchanged schema grammars and finite JSON sample
+languages of up to 4096 alternatives.
+
 ### Recover malformed JSON
 
 ```js

@@ -8,6 +8,10 @@ use crate::query::{LinkQuery, QueryCaptures, QueryMatch, QueryPredicate, QueryPr
 use crate::source::{ByteRange, SourceSpan};
 use crate::substitution::{SubstitutionReport, SubstitutionRule, VariableSubstitutionRule};
 
+mod json_schema;
+pub use json_schema::{
+    JsonValidationError, JsonValidationResult, emit_json_schema, import_json_schema, validate_json,
+};
 mod json_recovery;
 pub use json_recovery::{
     JsonRecoveryEdit, JsonRecoveryIssue, JsonRecoveryOptions, JsonRecoveryResult, JsonRecoverySpan,

@@ -116,7 +116,7 @@ test('shared JavaScript dependencies accept qualified releases and refuse every 
     if (file === lockfile) document.packages[''].version = version;
     return [file, Buffer.from(JSON.stringify(document, null, 2) + '\n')];
   }));
-  for (const version of ['3.3.0', '3.4.0']) {
+  for (const version of ['3.3.0', '3.4.0', '3.5.0']) {
     const nextRelease = releaseFiles(version);
     verify(nextRelease);
     const previousManifest = JSON.parse(nextRelease[manifest]);
@@ -128,7 +128,7 @@ test('shared JavaScript dependencies accept qualified releases and refuse every 
       assert.throws(() => verify({...nextRelease, [file]: altered}), /uncovered JavaScript package version/u);
     }
   }
-  for (const version of ['3.3.1', '3.4.1']) {
+  for (const version of ['3.3.1', '3.4.1', '3.5.1']) {
     assert.throws(() => verify(releaseFiles(version)), /uncovered JavaScript package version/u);
   }
 

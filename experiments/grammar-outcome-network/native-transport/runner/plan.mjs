@@ -58,7 +58,7 @@ export function verifySharedJavaScriptDependencies(repository, {readWorking = by
     version === release && sha256(currentManifest) === manifestHash && sha256(currentLockfile) === lockHash);
   // Authenticate each complete Links Notation refresh. Only a root
   // version bump is allowed between the reviewed pair and its release tag.
-  if (!qualifiedRelease && (version === '3.2.1' || version === '3.3.0' || version === '3.4.0')) {
+  if (!qualifiedRelease && (version === '3.2.1' || version === '3.3.0' || version === '3.4.0' || version === '3.5.0')) {
     const reviewedLocks = new Map([
       ['09e19674b29c80a52f46e5331f6cbdb6e633219d634226b6e1d8fff82d146bbc', 'e820c847569c3bf8d2fcb164f0fcd7398b96d0f1ed5d0dba39493ad70a2fe5c4'],
       ['bf98ea3a837d031430d5e92ac496d752e539a1630f6d842ca350e216aa0ff8c0', 'd75f9f2aeb45563a292040723752178cac0fa593e923daf92766d06b82f63ac6'],
@@ -72,12 +72,14 @@ export function verifySharedJavaScriptDependencies(repository, {readWorking = by
       if (index === 1) document.packages[''].version = '3.2.1';
       return sha256(Buffer.from(JSON.stringify(document, null, 2) + '\n'));
     });
+    // The JSON Schema release uses only the current Links Notation refresh.
+    if (version === '3.4.0' || version === '3.5.0') assert.equal(hashes[0], 'bf98ea3a837d031430d5e92ac496d752e539a1630f6d842ca350e216aa0ff8c0', 'uncovered JavaScript package version');
     assert.equal(hashes[1], reviewedLocks.get(hashes[0]), 'uncovered JavaScript package version');
     return verifySharedJavaScriptDependencies(repository, {readWorking: (directory, file) =>
       Buffer.from(git(directory, ['show', '7166153c1306cec3b3e5ec087fe9204f3653ed15:' + file]))});
   }
   assert.ok(stableVersionOne || qualifiedRelease,
-    `uncovered JavaScript package version ${JSON.stringify(version)} (stable >=1.0.0 <2.0.0 or exact 2.0.0, 2.1.0, 2.1.1, 2.2.0, 2.3.0, 2.3.1, 2.3.2, 2.4.0, 2.5.0, 3.0.0, 3.0.1, 3.1.0, 3.2.0, 3.2.1, 3.3.0 and 3.4.0 dependency inputs)`);
+    `uncovered JavaScript package version ${JSON.stringify(version)} (stable >=1.0.0 <2.0.0 or exact 2.0.0, 2.1.0, 2.1.1, 2.2.0, 2.3.0, 2.3.1, 2.3.2, 2.4.0, 2.5.0, 3.0.0, 3.0.1, 3.1.0, 3.2.0, 3.2.1, 3.3.0, 3.4.0 and 3.5.0 dependency inputs)`);
   const [, , , includesProvisioningScript, refresh] = qualifiedRelease ?? [];
   if (refresh) {
     // Authenticate both complete refreshed files and replay the unchanged

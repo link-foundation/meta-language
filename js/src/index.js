@@ -18,6 +18,7 @@ export * from './grammar-reverse.js';
 export * from './grammar-runtime.js';
 export * from './graphql-adapter.js';
 export { recoverJson } from './json-recovery.js';
+export { importJsonSchema, emitJsonSchema, validateJson } from './json-schema.js';
 export * from './language-catalog.js';
 export { identifyLanguage } from './language-identification.js';
 export { checkControlledLanguage, checkControlledLanguageWithMorphology,

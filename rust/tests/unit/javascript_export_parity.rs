@@ -397,6 +397,7 @@ const EXPORTS: &[(&str, &str, &str)] = &[
     ("emitGbnf", "emit_gbnf", "function"),
     ("emitGrammarLossless", "emit_grammar_lossless", "function"),
     ("emitJavascriptParser", "emit_javascript_parser", "function"),
+    ("emitJsonSchema", "transform::emit_json_schema", "function"),
     ("emitLark", "emit_lark", "function"),
     ("emitPeggy", "emit_peggy", "function"),
     ("emitPest", "emit_pest", "function"),
@@ -486,6 +487,11 @@ const EXPORTS: &[(&str, &str, &str)] = &[
     (
         "importGrammarLossless",
         "import_grammar_lossless",
+        "function",
+    ),
+    (
+        "importJsonSchema",
+        "transform::import_json_schema",
         "function",
     ),
     ("importLark", "import_lark", "function"),
@@ -775,6 +781,7 @@ const EXPORTS: &[(&str, &str, &str)] = &[
     ("translationContract", "translation_contract", "function"),
     ("translationContracts", "translation_contracts", "function"),
     ("validateGrammar", "validate", "function"),
+    ("validateJson", "transform::validate_json", "function"),
     (
         "verifyFormalConceptEquivalence",
         "verify_formal_concept_equivalence",

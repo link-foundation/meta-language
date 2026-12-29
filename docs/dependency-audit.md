@@ -72,7 +72,7 @@ they are.
 | GitHub Actions | 23 | 22 | 1 | 0 |
 | Build images | 1 | 0 | 1 | 0 |
 | Runners | 3 | 3 | 0 | 0 |
-| Published artifact contents | 106 | 0 | 0 | 106 |
+| Published artifact contents | 108 | 0 | 0 | 108 |
 
 ## JavaScript engines
 
@@ -1015,6 +1015,8 @@ they are.
 | `src/data/self-description.lino` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
 | `src/data/concept-syntax.lino` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
 | `src/data/span-lookup.lino` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
+| `src/data/json-schema-decorators.lino` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
+| `src/data/json-schema-grammar.lino` | `crate` | `rust/Cargo.toml` | `include` |  | unversioned | not applicable |  |
 
 ## Behind the current stable release
 

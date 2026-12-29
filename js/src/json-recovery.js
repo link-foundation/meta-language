@@ -17,7 +17,7 @@ const isContinuation = (byte) => (byte & 0xc0) === 0x80;
 let parser;
 let decorators;
 
-function parseRecoveryTree(bytes, startRule) {
+export function parseRecoveryTree(bytes, startRule) {
   parser ??= compileGrammar(parseGrammarLinks(readFileSync(new URL('./data/json-recovery-grammar.lino', import.meta.url), 'utf8')));
   // Bound the shared recovery grammar below the JavaScript executor's call-stack limit.
   return parser.parseTree(bytes, { startRule, recovery: 'accept', maxDepth: 192 });
