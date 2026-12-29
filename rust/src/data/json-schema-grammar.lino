@@ -354,3 +354,55 @@ grammar-document:
             range a z
             range A Z
             range 0 9
+  rule dot normal
+    choice unordered
+      class negated
+        range %00 %1F
+        char %22
+        char %5C
+        char %E2%80%A8
+        char %E2%80%A9
+      seq
+        literal %5C
+        choice unordered
+          class plain
+            char %22
+            char %5C
+            char b
+            char f
+            char t
+            char %2F
+          seq
+            literal u00
+            choice unordered
+              seq
+                literal 0
+                class plain
+                  range 0 7
+                  char b
+                  range e f
+              seq
+                literal 1
+                ref hexadecimal
+  rule blank normal
+    choice unordered
+      class plain
+        char %20
+        char %C2%A0
+        char %E1%9A%80
+        range %E2%80%80 %E2%80%8A
+        char %E2%80%A8
+        char %E2%80%A9
+        char %E2%80%AF
+        char %E2%81%9F
+        char %E3%80%80
+        char %EF%BB%BF
+      seq
+        literal %5C
+        choice unordered
+          class plain
+            char t
+            char r
+            char n
+            char f
+          literal u000b

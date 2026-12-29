@@ -102,7 +102,7 @@ fn pattern_body(pattern: &str) -> Result<String, String> {
                 ")".into()
             }
             '|' if depth > 0 || !anchored && !pattern.ends_with('$') => "|".into(),
-            '.' => r#"[^"\\\x00-\x1F\u2028\u2029]"#.into(),
+            '.' => "dot".into(),
             '[' => {
                 let mut body = String::new();
                 while index < chars.len() && chars[index] != ']' {
@@ -139,7 +139,7 @@ fn pattern_body(pattern: &str) -> Result<String, String> {
                 match next {
                     'd' => "[0-9]".into(),
                     'w' => "[a-zA-Z0-9_]".into(),
-                    's' => r#"(" " | "\\t" | "\\r" | "\\n" | "\\f")"#.into(),
+                    's' => "blank".into(),
                     _ if !next.is_ascii_alphanumeric() => {
                         let text = quote(&next.to_string());
                         quote(&text[1..text.len() - 1])
@@ -557,9 +557,8 @@ impl Builder<'_, '_> {
                 names.push(*key);
             }
         }
-        let extra = rule
-            .get("additionalProperties")
-            .unwrap_or(&Value::Bool(true));
+        let allowed = Value::Bool(true);
+        let extra = rule.get("additionalProperties").unwrap_or(&allowed);
         let mut members = Vec::new();
         for key in &names {
             let child = rule["properties"].get(*key).unwrap_or(extra);

@@ -59,7 +59,7 @@ function patternBody(pattern) {
       if (--depth < 0) unsupported('pattern group');
       parts.push(')');
     } else if (character === '|' && (depth || !anchored && !pattern.endsWith('$'))) parts.push('|');
-    else if (character === '.') parts.push('[^"\\\\\\x00-\\x1F\\u2028\\u2029]');
+    else if (character === '.') parts.push('dot');
     else if (character === '[') {
       let body = '';
       while (++index < chars.length && chars[index] !== ']') {
@@ -77,7 +77,7 @@ function patternBody(pattern) {
       const next = chars[++index];
       if (next === 'd') parts.push('[0-9]');
       else if (next === 'w') parts.push('[a-zA-Z0-9_]');
-      else if (next === 's') parts.push('(" " | "\\\\t" | "\\\\r" | "\\\\n" | "\\\\f")');
+      else if (next === 's') parts.push('blank');
       else if (next && !/[a-zA-Z0-9]/u.test(next)) parts.push(quote(quote(next).slice(1, -1)));
       else unsupported('pattern escape');
     } else if (character === '{') {

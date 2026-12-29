@@ -91,7 +91,7 @@ fn fractions(
             .map_err(|e| e.to_string())
     };
     let from = decimal(left)?;
-    let power = |digits| {
+    let power = |digits: usize| {
         u32::try_from(digits)
             .map(|n| 10_u128.pow(n))
             .map_err(|e| e.to_string())
