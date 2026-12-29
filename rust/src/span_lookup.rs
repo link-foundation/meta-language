@@ -260,7 +260,7 @@ fn project(text: &str, names: &[SpanNormalization], unit: EditUnit) -> Projectio
     Projection { boundaries, tokens }
 }
 
-fn whole_span(tokens: &[Token], i: usize, j: usize) -> bool {
+const fn whole_span(tokens: &[Token], i: usize, j: usize) -> bool {
     (i == 0 || tokens[i - 1].last != tokens[i].first)
         && (j == tokens.len() || tokens[j].first != tokens[j - 1].last)
 }

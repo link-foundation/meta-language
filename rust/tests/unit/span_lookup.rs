@@ -5,7 +5,7 @@ use meta_language::{
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-fn offsets(prefix: &str, text: &str) -> (usize, usize) {
+const fn offsets(prefix: &str, text: &str) -> (usize, usize) {
     (prefix.len(), prefix.len() + text.len())
 }
 
