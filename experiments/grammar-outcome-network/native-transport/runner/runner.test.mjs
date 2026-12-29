@@ -118,6 +118,9 @@ test('shared JavaScript dependencies accept qualified releases and refuse every 
   }));
   const nextRelease = releaseFiles('3.3.0');
   verify(nextRelease);
+  const schemaRelease = releaseFiles('3.4.0');
+  verify(schemaRelease);
+  assert.throws(() => verify(releaseFiles('3.4.1')), /uncovered JavaScript package version/u);
   const previousManifest = JSON.parse(nextRelease[manifest]);
   previousManifest.dependencies['links-notation'] = '^0.35.0';
   assert.throws(() => verify({...nextRelease, [manifest]: Buffer.from(JSON.stringify(previousManifest, null, 2) + '\n')}),
@@ -125,6 +128,7 @@ test('shared JavaScript dependencies accept qualified releases and refuse every 
   assert.throws(() => verify(releaseFiles('3.3.1')), /uncovered JavaScript package version/u);
   for (const file of [manifest, lockfile]) {
     const altered = Buffer.concat([nextRelease[file], Buffer.from('\n')]);
+    assert.throws(() => verify({...schemaRelease, [file]: Buffer.concat([schemaRelease[file], Buffer.from('\n')])}), /uncovered JavaScript package version/u);
     assert.throws(() => verify({...nextRelease, [file]: altered}), /uncovered JavaScript package version/u);
   }
 
