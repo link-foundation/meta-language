@@ -8,6 +8,7 @@ const quote = JSON.stringify;
 const terminal = value => quote(quote(value));
 const union = items => items.length === 1 ? items[0] : '(' + items.join(' | ') + ')';
 const types = ['null', 'boolean', 'number', 'string', 'array', 'object'];
+const impossible = '[^\\x00-\\U0010FFFF]';
 const repeat = (body, min, max) => {
   if (max === 0) return '';
   const count = max === min ? min : min + ',' + (max ?? '');
@@ -133,20 +134,20 @@ function naturals(low, high) {
   return terms;
 }
 
+const nonIntegral = '"." digit* [1-9] digit*';
 function numberBody(schema, type) {
   const low = Math.max(schema.minimum ?? -Infinity, schema.exclusiveMinimum ?? -Infinity);
   const high = Math.min(schema.maximum ?? Infinity, schema.exclusiveMaximum ?? Infinity);
-  if (low === -Infinity && high === Infinity) return type;
+  if (low === -Infinity && high === Infinity) return type === 'fraction' ? 'integer ' + nonIntegral : type;
   if ([low, high].some(n => Number.isFinite(n) && Math.abs(n) > Number.MAX_SAFE_INTEGER)) unsupported('numeric bound outside safe range');
   const terms = [];
   function half(sign, min, max, openMin, openMax) {
     if (max < 0 || min > max) return;
     const first = Math.max(sign ? 1 : 0, openMin ? Math.floor(min) + 1 : Math.ceil(min));
     const last = openMax ? Math.ceil(max) - 1 : Math.floor(max);
-    for (const value of naturals(first, last)) terms.push(sign + value);
+    if (type !== 'fraction') for (const value of naturals(first, last)) terms.push(sign + value);
     if (type === 'integer') return;
-    const suffix = '"." digit* [1-9] digit*';
-    for (const value of naturals(Math.max(0, Math.ceil(min)), Math.floor(max) - 1)) terms.push(sign + value + ' ' + suffix);
+    for (const value of naturals(Math.max(0, Math.ceil(min)), Math.floor(max) - 1)) terms.push(sign + value + ' ' + nonIntegral);
     // Endpoint fractions compare lexicographically after right zero padding.
     for (const unit of new Set([Math.floor(min), Math.floor(max)])) {
       if (!Number.isFinite(unit) || unit < 0 || unit < Math.floor(min) || unit >= max) continue;
@@ -164,7 +165,8 @@ function numberBody(schema, type) {
       const prefix = sign + quote(unit + '.');
       for (let size = 1; size <= width; size++) {
         const scale = 10n ** BigInt(width - size);
-        const a = (from + scale - 1n + (openMin && unit === Math.floor(min) ? 1n : 0n)) / scale;
+        const exclude = openMin && unit === Math.floor(min) || type === 'fraction' && from === 0n;
+        const a = (from + scale - 1n + (exclude ? 1n : 0n)) / scale;
         const b = (until - (openMax || !right ? 1n : 0n)) / scale;
         if (a <= b) terms.push(prefix + ' ' + interval(String(a).padStart(size, '0'), String(b).padStart(size, '0')) + ' "0"*');
       }
@@ -173,8 +175,34 @@ function numberBody(schema, type) {
   }
   half('', low, high, low === schema.exclusiveMinimum, high === schema.exclusiveMaximum);
   half('"-" ', -high, -low, high === schema.exclusiveMaximum, low === schema.exclusiveMinimum);
-  if (!terms.length) unsupported('empty numeric interval');
-  return union(terms);
+  return terms.length ? union(terms) : impossible;
+}
+
+// Numeric branches can overlap. Split at their bounds, checking each
+// endpoint separately and counting integer and non-integer coverage.
+function exclusiveNumbers(branches, accepts) {
+  const bounds = ['minimum', 'exclusiveMinimum', 'maximum', 'exclusiveMaximum'];
+  const points = new Set([-Infinity, Infinity]);
+  for (const branch of branches) {
+    if (!['number', 'integer'].includes(branch.type) || branch.$ref || branch.enum ||
+      Object.hasOwn(branch, 'const') || branch.anyOf || branch.oneOf) return null;
+    for (const key of bounds) if (Object.hasOwn(branch, key)) points.add(branch[key]);
+  }
+  const cuts = [...points].sort((a, b) => a - b);
+  const terms = [];
+  for (let i = 1; i < cuts.length; i++) {
+    const low = cuts[i - 1];
+    const high = cuts[i];
+    if (Number.isFinite(low) && accepts(low)) terms.push(terminal(low));
+    const active = branches.filter(item => Math.max(item.minimum ?? -Infinity, item.exclusiveMinimum ?? -Infinity) <= low &&
+      Math.min(item.maximum ?? Infinity, item.exclusiveMaximum ?? Infinity) >= high);
+    const numbers = active.filter(item => item.type === 'number').length;
+    if (active.length === 1 || numbers === 1) {
+      const type = active.length === 1 ? active[0].type : 'fraction';
+      terms.push(numberBody({ exclusiveMinimum: low, exclusiveMaximum: high }, type));
+    }
+  }
+  return terms.length ? union(terms) : impossible;
 }
 
 // Exclude known property names from the additional-property production.
@@ -276,7 +304,7 @@ export function schemaGrammar(schema, resolve, accepts) {
   }
 
   function build(rule) {
-    if (rule === false) return '[^\\x00-\\U0010FFFF]';
+    if (rule === false) return impossible;
     if (rule === true) return 'value';
     const key = quote(rule);
     if (references.has(key)) return references.get(key);
@@ -318,7 +346,8 @@ export function schemaGrammar(schema, resolve, accepts) {
       const target = resolve(rule.$ref);
       if (entries.length === 1) return build(target);
       const { $ref, ...siblings } = rule;
-      if (target === false || Object.keys(siblings).some(key => Object.hasOwn(target, key))) unsupported('intersecting $ref constraints');
+      if (target === false) return impossible;
+      if (Object.keys(siblings).some(key => Object.hasOwn(target, key) && quote(target[key]) !== quote(siblings[key]))) unsupported('intersecting $ref constraints');
       return build({ ...target, ...siblings });
     }
     if (alternatives) {
@@ -330,13 +359,15 @@ export function schemaGrammar(schema, resolve, accepts) {
         return { ...siblings, ...item };
       });
       if (oneOf) {
+        const numeric = exclusiveNumbers(branches, value => accepts(rule, value));
+        if (numeric) return numeric;
         for (const [index, item] of branches.entries()) {
           if (branches.slice(0, index).some(other => !disjoint(item, other))) {
             unsupported('overlapping oneOf domains for decoding');
           }
         }
       }
-      if (!branches.length) unsupported('empty alternatives');
+      if (!branches.length) return impossible;
       return union(branches.map(build));
     }
     if (!entries.length) return 'value';

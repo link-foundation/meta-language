@@ -1,6 +1,6 @@
 //! Decimal intervals as compact choices over equal-width digit strings.
 
-use super::{quote, repeat, union};
+use super::{IMPOSSIBLE, quote, repeat, union};
 use serde_json::Value;
 
 fn interval(low: &str, high: &str) -> String {
@@ -130,7 +130,7 @@ fn half(
     max: f64,
     open_min: bool,
     open_max: bool,
-    integer: bool,
+    domain: &str,
 ) -> Result<(), String> {
     if max < 0.0 || min > max {
         return Ok(());
@@ -147,10 +147,12 @@ fn half(
     } else {
         upper
     };
-    for item in naturals(first, last) {
-        terms.push(format!("{sign}{item}"));
+    if domain != "fraction" {
+        for item in naturals(first, last) {
+            terms.push(format!("{sign}{item}"));
+        }
     }
-    if integer {
+    if domain == "integer" {
         return Ok(());
     }
     for item in naturals(0.max(min.ceil() as i64), upper.map(|n| n - 1)) {
@@ -181,7 +183,7 @@ fn half(
             &format!("{sign}{}", quote(&format!("{unit}."))),
             &left,
             &right,
-            open_min && unit == lower,
+            open_min && unit == lower || domain == "fraction" && left.is_empty(),
             open_max,
         )?;
     }
@@ -196,7 +198,11 @@ pub(super) fn body(rule: &Value, domain: &str) -> Result<String, String> {
     let low = minimum.max(exclusive_min.unwrap_or(f64::NEG_INFINITY));
     let high = maximum.min(exclusive_max.unwrap_or(f64::INFINITY));
     if !low.is_finite() && !high.is_finite() {
-        return Ok(domain.into());
+        return Ok(if domain == "fraction" {
+            r#"integer "." digit* [1-9] digit*"#.into()
+        } else {
+            domain.into()
+        });
     }
     if [low, high]
         .iter()
@@ -207,26 +213,76 @@ pub(super) fn body(rule: &Value, domain: &str) -> Result<String, String> {
     let open_min = exclusive_min.is_some_and(|x| x >= minimum);
     let open_max = exclusive_max.is_some_and(|x| x <= maximum);
     let mut terms = Vec::new();
+    half(&mut terms, "", low, high, open_min, open_max, domain)?;
     half(
-        &mut terms,
-        "",
-        low,
-        high,
-        open_min,
-        open_max,
-        domain == "integer",
-    )?;
-    half(
-        &mut terms,
-        r#""-" "#,
-        -high,
-        -low,
-        open_max,
-        open_min,
-        domain == "integer",
+        &mut terms, r#""-" "#, -high, -low, open_max, open_min, domain,
     )?;
     if terms.is_empty() {
-        return Err("empty numeric interval".into());
+        return Ok(IMPOSSIBLE.into());
     }
     Ok(union(&terms))
+}
+
+// Count integer and non-integer coverage separately between endpoints.
+pub(super) fn exclusive(
+    branches: &[Value],
+    accepts: impl Fn(&Value) -> Result<bool, String>,
+) -> Result<Option<String>, String> {
+    let mut cuts = vec![f64::NEG_INFINITY, f64::INFINITY];
+    for item in branches {
+        if !matches!(item["type"].as_str(), Some("number" | "integer"))
+            || ["$ref", "enum", "const", "anyOf", "oneOf"]
+                .iter()
+                .any(|key| item.get(*key).is_some())
+        {
+            return Ok(None);
+        }
+        for key in ["minimum", "exclusiveMinimum", "maximum", "exclusiveMaximum"] {
+            if let Some(bound) = item[key].as_f64() {
+                cuts.push(bound);
+            }
+        }
+    }
+    cuts.sort_by(f64::total_cmp);
+    cuts.dedup();
+    let mut terms = Vec::new();
+    for pair in cuts.windows(2) {
+        let (low, high) = (pair[0], pair[1]);
+        if low.is_finite() && accepts(&Value::from(low))? {
+            terms.push(quote(&low.to_string()));
+        }
+        let mut active = 0;
+        let mut numbers = 0;
+        for item in branches {
+            if ["minimum", "exclusiveMinimum"]
+                .iter()
+                .all(|key| item[*key].as_f64().is_none_or(|n| n <= low))
+                && ["maximum", "exclusiveMaximum"]
+                    .iter()
+                    .all(|key| item[*key].as_f64().is_none_or(|n| n >= high))
+            {
+                active += 1;
+                numbers += usize::from(item["type"] == "number");
+            }
+        }
+        let domain = match (active, numbers) {
+            (1, 0) => "integer",
+            (1, 1) => "number",
+            (_, 1) => "fraction",
+            _ => continue,
+        };
+        let mut interval = serde_json::Map::new();
+        if low.is_finite() {
+            interval.insert("exclusiveMinimum".into(), Value::from(low));
+        }
+        if high.is_finite() {
+            interval.insert("exclusiveMaximum".into(), Value::from(high));
+        }
+        terms.push(body(&Value::Object(interval), domain)?);
+    }
+    Ok(Some(if terms.is_empty() {
+        IMPOSSIBLE.into()
+    } else {
+        union(&terms)
+    }))
 }

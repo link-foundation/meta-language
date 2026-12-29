@@ -15,6 +15,8 @@ use crate::{
 use serde_json::Value;
 use std::cell::Cell;
 
+const IMPOSSIBLE: &str = r"[^\x00-\U0010FFFF]";
+
 fn quote(text: &str) -> String {
     Value::from(text).to_string()
 }
@@ -300,7 +302,7 @@ impl Builder<'_, '_> {
 
     fn build(&mut self, rule: &Value) -> Result<String, String> {
         if rule == false {
-            return Ok(r"[^\x00-\U0010FFFF]".into());
+            return Ok(IMPOSSIBLE.into());
         }
         if rule == true {
             return Ok("value".into());
@@ -411,7 +413,7 @@ impl Builder<'_, '_> {
         let count = fields(rule).count();
         if let Some(reference) = rule["$ref"].as_str() {
             let target = self.schema.resolve(reference)?;
-            if count == 1 {
+            if count == 1 || target == false {
                 return self.build(target);
             }
             return self.build(&combined(rule, target, &["$ref"])?);
@@ -420,32 +422,37 @@ impl Builder<'_, '_> {
             if rule.get("oneOf").is_some() && rule.get("anyOf").is_some() {
                 return Err("joint alternatives".into());
             }
-            let mut seen = Vec::new();
-            let mut branches = Vec::new();
+            let mut choices = Vec::new();
             for item in items {
-                if item == false {
-                    continue;
+                if item != false {
+                    choices.push(if count == 1 {
+                        item.clone()
+                    } else {
+                        combined(rule, item, &["anyOf", "oneOf"])?
+                    });
                 }
-                let merged;
-                let branch = if count == 1 {
-                    item
-                } else {
-                    merged = combined(rule, item, &["anyOf", "oneOf"])?;
-                    &merged
-                };
-                if rule.get("oneOf").is_some() {
-                    for other in &seen {
+            }
+            if choices.is_empty() {
+                return Ok(IMPOSSIBLE.into());
+            }
+            if rule.get("oneOf").is_some() {
+                if let Some(body) =
+                    numbers::exclusive(&choices, |value| self.schema.accepts(rule, value))?
+                {
+                    return Ok(body);
+                }
+                for (index, branch) in choices.iter().enumerate() {
+                    for other in &choices[..index] {
                         if !self.disjoint(branch, other, 0)? {
                             return Err("overlapping oneOf domains for decoding".into());
                         }
                     }
-                    seen.push(branch.clone());
                 }
-                branches.push(self.build(branch)?);
             }
-            if branches.is_empty() {
-                return Err("empty alternatives".into());
-            }
+            let branches = choices
+                .iter()
+                .map(|item| self.build(item))
+                .collect::<Result<Vec<_>, _>>()?;
             return Ok(union(&branches));
         }
         if count == 0 {
