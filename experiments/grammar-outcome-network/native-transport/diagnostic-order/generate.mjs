@@ -407,9 +407,15 @@ export function buildDiagnosticOrderFixtures(root=repository,{archive}={}) {
     },
     {
       before:{lock:'2400f69f2af33de77dd289211cb06afd148a4ed3d16de015dba63083a01cbf44',
-        manifest:'79be4de2401aa4b7818b03085cb0eddce59e63aee7629f370ca9599a0ab00214'},
+        manifest:'b7fcbf89bb89041dd6b50cd9e7759d0118fa1f844e2745cb02f930cc9843fc47'},
       release:{version:'3.4.0',lock:'11b8de3b5a6c96e7983b67d171dbcee87c0d677d7db43d662a10ebed19574daf',
+        manifest:'96f2fd586d0e412fe71dd31450b9dbc6c59c2170f31f5122689377c02f382986'},
+    },
+    {
+      before:{lock:'11b8de3b5a6c96e7983b67d171dbcee87c0d677d7db43d662a10ebed19574daf',
         manifest:'ed99ddfced2d5875412f4ca3658088a68a1602b4c13844a716c3e67c895ecc27'},
+      release:{version:'3.5.0',lock:'c4edbc06d20210c287c3210765dac343b6713e18fca256bcd4196a0c6e42dfea',
+        manifest:'a40becaf55a6c28659c810aa02d74e3b92c92a54c67730520fc3f9449c38a535'},
     },
   ];
   const matchesProfile=({lock,manifest})=>dependencyProfile.lock.sha256===lock&&dependencyProfile.manifest.sha256===manifest;
