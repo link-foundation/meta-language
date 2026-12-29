@@ -80,6 +80,7 @@ mod shared_numeric_function_rules;
 pub mod snapshots;
 pub mod source;
 mod source_generation;
+mod span_lookup;
 pub mod sql_adapter;
 pub mod storage;
 mod structured_data_link_rules;
@@ -367,6 +368,10 @@ pub use semantics::{ProbabilisticTruthValue, Probability, TruthValue};
 pub use shared_numeric_function_links::encode_shared_numeric_function_definition;
 pub use snapshots::{MutableNetworkSnapshot, NetworkSnapshot, StructuralDiff};
 pub use source::{ByteRange, Point, SourceSpan};
+pub use span_lookup::{
+    EditUnit, LocateOptions, LocatedSpan, SpanEdit, SpanNormalization, TextInterval, WordOverlap,
+    locate, word_ngram_overlap,
+};
 pub use sql_adapter::{
     SQL_DIALECT_PROFILES, SqlAdapterError, SqlAdapterErrorKind, SqlDialectProfile,
     SqlRelationMapping, SqlSchemaRegistry, lower_sql, lower_sql_cst,

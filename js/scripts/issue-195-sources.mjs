@@ -19,7 +19,7 @@ export const ISSUE_195_SOURCE_REGISTER_PATH = 'parity/issue-195-sources.json';
 export const ISSUE_195_SOURCE_REGISTER_SCHEMA_VERSION = 1;
 
 const REPOSITORY = 'link-foundation/meta-language';
-export const TRACKED_ISSUES = Object.freeze([195, 197, 199, 224, 232, 233, 234, 235, 236, 237, 238, 239, 241, 242, 244, 248, 256, 257, 279]);
+export const TRACKED_ISSUES = Object.freeze([195, 197, 199, 224, 232, 233, 234, 235, 236, 237, 238, 239, 241, 242, 243, 244, 248, 256, 257, 279]);
 export const TRACKED_PULL_REQUESTS = Object.freeze([196, 201, 226, 247, 249, 250, 253, 255, 258]);
 const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 

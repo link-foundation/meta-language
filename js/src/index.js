@@ -1,3 +1,4 @@
+export { locate, wordNgramOverlap } from './span-lookup.js';
 export { agreeWithNumber, analyzeMorphology, inflect } from './natural-language-morphology.js';
 import { projectTypeScriptTyping as projectTypeScriptTypingDetails } from './typescript-portable-typing.js';
 
