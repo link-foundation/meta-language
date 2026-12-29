@@ -71,16 +71,12 @@ export const ciIntegrationNamingSources = Object.freeze({
   'rust/tests/unit/typescript_erasure.rs': 'B70 physical field source view names',
 });
 const root = new URL('../../', import.meta.url);
-const archiveDigest = '9643ad97da763d12e005c6b923135aedfce209be7e9cce1e9b02b9d62f641d1c';
+const archiveDigest = '4609e59e77a3a8c384de03632a2757aa54531276f7963d3b78c339f5b60b6353';
 const digest = source => createHash('sha256').update(source).digest('hex');
 let archive;
 
 /** Authenticate a complete input before exposing either review's source view. */
 export function restoreCiIntegrationSource(source, file, parent) {
-  if (file === 'js/src/index.d.ts' && digest(source) === '834abe5cff6ab7019562e8f4992e9f75579eb3132a84b89f60da514052522092') {
-    source = source.slice(0, source.indexOf('\n/** A JSON Schema 2020-12'));
-    assert.equal(digest(source), 'a7ddff77fa7200c9d9ecd825ee90af4978ec1f0d84b505be54c7a62cf864d050');
-  }
   if (!archive) {
     const bytes = readFileSync(new URL(ciIntegrationHistoryPath, root));
     assert.equal(digest(bytes), archiveDigest);
