@@ -75,6 +75,9 @@ export function assertModernArrayIdentityTranslation(source,previousMessage){
    {id:'source-qualified reference implementation in 3.3.0',minimum:'3.3.0',maximum:'3.3.1',
     includeMinimum:true,includeMaximum:false,expected:true,
     evidence:'The concept syntax release retains the checked reference policy and executes the independent owner identity comparison below.'},
+   {id:'source-qualified reference implementation in 3.4.0',minimum:'3.4.0',maximum:'3.4.1',
+    includeMinimum:true,includeMaximum:false,expected:true,
+    evidence:'The span lookup release retains the pinned reference identity rules and the independent owner comparison below.'},
   ],
  },active);
  assert.equal(selected.expected,true);

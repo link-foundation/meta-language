@@ -144,7 +144,7 @@ test('current frontend decisions derive borrowed type queries and optional tuple
       minimum:'1.0.0',maximum:'1.0.1',includeMinimum:true,includeMaximum:false,
       expected:{allowTuple:true,sourceSha256:'44fde15e3f286c8d891519819251433295c5a7ef1e4a6e1424fd846800809ce6'},
       evidence:'Complete current frontend source definition and original test inverse; independent frozen-array source oracle below, then complete normal generated Rust owner.'},
-      ...[['3.2.1','3.2.2'],['3.3.0','3.3.1']].map(([minimum,maximum])=>({
+      ...[['3.2.1','3.2.2'],['3.3.0','3.3.1'],['3.4.0','3.4.1']].map(([minimum,maximum])=>({
         id:'array-and-frozen-tuple-source-context-'+minimum,minimum,maximum,includeMinimum:true,includeMaximum:false,
         expected:{allowTuple:true,sourceSha256:'44fde15e3f286c8d891519819251433295c5a7ef1e4a6e1424fd846800809ce6'},
         evidence:'The frontend bytes match the original profile. The independent JavaScript and generated predicate checks below cover the active package.',
@@ -152,7 +152,7 @@ test('current frontend decisions derive borrowed type queries and optional tuple
   const active = JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version;
   const selected = selectVersionedAssertion(policy,active);
   assert.equal(createHash('sha256').update(source).digest('hex'),selected.expected.sourceSha256,'only the explicit current implementation epoch selects this extension');
-  for(const uncovered of ['0.99.0','1.0.1','2.0.0','3.2.2','3.3.1'])assert.throws(()=>selectVersionedAssertion(policy,uncovered),/uncovered active version/u);
+  for(const uncovered of ['0.99.0','1.0.1','2.0.0','3.2.2','3.3.1','3.4.1'])assert.throws(()=>selectVersionedAssertion(policy,uncovered),/uncovered active version/u);
   assert.equal(runInNewContext("function selectedPair(flag){return flag?Object.freeze([2,3]):null;}JSON.stringify([Array.isArray(selectedPair(true)),Array.isArray(selectedPair(false)),Object.isFrozen(selectedPair(true))]);",{},{timeout:1000}),'[true,false,true]','independent actual JavaScript frozen-array and nullish oracle');
 
   const raw = emitRust(checkProgram(parseJavaScript(source))).text;

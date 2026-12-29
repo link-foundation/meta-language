@@ -2869,7 +2869,7 @@
 (2869: (meta: (t: semantic) (n: 1) (term: string%20value) (def: parity%2Ffixtures%2Fmodern-javascript-array-parity.lino) (lang: meta-language%20structured%20data)))
 (2870: 334 2869 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (2871: 337 2862 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
-(2872: (meta: (t: semantic) (n: 1) (term: string%20value) (def: b92e372a7c02100893626f3fa119513cb64d74c9af4d465851d78bf58f7016ec) (lang: meta-language%20structured%20data)))
+(2872: (meta: (t: semantic) (n: 1) (term: string%20value) (def: 8d275e0c9f16989ec1dc13e417910b2920f3e67c754e5f546fd3478f6297d009) (lang: meta-language%20structured%20data)))
 (2873: 340 2872 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (2874: 2867 2868 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (2875: (meta: (t: semantic) (n: 1) (term: string%20value) (def: conversation-contract%3AcompactContributorInstructionsRequest) (lang: meta-language%20structured%20data)))
