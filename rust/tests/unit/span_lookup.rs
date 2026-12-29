@@ -96,10 +96,9 @@ fn russian_annotations_preserve_the_source() {
     let fragment = "5 лет в \"Примере\", ведущий инженер";
     let network = LinkNetwork::parse(source, "Russian", ParseConfiguration::default());
     assert!(!source.contains(fragment));
-    assert!(
-        locate(&network, fragment, &LocateOptions::default())
-            .unwrap()
-            .is_empty()
+    assert_eq!(
+        locate(&network, fragment, &LocateOptions::default()).unwrap(),
+        [] as [meta_language::LocatedSpan; 0]
     );
     let options = LocateOptions {
         normalize: vec![SpanNormalization::Quotes, SpanNormalization::Whitespace],
@@ -117,7 +116,7 @@ fn russian_annotations_preserve_the_source() {
         hit.normalizations,
         [SpanNormalization::Whitespace, SpanNormalization::Quotes]
     );
-    assert!(hit.edits.is_empty());
+    assert_eq!(hit.edits, [] as [meta_language::SpanEdit; 0]);
     assert_eq!(network.reconstruct_text(), source);
 }
 
@@ -138,7 +137,7 @@ fn tokens_without_spans() {
     );
     assert_eq!(hits[0].text, "лет в «Примере»");
     assert_eq!(hits[0].normalizations, options.normalize);
-    assert!(hits[0].edits.is_empty());
+    assert_eq!(hits[0].edits, [] as [meta_language::SpanEdit; 0]);
 }
 
 #[test]
