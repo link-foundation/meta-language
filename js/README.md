@@ -136,6 +136,36 @@ with UTF-8 HTML or Markdown, PDF or DOCX. PDF and DOCX have format-specific
 text rules. For compressed text, inspect `span.origin` for the stream or part
 name and decoded byte interval. The source interval covers the encoded payload.
 
+### Locate a quote or shared word sequence
+
+```js
+import { LinkNetwork, locate, wordNgramOverlap } from 'meta-language';
+
+const network = new LinkNetwork();
+network.insertSourceToken('Russian', '📌 5 лет в «Примере»');
+const normalize = ['whitespace', 'quotes'];
+const [hit] = locate(network, '5 лет в "Примере"', { normalize });
+console.log(hit.start, hit.text, hit.normalizations); // 3, 5 лет в «Примере», ['whitespace', 'quotes']
+
+const hits = locate(network, '6 лет в Примере', { maxEdits: 1, unit: 'word' });
+console.log(hits.find(match => match.start === 3).edits);
+console.log(wordNgramOverlap('5 лет в компании', 'за 5 лет', 2));
+```
+
+Offsets are half-open UTF-16 code unit positions, suitable for `String.slice`.
+Use `{ normalize }` as the optional fourth argument to `wordNgramOverlap`.
+
+The default search is literal and includes overlapping matches. Choose any of
+`softHyphen`, `nfkc`, `whitespace`, `quotes`, `dashes`, `yo` and `case`.
+The result reports the rules needed for each occurrence. An empty projection
+has no matches. A positive edit budget returns all matching windows, including
+shorter or longer alternatives. Edit positions count projected graphemes
+(default) or words from zero within the match and fragment. Word comparison
+ignores separators. Words contain letters, numbers, combining marks, connector
+punctuation and internal apostrophes. Shared n-grams retain both original
+spellings, including separators. Queries reject more than 100,000 results or
+an edit band larger than 8,000,000 cells.
+
 ### Compose a sentence from concepts
 
 Bind language aliases once. The sequence joins spellings verbatim, so the

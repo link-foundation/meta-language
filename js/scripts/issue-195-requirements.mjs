@@ -157,6 +157,7 @@ export const ISSUE_195_SOURCES = Object.freeze({
   runtimeGrammarAvailability: 'https://github.com/link-foundation/meta-language/issues/244',
   visibleText: 'https://github.com/link-foundation/meta-language/issues/238',
   naturalLanguageValues: 'https://github.com/link-foundation/meta-language/issues/242',
+  spanLookup: 'https://github.com/link-foundation/meta-language/issues/243',
   conceptSyntax: 'https://github.com/link-foundation/meta-language/issues/279',
   conceptSyntaxDelivery: 'https://github.com/link-foundation/meta-language/issues/279#issuecomment-8079139872',
   documentText: 'https://github.com/link-foundation/meta-language/issues/239',
@@ -1482,6 +1483,7 @@ export async function buildIssue195Manifest(root) {
     ...buildVisibleTextRequirements(fixtureCatalog),
     ...buildConceptSyntaxRequirements(fixtureCatalog),
     ...buildValueRequirements(fixtureCatalog),
+    ...buildSpanLookupRequirements(fixtureCatalog),
   ];
   const consumersByRow = downstreamByRow(parseConsumerMatrix(consumerMatrixText));
   for (const entry of requirements) {
@@ -1579,6 +1581,33 @@ function buildConceptSyntaxRequirements(fixtureCatalog) {
       implementationEntryPoints: {
         javascript: ['js/src/concept-syntax.js', 'js/src/concept-ontology.js', 'js/src/data/concept-syntax.lino'],
         rust: ['rust/src/concept_ontology/syntax.rs', 'rust/src/concept_ontology.rs', 'rust/src/data/concept-syntax.lino'],
+      },
+      verifications: runtimes.map(runtime => verification({
+        requirementId: id, runtime, suffix: 'behavior', fixtureIds: [fixtureId], assertions: [group],
+      })),
+    });
+  });
+}
+
+function buildSpanLookupRequirements(fixtureCatalog) {
+  const runtimes = ['javascript', 'rust'];
+  return Object.entries({
+    exact: 'Locate every overlapping original span under selected NFKC, whitespace, quote, dash, Russian yo, case and soft hyphen rules. Report only needed rules and preserve UTF-16 or UTF-8 offsets.',
+    grapheme: 'With an explicit edit budget, find approximate spans and return minimum insert, delete and replace scripts in extended grapheme clusters.',
+    word: 'Count changed word segments separately from typography and report both projected positions in each ordered edit.',
+    overlap: 'Compare contiguous word n-grams and report every corresponding pair of original intervals, including repeated and overlapping occurrences.',
+  }).map(([group, expectedBehavior]) => {
+    const id = 'I195-SPAN-LOOKUP-' + group.toUpperCase();
+    const fixtureId = 'span-lookup:' + group;
+    fixtureCatalog[fixtureId] = pinnedFixture('parity/fixtures/span-lookup.lino', group);
+    return requirement({
+      id, area: 'span-lookup', expectedBehavior, source: ISSUE_195_SOURCES.spanLookup,
+      scope: { language: 'Unicode text', version: '1', edition: 'Span lookup',
+        aliases: [], extensions: [], construct: group },
+      requiredRuntimes: runtimes,
+      implementationEntryPoints: {
+        javascript: ['js/src/span-lookup.js', 'js/src/data/span-lookup.lino'],
+        rust: ['rust/src/span_lookup.rs', 'rust/src/data/span-lookup.lino'],
       },
       verifications: runtimes.map(runtime => verification({
         requirementId: id, runtime, suffix: 'behavior', fixtureIds: [fixtureId], assertions: [group],

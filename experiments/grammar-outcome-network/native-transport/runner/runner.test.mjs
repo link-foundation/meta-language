@@ -116,16 +116,20 @@ test('shared JavaScript dependencies accept qualified releases and refuse every 
     if (file === lockfile) document.packages[''].version = version;
     return [file, Buffer.from(JSON.stringify(document, null, 2) + '\n')];
   }));
-  const nextRelease = releaseFiles('3.3.0');
-  verify(nextRelease);
-  const previousManifest = JSON.parse(nextRelease[manifest]);
-  previousManifest.dependencies['links-notation'] = '^0.35.0';
-  assert.throws(() => verify({...nextRelease, [manifest]: Buffer.from(JSON.stringify(previousManifest, null, 2) + '\n')}),
-    /uncovered JavaScript package version/u);
-  assert.throws(() => verify(releaseFiles('3.3.1')), /uncovered JavaScript package version/u);
-  for (const file of [manifest, lockfile]) {
-    const altered = Buffer.concat([nextRelease[file], Buffer.from('\n')]);
-    assert.throws(() => verify({...nextRelease, [file]: altered}), /uncovered JavaScript package version/u);
+  for (const version of ['3.3.0', '3.4.0']) {
+    const nextRelease = releaseFiles(version);
+    verify(nextRelease);
+    const previousManifest = JSON.parse(nextRelease[manifest]);
+    previousManifest.dependencies['links-notation'] = '^0.35.0';
+    assert.throws(() => verify({...nextRelease, [manifest]: Buffer.from(JSON.stringify(previousManifest, null, 2) + '\n')}),
+      /uncovered JavaScript package version/u);
+    for (const file of [manifest, lockfile]) {
+      const altered = Buffer.concat([nextRelease[file], Buffer.from('\n')]);
+      assert.throws(() => verify({...nextRelease, [file]: altered}), /uncovered JavaScript package version/u);
+    }
+  }
+  for (const version of ['3.3.1', '3.4.1']) {
+    assert.throws(() => verify(releaseFiles(version)), /uncovered JavaScript package version/u);
   }
 
   const edit = (file, mutate) => {

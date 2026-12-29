@@ -194,6 +194,7 @@ mod shared_numeric_function_links;
 mod source_generation;
 mod source_points;
 mod source_text_bytes;
+mod span_lookup;
 mod storage;
 mod structured_data_links;
 mod structured_data_records;

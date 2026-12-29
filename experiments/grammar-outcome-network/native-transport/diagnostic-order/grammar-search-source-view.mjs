@@ -40,7 +40,17 @@ export function restoreGrammarSearchSource(file, currentSource) {
   if (!recipes.has(file)) return null;
   const current = pin(currentSource);
   let predecessorSource = currentSource;
-  if (file === documentTextRecipe.source.file && current.sha256 === 'a69be7a574b76221b5720713145355dffa0d2695315e1d5a6a35e540fbf93819') {
+  if (file === documentTextRecipe.source.file && current.sha256 === '0a05490d79442ede9b2f972ce647a3103997abccef5edb5db36fcb62978d5851') {
+    predecessorSource = predecessorSource.replace('mod span_lookup;\n', '').replace(
+      `pub use span_lookup::{
+    EditUnit, LocateOptions, LocatedSpan, SpanEdit, SpanNormalization, TextInterval, WordOverlap,
+    locate, word_ngram_overlap,
+};
+`, '',
+    );
+    assert.equal(pin(predecessorSource).sha256, 'a69be7a574b76221b5720713145355dffa0d2695315e1d5a6a35e540fbf93819', 'complete crate root before the span lookup exports');
+  }
+  if (file === documentTextRecipe.source.file && pin(predecessorSource).sha256 === 'a69be7a574b76221b5720713145355dffa0d2695315e1d5a6a35e540fbf93819') {
     predecessorSource = predecessorSource.replace(
       `pub use concept_ontology::{
     ConceptOntologyImportReport, ConceptOntologySeedReport, ConceptRecordSeedReport, ConceptSyntax,

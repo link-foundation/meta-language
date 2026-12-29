@@ -2085,6 +2085,27 @@ adapter limits do not replace parser evaluation, recovery or memory budgets,
 or establish generic any/all grammar selection, global concept-sharing proofs
 or full grammar coverage. Native execution remains a CI obligation.
 
+### Span lookup
+
+Both packages search the network's reconstructed source without changing any
+link. The shared Links rules in `src/data/span-lookup.lino` order optional
+normalizations and define punctuation, word segments and resource bounds.
+Each projected unit keeps the original grapheme interval that produced it.
+Matches retain the exact spelling and half-open source offsets in UTF-16 code
+units for JavaScript and UTF-8 bytes for Rust. A partial compatibility expansion
+cannot support a match. Empty projected fragments yield no hits.
+
+Literal lookup is the default. Exact search includes overlapping occurrences
+and every original grapheme interval that projects to the fragment, including
+ignored edge characters and parts of whitespace runs. A positive edit budget
+selects approximate search over graphemes or word segments. Each contiguous
+nonempty window within budget yields a minimum script from the projected
+window to the projected fragment. Ties prefer diagonal alignment, then
+deletion, then insertion. Each match drops redundant normalizations in shared
+rule order while retaining the attained distance. The paired word overlap
+operation joins equal sequences of consecutive word segments in left then
+right occurrence order. Both spans include intervening punctuation and spacing.
+
 ### Document text and source offsets
 
 The Links network exposes the same visible-text projection for HTML, Markdown,

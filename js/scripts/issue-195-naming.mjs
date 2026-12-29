@@ -430,6 +430,15 @@ const BASE_NAME_INVENTORIES = Object.freeze([
     recordOf: (name) => 'ontology.' + name,
   },
   {
+    inventory: 'span lookup',
+    files: ['js/src/span-lookup.js', 'js/src/index.d.ts', 'rust/src/span_lookup.rs'],
+    extract: (text) => captures(text,
+      /^(?:export (?:function|interface|type)|pub (?:fn|struct|enum)) (locate|wordNgramOverlap|word_ngram_overlap|SpanNormalization|EditUnit|LocateOptions|SpanEdit|LocatedSpan|TextInterval|WordOverlap)\b/gmu)
+      .map((name) => name.replace(/([a-z])([A-Z])/gu, '$1-$2').replaceAll('_', '-').toLowerCase())
+      .map((name) => ({ 'word-ngram-overlap': 'find-shared-word-sequences', 'span-edit': 'span-change' })[name] ?? name),
+    recordOf: (name) => 'lookup.' + name,
+  },
+  {
     inventory: 'natural language values',
     files: ['js/src/natural-language-values.js', 'rust/src/natural_language_values.rs'],
     extract: (text) => captures(text,
