@@ -32,10 +32,10 @@ fn json_schema_grammar_and_document_parity() {
                         .to_string()
                         .contains("CharRange expands")
                 );
-                assert!(!emit(&status).unwrap().0.is_empty());
+                assert_ne!(emit(&status).unwrap().0, "");
             }
             for emit in [emit_abnf, emit_antlr, emit_pest, emit_tree_sitter_json] {
-                assert!(!emit(&grammar).unwrap().0.is_empty());
+                assert_ne!(emit(&grammar).unwrap().0, "");
             }
         }
         let grammars = [
