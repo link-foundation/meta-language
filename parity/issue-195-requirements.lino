@@ -3252,7 +3252,7 @@
 (3252: 310 3251 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (3253: (meta: (t: semantic) (n: 1) (term: string%20value) (def: docs%2Fvision.md%23dependencies%3A%20inventory%20of%20every%20dependency%2C%20toolchain%2C%20action%20and%20image%20at%20its%20current%20stable%20release) (lang: meta-language%20structured%20data)))
 (3254: 313 3253 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
-(3255: (meta: (t: semantic) (n: 1) (term: string%20value) (def: f355fb77431420c1df3ce1d8d04964aa42b2a507e5b91e3e408fdba32af96dcf) (lang: meta-language%20structured%20data)))
+(3255: (meta: (t: semantic) (n: 1) (term: string%20value) (def: fe52fb83949379751f5758bb191851b2a511ed55064b12f244b2de72109e2ef0) (lang: meta-language%20structured%20data)))
 (3256: 316 3255 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (3257: 3249 3250 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (3258: (meta: (t: semantic) (n: 1) (term: string%20value) (def: planned%3Arepository-directive%3Ai195-issue-197-dependencies) (lang: meta-language%20structured%20data)))
