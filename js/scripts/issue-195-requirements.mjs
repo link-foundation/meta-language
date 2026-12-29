@@ -20,6 +20,14 @@ export const ISSUE_195_SOURCES = Object.freeze({
   releaseToolConsumer: 'https://github.com/link-foundation/meta-language/issues/197#issuecomment-7681515281',
   peggyParserGeneration: 'https://github.com/link-foundation/meta-language/issues/197#issuecomment-7946162742',
   remainingScope: 'https://github.com/link-foundation/meta-language/issues/199',
+  nativeHtmlNpm: 'https://github.com/link-foundation/meta-language/issues/230',
+  nativeHtmlGrammarConsumer: 'https://github.com/link-foundation/meta-language/issues/230#issuecomment-7413748328',
+  nativeHtmlSpanSearch: 'https://github.com/link-foundation/meta-language/issues/230#issuecomment-7677403114',
+  nativeHtmlAudit: 'https://github.com/link-foundation/meta-language/issues/230#issuecomment-7879592082',
+  nativeHtmlPeggy: 'https://github.com/link-foundation/meta-language/issues/230#issuecomment-8099621569',
+  nativeHtmlLatest: 'https://github.com/link-foundation/meta-language/issues/230#issuecomment-8101495128',
+  nativeHtmlCiPause: 'https://github.com/link-foundation/meta-language/pull/251#issuecomment-7127800470',
+  nativeHtmlDelivery: 'https://github.com/link-foundation/meta-language/pull/251#issuecomment-8170615887',
   larkRegexTerminals: 'https://github.com/link-foundation/meta-language/issues/233',
   jsonRecovery: 'https://github.com/link-foundation/meta-language/issues/241',
   automatedTranslationPause: 'https://github.com/link-foundation/meta-language/issues/248',
@@ -929,6 +937,76 @@ function buildValidationAndDeliveryRequirements(fixtureCatalog, extensions) {
   return requirements;
 }
 
+function buildNativeHtmlNpmRequirements(fixtureCatalog) {
+  fixtureCatalog['npm:html-readme'] = pinnedFixture('js/README.md', 'Parse HTML with source positions');
+  fixtureCatalog['npm:native-html'] = pinnedFixture(
+    'js/tests/downstream-native-html.test.js',
+    'the public entry point parses the HTML fixture with the native grammar and preserves syntax and spans',
+  );
+  const scope = {
+    language: 'JavaScript',
+    version: 'Node.js >=22',
+    edition: 'npm public ESM entry point',
+    aliases: ['HTML'],
+    extensions: ['.html'],
+  };
+  const declarations = [
+    {
+      id: 'I195-NPM-NATIVE-HTML-DOCUMENTATION',
+      area: 'package-documentation',
+      construct: 'native HTML public entry point and tree shape',
+      expectedBehavior: 'The package README demonstrates the native HTML public entry point and how to read tag names, attributes, children, text, UTF-8 byte spans, and JavaScript string offsets.',
+      entryPoints: ['js/README.md', 'js/src/index.js'],
+      suffix: 'example',
+      assertions: ['publicEntryPoint', 'tagAttributesChildrenTextAndSpans'],
+    },
+    {
+      id: 'I195-NPM-NATIVE-HTML-NODE-MINIMUM',
+      area: 'package-documentation',
+      construct: 'minimum Node.js version',
+      expectedBehavior: 'The JavaScript documentation states the same minimum Node.js version as the npm engine declaration.',
+      entryPoints: ['js/README.md', 'js/package.json'],
+      suffix: 'documentation',
+      assertions: ['declaredEngineMatchesDocumentation'],
+    },
+    {
+      id: 'I195-DELIVERY-NPM-NATIVE-HTML-PUBLISHED',
+      area: 'package-delivery',
+      construct: 'published native HTML npm package in lockstep with the Rust 1.0.0 release',
+      version: 'npm and crates.io 1.0.0; Node.js >=22',
+      expectedBehavior: 'The npm and crates.io packages are released from the same v1.0.0 commit, and an offline consumer of that exact npm artifact parses HTML with the native grammar through the public entry point.',
+      entryPoints: ['js/scripts/release-publication.mjs', 'js/scripts/run-issue-195-consumer.mjs', 'js/scripts/run-issue-195-evidence.mjs'],
+      suffix: 'release-delivery',
+      checkpoint: 'release-delivery',
+      fixture: 'npm:native-html',
+      assertions: ['samePublishedRelease', 'installedNativeHtmlTreeAndSpans'],
+    },
+    {
+      id: 'I195-DELIVERY-NPM-CURRENT-PUBLISHED',
+      source: ISSUE_195_SOURCES.nativeHtmlLatest,
+      area: 'package-delivery',
+      construct: 'current npm release and public grammar APIs',
+      expectedBehavior: 'The latest npm version and dependencies match the tagged manifest. A clean install passes npm audit, parses native HTML, parses and emits a recursive grammar and searches typed spans offline.',
+      entryPoints: ['js/scripts/release-publication.mjs', 'js/scripts/run-issue-195-consumer.mjs', 'js/scripts/run-issue-195-evidence.mjs'],
+      suffix: 'release-delivery',
+      checkpoint: 'release-delivery',
+      fixture: 'npm:native-html',
+      assertions: ['samePublishedRelease', 'latestDependenciesMatch', 'auditClean', 'installedGrammarSurface'],
+    },
+  ];
+  return declarations.map(({ id, source = ISSUE_195_SOURCES.nativeHtmlNpm, area, construct, version = scope.version, expectedBehavior,
+    entryPoints, suffix, assertions, fixture = 'npm:html-readme', checkpoint }) => requirement({
+    id, source, area,
+    scope: { ...scope, version, construct },
+    expectedBehavior,
+    requiredRuntimes: ['javascript'],
+    implementationEntryPoints: { javascript: entryPoints },
+    verifications: [verification({
+      requirementId: id, runtime: 'javascript', suffix, fixtureIds: [fixture], assertions, checkpoint,
+    })],
+  }));
+}
+
 function buildGateRequirements(fixtureCatalog) {
   const faults = [
     'plain-text-parser-fallback',
@@ -1315,6 +1393,7 @@ export async function buildIssue195Manifest(root) {
     ...buildTranslationRequirements(fixtureCatalog, inventory.extensionDispatch),
     ...buildCrossCuttingRequirements(fixtureCatalog, inventory.extensionDispatch),
     ...buildValidationAndDeliveryRequirements(fixtureCatalog, inventory.extensionDispatch),
+    ...buildNativeHtmlNpmRequirements(fixtureCatalog),
     ...buildGateRequirements(fixtureCatalog),
     ...buildCacheCleanupRequirements(fixtureCatalog, {
       requirement, verification, pinnedFixture, source: ISSUE_195_SOURCES.cacheCleanup,

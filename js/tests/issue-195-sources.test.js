@@ -195,6 +195,7 @@ test('source discovery includes every original and follow-up discussion endpoint
     'issues/197', 'issues/197/comments?per_page=100',
     'issues/199', 'issues/199/comments?per_page=100',
     'issues/224', 'issues/224/comments?per_page=100',
+    'issues/230', 'issues/230/comments?per_page=100',
     'issues/232', 'issues/232/comments?per_page=100',
     'issues/233', 'issues/233/comments?per_page=100',
     'issues/234', 'issues/234/comments?per_page=100',
@@ -216,16 +217,18 @@ test('source discovery includes every original and follow-up discussion endpoint
     'issues/226/comments?per_page=100', 'pulls/226/comments?per_page=100', 'pulls/226/reviews?per_page=100',
     'issues/249/comments?per_page=100', 'pulls/249/comments?per_page=100', 'pulls/249/reviews?per_page=100',
     'issues/247/comments?per_page=100', 'pulls/247/comments?per_page=100', 'pulls/247/reviews?per_page=100',
+    'issues/251/comments?per_page=100', 'pulls/251/comments?per_page=100', 'pulls/251/reviews?per_page=100',
     'issues/250/comments?per_page=100', 'pulls/250/comments?per_page=100', 'pulls/250/reviews?per_page=100',
     'issues/253/comments?per_page=100', 'pulls/253/comments?per_page=100', 'pulls/253/reviews?per_page=100',
     'issues/255/comments?per_page=100', 'pulls/255/comments?per_page=100', 'pulls/255/reviews?per_page=100',
     'issues/258/comments?per_page=100', 'pulls/258/comments?per_page=100', 'pulls/258/reviews?per_page=100',
   ].map((endpoint) => `repos/link-foundation/meta-language/${endpoint}`).sort());
   assert.equal(discussion.issue.number, 195);
-  assert.deepEqual(discussion.issues.map(({ number }) => number), [197, 199, 224, 232, 233, 234, 235, 236, 237, 238, 239, 241, 242, 243, 244, 248, 256, 257, 279]);
+  assert.deepEqual(discussion.issues.map(({ number }) => number), [197, 199, 224, 230, 232, 233, 234, 235, 236, 237, 238, 239, 241, 242, 243, 244, 248, 256, 257, 279]);
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/199/comments')));
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/201/comments')));
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/226/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/230/comments')));
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/232/comments')));
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/233/comments')));
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/234/comments')));
@@ -237,6 +240,7 @@ test('source discovery includes every original and follow-up discussion endpoint
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/244/comments')));
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/247/comments')));
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/248/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/251/comments')));
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/250/comments')));
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/237/comments')));
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/253/comments')));
@@ -249,7 +253,7 @@ test('source discovery includes every original and follow-up discussion endpoint
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/249/comments')));
   assert.ok(discussion.comments.some(({ body }) => body.includes('pulls/249/comments')));
   const reviews = discussion.comments.filter(({ body }) => body === 'A reviewed requirement');
-  assert.equal(reviews.length, 9);
+  assert.equal(reviews.length, 10);
   assert.ok(reviews.every(({ created_at, updated_at }) => created_at === updated_at && updated_at === '2026-10-12T00:00:00Z'));
   assert.ok(discussion.comments.every(({ body }) => body !== ''));
 });
