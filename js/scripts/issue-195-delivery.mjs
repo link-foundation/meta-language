@@ -78,6 +78,28 @@ export function deliveryAssertions(report, sides, expected, context) {
   ]));
 }
 
+export function publishedNativeHtmlAssertions(report, expected, context, provenance) {
+  return publishedGrammarAssertions(report, expected, context, provenance, '1.0.0');
+}
+
+/** A later release cannot stand in for the original 1.0.0 obligation. */
+export function publishedGrammarAssertions(report, expected, context, { metadata, commit, ref, fixtureSha256 }, version = context.version) {
+  const result = { samePublishedRelease: false, installedNativeHtmlTreeAndSpans: false };
+  if (context.version !== version || metadata?.version !== version || ref !== `refs/tags/v${version}` || !report?.npm) {
+    return result;
+  }
+  const npm = deliveryAssertions(report, ['npm'], expected, context);
+  const integrity = metadata.dist?.integrity;
+  const publishedNpm = npm.exactArtifactChecksum && typeof integrity === 'string' && integrity.length > 0 &&
+    integrity === report.npm.checksum.expectedIntegrity;
+  const bothPackages = deliveryAssertions(report, ['npm', 'crate'], expected, context);
+  result.samePublishedRelease = publishedNpm && bothPackages.exactArtifactChecksum &&
+    report.crate.gitRevision === commit && report.crate.gitCheckoutClean === true && metadata.gitHead === commit;
+  result.installedNativeHtmlTreeAndSpans = publishedNpm && npm.cleanEnvironment && npm.offlineFirstParse &&
+    report.npm.nativeHtmlFixtureSha256 === fixtureSha256;
+  return result;
+}
+
 /**
  * Whether every supported platform produced at least one report and every report
  * for it satisfies all consumer assertions, with a reason for each platform that

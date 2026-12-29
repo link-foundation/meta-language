@@ -15,6 +15,7 @@ import {
 } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 
 import { acquireLease } from '../../scripts/lib/cache-cleanup.mjs';
 import { buildIssue195Manifest } from './issue-195-acceptance-lib.mjs';
@@ -22,6 +23,8 @@ import { measureCacheCleanup } from './issue-195-cache-evidence.mjs';
 import {
   DELIVERY_CONSUMER_ASSERTIONS,
   deliveryAssertions,
+  publishedGrammarAssertions,
+  publishedNativeHtmlAssertions,
   supportedPlatformCoverage,
 } from './issue-195-delivery.mjs';
 import { buildEvidencePlan, observedEvidenceForCell } from './issue-195-evidence-plan.mjs';
@@ -706,7 +709,7 @@ async function produceDeliveryEvidence(kind) {
     '--crate', candidates.crate,
     '--work-dir', consumerDirectory,
     '--out', localReport,
-    ...(kind === 'published' ? ['--dependency-upgrade'] : ['--release-tools']),
+    ...(kind === 'published' ? ['--dependency-upgrade', '--published'] : ['--release-tools']),
   ], { allowFailure: true });
   const reports = await readPlatformReports(consumer.ok ? localReport : null);
   const crateSource = path.join(
@@ -724,6 +727,36 @@ async function produceDeliveryEvidence(kind) {
   };
   const reportArtifacts = { commands: [], artifacts: reports.map(({ artifact }) => artifact) };
   const local = reports.find(({ file }) => file === localReport)?.report ?? null;
+  const nativeHtmlRelease = 'i195-delivery-npm-native-html-published-javascript-release-delivery';
+  const currentRelease = 'i195-delivery-npm-current-published-javascript-release-delivery';
+  if (kind === 'published' && local) {
+    const metadata = readProjectData(path.join(artifactsDirectory, 'npm-registry.lino'));
+    const provenance = {
+      metadata, commit, ref: process.env.GITHUB_REF,
+      fixtureSha256: manifest.fixtureCatalog['npm:native-html'].sha256,
+    };
+    const current = publishedGrammarAssertions(local, expected, deliveryContext, provenance);
+    if (current.samePublishedRelease) {
+      observe(currentRelease, 'samePublishedRelease', 'npm and the clean crate match the release commit');
+    }
+    if (current.installedNativeHtmlTreeAndSpans) {
+      observe(currentRelease, 'installedGrammarSurface', 'offline HTML, recursive grammar, emitter and typed span tests');
+      const succeeded = (label) => local.logs.some((log) => log.label === label && log.exit === 0);
+      const latest = local.npm.dependencyUpgrade?.latest;
+      if (succeeded('npm-view') && latest?.version === packageMetadata.version &&
+          isDeepStrictEqual(latest.dependencies, packageMetadata.dependencies)) {
+        observe(currentRelease, 'latestDependenciesMatch', 'npm view matches the tagged version and dependencies');
+      }
+      if (succeeded('npm-audit')) observe(currentRelease, 'auditClean', 'npm audit of the installed production dependencies');
+    }
+    const nativeHtml = publishedNativeHtmlAssertions(local, expected, deliveryContext, provenance);
+    if (nativeHtml.samePublishedRelease) {
+      observe(nativeHtmlRelease, 'samePublishedRelease', 'npm integrity, registry gitHead, clean crate VCS revision and v1.0.0 tag agree');
+    }
+    if (nativeHtml.installedNativeHtmlTreeAndSpans) {
+      observe(nativeHtmlRelease, 'installedNativeHtmlTreeAndSpans', 'offline native HTML test of the installed npm release');
+    }
+  }
   if (kind === 'published') await recordDependencyUpgradeDelivery(local, candidates);
   if (kind === 'candidate' && consumer.ok && local) {
     const testId = 'i195-issue-197-release-tools-javascript-behavior';
