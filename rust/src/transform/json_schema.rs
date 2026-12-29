@@ -90,15 +90,15 @@ const fn kind(value: &Value) -> &'static str {
 
 fn tokens(rule: &Value) -> Vec<String> {
     if let Some(items) = rule["enum"].as_array() {
-        items.iter().map(ToString::to_string).collect()
-    } else if let Some(value) = rule.get("const") {
-        vec![value.to_string()]
-    } else {
-        list(&rule["type"])
-            .iter()
-            .map(|item| item.as_str().unwrap_or("value").to_owned())
-            .collect()
+        return items.iter().map(ToString::to_string).collect();
     }
+    if let Some(value) = rule.get("const") {
+        return vec![value.to_string()];
+    }
+    list(&rule["type"])
+        .iter()
+        .map(|item| item.as_str().unwrap_or("value").to_owned())
+        .collect()
 }
 
 struct Schema<'a> {

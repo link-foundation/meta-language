@@ -566,18 +566,19 @@ impl Builder<'_, '_> {
         if limit == 0 {
             return Ok(r#""[" space "]""#.into());
         }
-        let mut body = String::new();
-        if cells.len() < limit {
+        let mut body = if cells.len() < limit {
             let tail = self.build(rule.get("items").unwrap_or(&Value::Bool(true)))?;
             if cells.is_empty() {
                 cells.push(tail.clone());
             }
-            body = repeat(
+            repeat(
                 &format!("separator {tail}"),
                 min.saturating_sub(cells.len()),
                 (limit != usize::MAX).then_some(limit - cells.len()),
-            );
-        }
+            )
+        } else {
+            String::new()
+        };
         for (index, cell) in cells.iter().enumerate().rev() {
             let separator = if index == 0 { "" } else { "separator " };
             body = format!("{separator}{cell} {body}");
