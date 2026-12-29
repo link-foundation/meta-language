@@ -1756,10 +1756,12 @@ jobs:
         run: node scripts/release-publication.mjs --preflight
         working-directory: js
 
-      - name: Install and audit the tagged runtime dependencies
-        run: |
-          npm ci --ignore-scripts
-          npm audit --omit=dev --audit-level=low
+      - name: Install the linked grammar manifest reader dependencies
+        run: npm ci --ignore-scripts
+        working-directory: js
+
+      - name: Audit the tagged runtime dependencies
+        run: npm audit --omit=dev --audit-level=low
         working-directory: js
 
       - name: Retrieve the package job's grammar binaries
@@ -1769,11 +1771,13 @@ jobs:
           name: npm-package-grammars
           path: .external-grammars/js
 
+      - name: Verify all downloaded binaries before staging any grammar
+        if: steps.npm.outputs.already_published != 'true'
+        run: node js/scripts/external-grammar-cache.mjs --group wasm --check
+
       - name: Provision the pinned package grammar binaries
         if: steps.npm.outputs.already_published != 'true'
-        run: |
-          node js/scripts/external-grammar-cache.mjs --group wasm --check
-          node js/scripts/external-grammar-cache.mjs --group wasm --materialize
+        run: node js/scripts/external-grammar-cache.mjs --group wasm --materialize
 
       # actions/setup-node writes `_authToken=${NODE_AUTH_TOKEN}` and exports the
       # placeholder `XXXXX-XXXXX-XXXXX-XXXXX` whenever no token is supplied. npm
