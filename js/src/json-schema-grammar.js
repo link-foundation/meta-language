@@ -36,6 +36,30 @@ function assemble(body, definitions = []) {
   }
 }
 
+// Split decoded character ranges at the code points that JSON must escape.
+// Reuse the GBNF class parser so each range is interpreted exactly once.
+function patternClass(body) {
+  if (body === '^') return 'character';
+  const { items, negated } = importGbnf('root ::= [' + body + ']\n').startRule().expression;
+  const ranges = items.map(item => [(item.start ?? item.value).codePointAt(0), (item.end ?? item.value).codePointAt(0)]);
+  const hex = code => '\\U' + code.toString(16).padStart(8, '0');
+  let plain = negated ? '^"\\\\\\x00-\\x1f' : '';
+  for (const [low, high] of ranges) {
+    for (const [start, end] of [[32, 33], [35, 91], [93, 0x10ffff]]) {
+      const a = Math.max(start, low);
+      const b = Math.min(end, high);
+      if (a <= b) plain += hex(a) + (a === b ? '' : '-' + hex(b));
+    }
+  }
+  const choices = plain ? ['[' + plain + ']'] : [];
+  for (const code of [...Array(32).keys(), 34, 92]) {
+    if (ranges.some(([low, high]) => low <= code && code <= high) !== negated) {
+      choices.push(quote(quote(String.fromCodePoint(code)).slice(1, -1)));
+    }
+  }
+  return union(choices);
+}
+
 // Compile a portable regular subset without evaluating a caller-supplied
 // backtracking expression. User characters never become grammar identifiers.
 function patternBody(pattern) {
@@ -68,11 +92,12 @@ function patternBody(pattern) {
           const next = chars[++index];
           if (next === 'd') body += '0-9';
           else if (next === 'w') body += 'a-zA-Z0-9_';
+          else if (next && ('bfnrt'.includes(next) || !/[a-zA-Z0-9]/u.test(next))) body += '\\' + next;
           else unsupported('pattern class escape');
         }
       }
-      if (!body || index === chars.length || /["\\\x00-\x1f]/u.test(body)) unsupported('pattern character class');
-      parts.push(body.startsWith('^') ? '[^"\\\\\\x00-\\x1F' + body.slice(1) + ']' : '[' + body + ']');
+      if (!body || index === chars.length) unsupported('pattern character class');
+      parts.push(patternClass(body));
     } else if (character === '\\') {
       const next = chars[++index];
       if (next === 'd') parts.push('[0-9]');

@@ -64,6 +64,58 @@ fn assemble(source: &str) -> Result<Grammar, String> {
     }
 }
 
+// Split decoded ranges around the characters JSON must escape.
+fn pattern_class(body: &str) -> Result<String, String> {
+    if body == "^" {
+        return Ok("character".into());
+    }
+    let grammar = import_gbnf(&format!("root ::= [{body}]\n")).map_err(|e| e.to_string())?;
+    let GrammarExpr::CharClass { items, negated } =
+        &grammar.rule("root").ok_or("pattern class")?.expr
+    else {
+        return Err("expected pattern class".into());
+    };
+    let ranges: Vec<_> = items
+        .iter()
+        .map(|item| match item {
+            CharClassItem::Char(ch) => (u32::from(*ch), u32::from(*ch)),
+            CharClassItem::Range(a, b) => (u32::from(*a), u32::from(*b)),
+        })
+        .collect();
+    let mut plain = if *negated {
+        r#"^"\\\x00-\x1f"#.to_owned()
+    } else {
+        String::new()
+    };
+    for &(low, high) in &ranges {
+        for (start, end) in [(32, 33), (35, 91), (93, 0x10ffff)] {
+            let a = low.max(start);
+            let b = high.min(end);
+            if a <= b {
+                let _ = write!(plain, "\\U{a:08x}");
+                if a != b {
+                    let _ = write!(plain, "-\\U{b:08x}");
+                }
+            }
+        }
+    }
+    let mut choices = Vec::new();
+    if !plain.is_empty() {
+        choices.push(format!("[{plain}]"));
+    }
+    for code in (0u8..32).chain([34, 92]) {
+        if ranges
+            .iter()
+            .any(|&(low, high)| (low..=high).contains(&u32::from(code)))
+            != *negated
+        {
+            let text = quote(&char::from(code).to_string());
+            choices.push(quote(&text[1..text.len() - 1]));
+        }
+    }
+    Ok(union(&choices))
+}
+
 fn pattern_body(pattern: &str) -> Result<String, String> {
     let chars: Vec<_> = pattern.chars().collect();
     let anchored = pattern.starts_with('^');
@@ -111,6 +163,12 @@ fn pattern_body(pattern: &str) -> Result<String, String> {
                         match chars.get(index) {
                             Some('d') => body.push_str("0-9"),
                             Some('w') => body.push_str("a-zA-Z0-9_"),
+                            Some(&next)
+                                if "bfnrt".contains(next) || !next.is_ascii_alphanumeric() =>
+                            {
+                                body.push('\\');
+                                body.push(next);
+                            }
                             _ => return Err("pattern class escape".into()),
                         }
                     } else {
@@ -118,20 +176,11 @@ fn pattern_body(pattern: &str) -> Result<String, String> {
                     }
                     index += 1;
                 }
-                if body.is_empty()
-                    || index == chars.len()
-                    || body
-                        .chars()
-                        .any(|c| matches!(c, '"' | '\\' | '\0'..='\x1f'))
-                {
+                if body.is_empty() || index == chars.len() {
                     return Err("unsupported pattern character class".into());
                 }
                 index += 1;
-                if let Some(rest) = body.strip_prefix('^') {
-                    format!(r#"[^"\\\x00-\x1F{rest}]"#)
-                } else {
-                    format!("[{body}]")
-                }
+                pattern_class(&body)?
             }
             '\\' => {
                 let next = *chars.get(index).ok_or("pattern escape")?;
