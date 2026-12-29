@@ -2407,6 +2407,7 @@ export const AREA_SPECIFICATIONS = Object.freeze({
   'acceptance-gate-fault-injection': 'acceptance-and-evidence',
   'continuous-integration': 'continuous-integration',
   'package-delivery': 'packages-and-publication',
+  'package-documentation': 'packages-and-publication',
   'cache-cleanup': 'cache-cleanup',
 });
 

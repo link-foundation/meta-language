@@ -58,7 +58,11 @@ test('evidence plan covers every published-artifact verification exactly once', 
     cells.filter(({ requirement }) => requirement.id.startsWith('I195-ISSUE-197-'))
       .map(({ cell }) => [cell.testId, group])));
   assert.deepEqual(observedDependencyDelivery, dependencyDelivery);
-  assert.equal(observed.length, 8 + Object.keys(dependencyDelivery).length);
+  const npmSurface = ['native-html', 'current'].map((name) =>
+    `i195-delivery-npm-${name}-published-javascript-release-delivery`);
+  const npmCells = plan.find(({ group }) => group === 'delivery:npm').cells;
+  for (const testId of npmSurface) assert.ok(npmCells.some(({ cell }) => cell.testId === testId), testId);
+  assert.equal(observed.length, 8 + npmSurface.length + Object.keys(dependencyDelivery).length);
   assert.equal(new Set(observed).size, observed.length);
   assert.deepEqual(
     plan.map(({ group }) => group),
