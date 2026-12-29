@@ -169,6 +169,7 @@ impl Document<'_> {
         }
         if value_kind(name) {
             self.values.insert(path.to_owned(), location);
+            self.incomplete.remove(path);
             if name == "invalid_value" {
                 self.incomplete.insert(path.to_owned());
             } else if !matches!(name, "object" | "array") {
@@ -238,11 +239,8 @@ pub(super) fn validate(
     let node = document.visit(&tree, "", "");
     if let Some(value) = node.value {
         let mut failures = Vec::new();
-        schema.check(root, &value, "", &mut failures, 0)?;
+        schema.check(root, &value, "", &mut failures, &document.incomplete, 0)?;
         for failure in failures {
-            if document.incomplete.contains(&failure.path) {
-                continue;
-            }
             let location = match failure.field {
                 Field::Key => document.keys.get(&failure.path),
                 Field::Close => document.ends.get(&failure.parent),

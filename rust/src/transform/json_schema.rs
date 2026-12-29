@@ -285,7 +285,7 @@ impl<'a> Schema<'a> {
 
     fn accepts(&self, rule: &Value, value: &Value) -> Result<bool, String> {
         let mut errors = Vec::new();
-        self.check(rule, value, "", &mut errors, 0)?;
+        self.check(rule, value, "", &mut errors, &BTreeSet::new(), 0)?;
         Ok(errors.is_empty())
     }
 
@@ -295,11 +295,17 @@ impl<'a> Schema<'a> {
         value: &Value,
         path: &str,
         errors: &mut Vec<Failure>,
+        incomplete: &BTreeSet<String>,
         depth: usize,
     ) -> Result<(), String> {
         self.spend()?;
         if depth > 192 {
             return Err("validation work limit".into());
+        }
+        // A recovered placeholder is not JSON null. Skip its value constraints
+        // even inside an alternative, while retaining checks on its parent.
+        if incomplete.contains(path) {
+            return Ok(());
         }
         let failure = |keyword: &str, expected: Vec<String>, at: &str, field: Field| Failure {
             keyword: keyword.to_owned(),
@@ -315,7 +321,14 @@ impl<'a> Schema<'a> {
             return Ok(());
         }
         if let Some(reference) = rule["$ref"].as_str() {
-            self.check(self.resolve(reference)?, value, path, errors, depth + 1)?;
+            self.check(
+                self.resolve(reference)?,
+                value,
+                path,
+                errors,
+                incomplete,
+                depth + 1,
+            )?;
         }
         if let Some(types) = rule.get("type")
             && !list(types).iter().any(|t| {
@@ -349,7 +362,7 @@ impl<'a> Schema<'a> {
                 let mut matches = 0;
                 for item in items {
                     let mut branch = Vec::new();
-                    self.check(item, value, path, &mut branch, depth + 1)?;
+                    self.check(item, value, path, &mut branch, incomplete, depth + 1)?;
                     matches += usize::from(branch.is_empty());
                 }
                 if matches == 0 || key == "oneOf" && matches != 1 {
@@ -382,7 +395,7 @@ impl<'a> Schema<'a> {
                 for (name, item) in fields {
                     let at = pointer(path, name);
                     if let Some(test) = rule["properties"].get(name) {
-                        self.check(test, item, &at, errors, depth + 1)?;
+                        self.check(test, item, &at, errors, incomplete, depth + 1)?;
                     } else if rule["additionalProperties"] == false {
                         let mut expected: Vec<_> = rule["properties"]
                             .as_object()
@@ -393,7 +406,7 @@ impl<'a> Schema<'a> {
                         expected.push("}".into());
                         errors.push(failure("additionalProperties", expected, &at, Field::Key));
                     } else if let Some(test) = rule.get("additionalProperties") {
-                        self.check(test, item, &at, errors, depth + 1)?;
+                        self.check(test, item, &at, errors, incomplete, depth + 1)?;
                     }
                 }
             }
@@ -435,7 +448,7 @@ impl<'a> Schema<'a> {
                                 Field::Value,
                             ));
                         } else {
-                            self.check(test, item, &at, errors, depth + 1)?;
+                            self.check(test, item, &at, errors, incomplete, depth + 1)?;
                         }
                     }
                 }
