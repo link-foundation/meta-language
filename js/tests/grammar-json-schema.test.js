@@ -54,6 +54,7 @@ for (const group of new Set(cases.map(item => item.group))) {
 verify('locations', () => {
   for (const { text, schema, errors } of locations) {
     const result = validateJson(text, schema);
+    assert.equal(result.network.reconstructText(), text);
     assert.equal(result.valid, false);
     assert.equal(result.errors.length, errors.length, JSON.stringify(result.errors));
     for (const [index, { keyword, pointer, start, end, token }] of errors.entries()) {

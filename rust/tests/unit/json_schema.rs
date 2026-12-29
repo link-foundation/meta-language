@@ -68,6 +68,7 @@ fn json_schema_grammar_and_document_parity() {
     for case in fixtures["locations"].as_array().unwrap() {
         let text = case["text"].as_str().unwrap();
         let result = validate_json(text, &case["schema"]).unwrap();
+        assert_eq!(result.network.reconstruct_text(), text);
         assert!(!result.valid);
         let errors = case["errors"].as_array().unwrap();
         assert_eq!(

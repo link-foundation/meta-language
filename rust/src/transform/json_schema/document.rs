@@ -133,7 +133,7 @@ impl Document<'_> {
                     [],
                     metadata
                         .clone()
-                        .with_link_type(LinkType::SourceToken)
+                        .with_link_type(LinkType::Token)
                         .with_term(original),
                 ),
             );
