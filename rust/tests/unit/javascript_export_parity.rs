@@ -542,6 +542,7 @@ const EXPORTS: &[(&str, &str, &str)] = &[
         "load_controlled_language_profile",
         "function",
     ),
+    ("locate", "locate", "function"),
     ("lowerGrammar", "lower_grammar", "function"),
     ("lowerGraphQL", "lower_graphql", "function"),
     ("lowerGraphQl", "lower_graphql", "function"),
@@ -796,6 +797,7 @@ const EXPORTS: &[(&str, &str, &str)] = &[
         "verify_resource_description_graph_witnesses",
         "function",
     ),
+    ("wordNgramOverlap", "word_ngram_overlap", "function"),
 ];
 
 const FIXTURE_ID: &str = "planned:repository-directive:i195-parity-feature-completeness";

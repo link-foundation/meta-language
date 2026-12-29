@@ -363,6 +363,42 @@ assert!(txt.contains("The system is ready for launch"));
 assert!(!txt.contains('#'));
 ```
 
+### Locate a quote or shared word sequence
+
+```rust
+use meta_language::{EditUnit, LinkNetwork, LocateOptions, SpanNormalization, locate, word_ngram_overlap};
+
+let mut network = LinkNetwork::new();
+let _ = network.insert_source_token("Russian", "📌 5 лет в «Примере»");
+let mut options = LocateOptions {
+    normalize: vec![SpanNormalization::Whitespace, SpanNormalization::Quotes],
+    ..LocateOptions::default()
+};
+let hits = locate(&network, "5 лет в \"Примере\"", &options).unwrap();
+assert_eq!(hits[0].start, 5);
+assert_eq!(hits[0].text, "5 лет в «Примере»");
+options.max_edits = 1;
+options.unit = EditUnit::Word;
+let changed = locate(&network, "6 лет в Примере", &options).unwrap();
+assert_eq!(changed[0].edits[0].operation, "replace");
+let pairs = word_ngram_overlap("5 лет в компании", "за 5 лет", 2, &[]).unwrap();
+assert_eq!(pairs[0].left.text, "5 лет");
+```
+
+Offsets are half-open UTF-8 byte positions, suitable for slicing the original
+string. Pass a normalization slice as the fourth argument to `word_ngram_overlap`.
+
+The default search is literal and includes overlapping matches. Choose any of
+`softHyphen`, `nfkc`, `whitespace`, `quotes`, `dashes`, `yo` and `case`.
+The result reports the rules needed for each occurrence. An empty projection
+has no matches. A positive edit budget returns all matching windows, including
+shorter or longer alternatives. Edit positions count projected graphemes
+(default) or words from zero within the match and fragment. Word comparison
+ignores separators. Words contain letters, numbers, combining marks, connector
+punctuation and internal apostrophes. Shared n-grams retain both original
+spellings, including separators. Queries reject more than 100,000 results or
+an edit band larger than 8,000,000 cells.
+
 ### Compose a sentence from concepts
 
 Bind language aliases once. The sequence joins spellings verbatim, so the

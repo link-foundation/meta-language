@@ -2675,6 +2675,34 @@ export interface JsonRecoveryResult {
 /** Recover one JSON value and report edits against the original source. */
 export function recoverJson(text: string, options?: JsonRecoveryOptions): JsonRecoveryResult;
 
+export type SpanNormalization = 'nfkc' | 'whitespace' | 'quotes' | 'dashes' | 'yo' | 'case' | 'softHyphen';
+export interface LocateOptions {
+  normalize?: readonly SpanNormalization[];
+  maxEdits?: number;
+  unit?: 'grapheme' | 'word';
+}
+export interface TextInterval {
+  /** Half-open UTF-16 code unit offsets. */
+  start: number;
+  end: number;
+  text: string;
+}
+export interface SpanEdit {
+  operation: 'replace' | 'delete' | 'insert';
+  /** Zero-based positions in the normalized match and fragment, in the requested unit. */
+  sourceIndex: number;
+  fragmentIndex: number;
+  from: string;
+  to: string;
+}
+export interface LocatedSpan extends TextInterval {
+  normalizations: SpanNormalization[];
+  edits: SpanEdit[];
+}
+export function locate(network: LinkNetwork, fragment: string, options?: LocateOptions): LocatedSpan[];
+export function wordNgramOverlap(left: string, right: string, n: number, options?: Pick<LocateOptions, 'normalize'>):
+  { left: TextInterval; right: TextInterval }[];
+
 /** A JSON Schema 2020-12 document in the supported provider vocabulary. */
 export type JsonSchema = boolean | Record<string, unknown>;
 export interface JsonValidationError {
