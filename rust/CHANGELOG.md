@@ -84,6 +84,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+
+## [3.4.0] - 2026-12-29
+
+### Added
+- Locate quoted fragments in link networks with optional typography and Unicode normalization, inspect word or grapheme edits, and find shared word n-grams with original spans in JavaScript and Rust.
+
+Document how npm consumers parse native HTML, traverse its syntax links and
+convert UTF-8 spans to JavaScript string offsets. Exercise the public HTML
+parser in the offline npm package consumer. Check the published crate and npm
+revisions against the same release commit. Reuse verified grammar binaries
+during publication and check recursive parsing, emission, span search and
+dependency security in the installed npm release.
+
 ## [3.3.0] - 2026-12-27
 
 ### Added
