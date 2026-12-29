@@ -27,8 +27,8 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 import { createHash } from 'node:crypto';
-import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { availableParallelism } from 'node:os';
 import { isMainThread } from 'node:worker_threads';
 import { readProjectData, writeProjectData } from './project-data.mjs';
 
@@ -39,9 +39,20 @@ import { tokenize } from '../src/translation/lexer.js';
 import { createReportMeasurementWorker } from './self-translation-report-worker-host.mjs';
 import { rankSelfTranslationBlockers, requireReportSourcePath, validateSelfTranslationReplayPlan } from './self-translation-report-blockers.mjs';
 import { summarizeRetainedSelfTranslationPhases, retainedSelfTranslationPhaseMarkdown } from './self-translation-phase-summary.mjs';
-import { partitionMeasuredWorkloads } from './test-groups.mjs';
+import {partitionMeasuredWorkloads} from './test-groups.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const reportSchedulingFile = new URL('../../parity/fixtures/ci-45080642295-report-costs.lino', import.meta.url);
+// CI run 45133354161 showed that the historical timings attributed blocked
+// worker completions to the wrong module. Shard 2 spent another 281 seconds
+// resolving the program translator's imports after the shared cold start.
+// Move that import graph and two large translations to jobs with headroom,
+// preserving the catalog's traversal of cyclic imports.
+const reportShardAssignments = [
+  ['js/src/grammar-emitters/antlr.js', 7],
+  ['js/src/program-translation.js', 7],
+  ['js/src/translation/emit-rust.js', 8],
+];
 const STATUSES = ['translated', 'carried', 'comment'];
 const DEFAULT_DECORATORS = 'parity/self-translation/decorators.lino';
 // The native codec keeps pattern graph scope admission in this component.
@@ -87,26 +98,34 @@ function listSourceModules() {
   return walk('js/src').sort();
 }
 
-// Run 45153024974 spent 13 minutes resolving grammar-reconcile.js imports on
-// shard 7. Shard 4 finished in under 15 minutes with compatible import contexts.
-const translationModulesToReassign = new Set([
-  'js/src/translation/emit-rocq.js',
-  'js/src/translation/guarded-private-array-write-rules.js',
-  'js/src/translation/javascript-infer.js',
-  'js/src/translation/rocq.js',
-  'js/src/translation/rust-runtime-shell-rules.js',
-  'js/src/translation/rust.js',
-]);
-
-/** Partition the complete report catalog without changing its inventory. */
-export function partitionReportModules(files, count) {
-  const shards = partitionMeasuredWorkloads(files, count);
-  if (count === 8) {
-    const moved = shards[6].filter((file) => translationModulesToReassign.has(file));
-    shards[6] = shards[6].filter((file) => !translationModulesToReassign.has(file));
-    shards[3] = [...shards[3], ...moved].sort();
+/**
+ * CI uses the eight measured shards. Other shard counts balance source bytes.
+ */
+function shardOf(files, index, count) {
+  if (count === 8 && files.length >= count) {
+    return partitionReportModules(files)[index - 1];
   }
-  return shards;
+  const loads = Array(count).fill(0);
+  const shards = Array.from({ length: count }, () => []);
+  const sized = files.map((file) => ({ file, size: readFileSync(join(root, file)).length }));
+  sized.sort((a, b) => b.size - a.size || a.file.localeCompare(b.file));
+  for (const { file, size } of sized) {
+    const target = loads.indexOf(Math.min(...loads));
+    loads[target] += size;
+    shards[target].push(file);
+  }
+  return shards[index - 1].sort();
+}
+
+export function partitionReportModules(files) {
+  const shards = partitionMeasuredWorkloads(files, 8, { costs: readProjectData(reportSchedulingFile) });
+  for (const [module, destination] of reportShardAssignments) {
+    const source = shards.find(shard => shard.includes(module));
+    if (!source || source === shards[destination - 1]) continue;
+    source.splice(source.indexOf(module), 1);
+    shards[destination - 1].push(module);
+  }
+  return shards.map(shard => shard.sort());
 }
 
 function selectedModules(replayPlan) {
@@ -117,8 +136,7 @@ function selectedModules(replayPlan) {
     console.error(`--shard takes K/N with 1 <= K <= N, not ${shard}`);
     process.exit(2);
   }
-  const partition = option('--modules') ? partitionMeasuredWorkloads : partitionReportModules;
-  return partition(modules(replayPlan), Number(match[2]))[Number(match[1]) - 1];
+  return shardOf(modules(replayPlan), Number(match[1]), Number(match[2]));
 }
 
 /** The hand-written Rust module `module` corresponds to, or null. */
@@ -492,6 +510,30 @@ function verifyPublishedReports(directory, commit) {
 }
 
 
+/** Resolve contexts in catalog order and retain one complete result per module. */
+export async function measureReportModules(modules, context, measurements, progress = () => {}) {
+  assert.ok(measurements.length > 0);
+  const results = Array(modules.length);
+  let next = 0;
+  await Promise.all(measurements.map(async measure => {
+    for (let index = next++; index < modules.length; index = next++) {
+      const module = modules[index];
+      const started = performance.now();
+      try {
+        progress(`self-translation report: resolving ${module}`);
+        const moduleContext = context(posix.relative('js/src', module));
+        progress(`self-translation report: measuring ${module} (imports ${Math.round(performance.now() - started)} ms)`);
+        const row = await measure(module, moduleContext);
+        results[index] = { module, row };
+        progress(`self-translation report: recorded ${module} (${Math.round(performance.now() - started)} ms)`);
+      } catch (error) {
+        results[index] = { module, error: String(error?.message ?? error) };
+      }
+    }
+  }));
+  return results;
+}
+
 async function main() {
   if (process.argv.includes('--verify-reports')) {
     try {
@@ -513,6 +555,8 @@ async function main() {
   }
   const decoratorsText = readFileSync(join(root, option('--decorators') ?? DEFAULT_DECORATORS), 'utf8');
   const decorators = DecoratorSet.fromLino(decoratorsText);
+  const rows = [];
+  const failures = [];
   const replay = option('--replay-plan') ? readProjectData(option('--replay-plan')) : null;
   if (replay?.origin?.decorators !== null && replay?.origin?.decorators !== undefined) {
     assert.deepEqual(decorators.ids(), replay.origin.decorators, 'replay decorator selections differ');
@@ -527,59 +571,21 @@ async function main() {
     const file = join(root, 'js/src', module);
     return existsSync(file) && module.endsWith('.js') ? readFileSync(file, 'utf8') : null;
   });
+  const workerCount = process.env.CI === 'true' ? Math.min(2, availableParallelism(), selected.length) : 0;
   const workers = [];
-  const pending = new Map();
-  const outcomes = new Map();
-  const finish = async () => {
-    const { worker, module, started, row, error } = await Promise.race(pending.values());
-    pending.delete(worker);
-    outcomes.set(module, { row, error });
-    if (row) {
-      console.error(`self-translation report: recorded ${module} (${Math.round(performance.now() - started)} ms)`);
-    }
-  };
   try {
-    if (process.env.CI === 'true') {
+    for (let index = 0; index < workerCount; index += 1) {
       workers.push(createReportMeasurementWorker(decoratorsText));
-      if (process.env.GITHUB_ACTIONS === 'true' && availableParallelism() >= 4
-        && process.availableMemory() >= 6 * 1024 ** 3) {
-        workers.push(createReportMeasurementWorker(decoratorsText));
-      }
     }
-    const slots = workers.length ? workers : [null];
-    for (const module of selected) {
-      const started = performance.now();
-      console.error(`self-translation report: resolving ${module}`);
-      try {
-        const moduleContext = context(posix.relative('js/src', module));
-        const importMilliseconds = Math.round(performance.now() - started);
-        // Resolve ahead of measurement and reuse the first available slot.
-        if (pending.size === slots.length) await finish();
-        console.error(`self-translation report: measuring ${module} (imports ${importMilliseconds} ms)`);
-        const worker = slots.find(slot => !pending.has(slot));
-        const result = (async () => {
-          try {
-            const row = worker
-              ? await worker.measure(module, moduleContext)
-              : measureSelfTranslationModule(module, decorators, moduleContext);
-            return { worker, module, started, row };
-          } catch (error) {
-            return { worker, module, started, error: String(error?.message ?? error) };
-          }
-        })();
-        pending.set(worker, result);
-      } catch (error) {
-        outcomes.set(module, { error: String(error?.message ?? error) });
-      }
+    const measurements = workers.length
+      ? workers.map(worker => worker.measure)
+      : [(module, moduleContext) => measureSelfTranslationModule(module, decorators, moduleContext)];
+    for (const result of await measureReportModules(selected, context, measurements, console.error)) {
+      if ('error' in result) failures.push(result);
+      else rows.push(result.row);
     }
-    while (pending.size > 0) await finish();
-  } finally { await Promise.all(workers.map(worker => worker.close())); }
-  const rows = [];
-  const failures = [];
-  for (const module of selected) {
-    const { row, error } = outcomes.get(module);
-    if (row) rows.push(row);
-    else failures.push({ module, error });
+  } finally {
+    await Promise.all(workers.map(worker => worker.close()));
   }
   mkdirSync(outDir, { recursive: true });
   const data = {

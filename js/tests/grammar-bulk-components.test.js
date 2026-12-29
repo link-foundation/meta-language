@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import test from 'node:test';
+import {parseGrammarLinks,renderFlatGrammarLinks} from '../src/grammar-links.js';
 import {bulkLanguageRow,missingFeatures,renderMatrix} from '../scripts/run-grammar-bulk-pipeline.mjs';
 
 // Tiny injected sources exercise the real importer, compiler and report path.
@@ -38,7 +39,12 @@ test('bulk audits preserve every Markdown, TSX and repeated catalog grammar occu
     assert.deepEqual(row.merge.sources,['tree-sitter'],'component roots do not enter an equivalence-source merge');
     assert.deepEqual(row.conceptSources.map(({id})=>id),[`${entry.name.replace(/[^A-Za-z0-9_-]/gu,'_')}--tree-sitter`]);
     assert.equal(row.componentConceptSources.length,index===2?0:1,'repeated identical pinned source definitions retain separate occurrence audits without duplicate global source identities');
-    for(const source of row.componentConceptSources)assert.ok(source.grammarLinks.includes('(rule '));
+    for(const source of row.componentConceptSources){
+      assert.ok(source.grammarLinks.startsWith('grammar-document:\n'));
+      const grammar=parseGrammarLinks(source.grammarLinks);
+      assert.equal(grammar.startRule().name,index===0?'inline':'jsx');
+      assert.ok(renderFlatGrammarLinks(grammar).includes('(rule '));
+    }
     for(const component of row.treeSitterComponents){
       assert.equal(component.includedInPrimaryMerge,component.position===0);
       assert.equal(component.sampleSha256,createHash('sha256').update(entry.source).digest('hex'));

@@ -570,6 +570,7 @@ impl Executor<'_> {
                         | Expr::Missing { item, .. }
                         | Expr::Embed { item, .. } => pending.push(item),
                         Expr::Empty
+                        | Expr::InputStart
                         | Expr::LexicalToken { .. }
                         | Expr::Terminal { .. }
                         | Expr::Ref(_) => {}

@@ -814,14 +814,12 @@ pub fn accept_ascii_character_method(method: &self::ml_string::Text, scalar: f64
                         ]))
                     {
                         lower
-                    } else if (*method)
-                        == (self::ml_string::Text::from_units(vec![
-                            105, 115, 95, 97, 115, 99, 105, 105, 95, 100, 105, 103, 105, 116,
-                        ]))
-                    {
-                        digit
                     } else {
-                        false
+                        (*method)
+                            == (self::ml_string::Text::from_units(vec![
+                                105, 115, 95, 97, 115, 99, 105, 105, 95, 100, 105, 103, 105, 116,
+                            ]))
+                            && digit
                     }
                 }
             }

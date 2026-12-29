@@ -82,8 +82,10 @@ publish workflow:
 gh workflow run js.yml --ref "v$RELEASE_VERSION" -f release_version="$RELEASE_VERSION"
 ```
 
-A workflow dispatch on a tag executes the workflow stored on that tag; an
-older tag does not acquire code or checks added by a later commit.
+A dispatch uses the workflow stored on the tag. The JavaScript Package job
+saves its verified grammar binaries for the publisher. Before staging them,
+the publisher checks the compressed and decoded files against the tagged
+manifest. This keeps compiler installation out of the npm 12 publish job.
 
 The published [Rust 1.0.0 release](https://github.com/link-foundation/meta-language/releases/tag/v1.0.0)
 uses commit `a79782093cae3b33606483ac9f3e1d05faf36de0`, which preceded
@@ -101,11 +103,15 @@ npm HTTP 404 establishes that the npm artifact is absent. Authentication, networ
 and server failures stop publication. After publishing, the workflow waits for
 npm to serve the same version and checks that its `gitHead` matches the release
 commit. It installs the exact registry tarball in a fresh consumer, verifies
-the installed version and integrity, and runs the native HTML fixture with
-network access disabled.
+the installed version and integrity, and checks that
+`npm view meta-language@latest version dependencies` matches the tagged
+manifest. The consumer runs `npm audit --omit=dev --audit-level=low`, then
+tests native HTML, recursive grammar parsing, emission and typed span search
+with network access disabled.
+
 An already published version runs this verification without requesting a
 publish credential. Registry presence alone does not establish the downstream
-delivery requirements: the post-merge evidence jobs must still install and
+delivery requirements. The post-merge evidence jobs must still install and
 test the published artifacts.
 
 ## Reference

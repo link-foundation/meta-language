@@ -21,6 +21,7 @@ pub use bnf::import_bnf;
 pub use ebnf::import_ebnf;
 pub use gbnf::import_gbnf;
 pub use lark::import_lark;
+pub(crate) use lark::lark_regular_expression_source;
 pub use pest::import_pest;
 pub use tree_sitter_json::import_tree_sitter_json;
 

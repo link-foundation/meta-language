@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { copyFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { isDeepStrictEqual } from 'node:util';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,7 +48,9 @@ async function registryJson(url, { fetchImpl, allowAbsent = false }) {
     signal: AbortSignal.timeout(15_000),
   });
   if (allowAbsent && response.status === 404) return null;
-  if (!response.ok) throw new Error(`${url} lookup failed (HTTP ${response.status}); publication was not attempted`);
+  if (!response.ok) {
+    throw new Error(`${url} lookup failed (HTTP ${response.status}). Verify registry access before retrying this release tag.`);
+  }
   try {
     const data = await response.json();
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('invalid metadata object');
@@ -72,7 +75,8 @@ export async function releaseRegistryState(identity, { fetchImpl = fetch } = {})
   }
   return {
     ...identity, crateChecksum: checksum, alreadyPublished: npm !== null,
-    npmIntegrity: npm?.dist.integrity ?? null, npmTarball: npm?.dist.tarball ?? null, npmGitHead: npm?.gitHead ?? null,
+    npmIntegrity: npm?.dist.integrity ?? null,
+    ...(npm && { npmTarball: npm.dist.tarball, npmGitHead: npm.gitHead ?? null }),
   };
 }
 
@@ -133,7 +137,21 @@ export async function verifyPublishedRelease(identity, {
   throw new Error(`npm does not serve ${identity.name}@${identity.version} after ${attempts} registry checks`);
 }
 
-export async function verifyPublishedNativeHtml({ name, version, npmIntegrity, npmTarball }, { run = execFileSync } = {}) {
+export async function verifyLatestDependencies(manifest, runNpm) {
+  const registry = ['--registry', 'https://registry.npmjs.org'];
+  const latest = JSON.parse(await runNpm([
+    'view', `${manifest.name}@latest`, 'version', 'dependencies', '--json', '--prefer-online', ...registry,
+  ]));
+  if (latest.version !== manifest.version || !isDeepStrictEqual(latest.dependencies, manifest.dependencies)) {
+    throw new Error(`npm latest differs from the tagged package manifest: ${JSON.stringify(latest)}`);
+  }
+  await runNpm(['audit', '--omit=dev', '--audit-level=low', ...registry]);
+  return latest;
+}
+
+export async function verifyPublishedNativeHtml({ name, version, npmIntegrity, npmTarball }, {
+  run = execFileSync, manifest = JSON.parse(readFileSync(path.join(root, 'js/package.json'), 'utf8')),
+} = {}) {
   const directory = await mkdtemp(path.join(tmpdir(), 'meta-language-published-html-'));
   try {
     await writeFile(path.join(directory, 'package.json'), '{"private":true}\n');
@@ -146,6 +164,9 @@ export async function verifyPublishedNativeHtml({ name, version, npmIntegrity, n
     if (installed?.version !== version || installed.resolved !== npmTarball || installed.integrity !== npmIntegrity) {
       throw new Error(`the clean HTML consumer did not install the registry artifact for ${name}@${version}`);
     }
+    await verifyLatestDependencies(manifest, (args) => run('npm', args, {
+      cwd: directory, encoding: 'utf8', stdio: args[0] === 'view' ? 'pipe' : 'inherit',
+    }));
     const fixture = path.join(directory, 'native-html.test.mjs');
     await copyFile(new URL('../tests/downstream-native-html.test.js', import.meta.url), fixture);
     const networkGuard = fileURLToPath(new URL('../tests/support/deny-consumer-network.mjs', import.meta.url));

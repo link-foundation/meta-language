@@ -234,11 +234,11 @@ pub fn read_guarded_write_field(
     } else {
         {
             let start = (self::ml_array::optional_at(rows, self::ml_array::number_index(node)))
-                .unwrap_or_else(|| -1f64);
+                .unwrap_or(-1f64);
             {
                 let count =
                     (self::ml_array::optional_at(rows, self::ml_array::number_index(size + node)))
-                        .unwrap_or_else(|| -1f64);
+                        .unwrap_or(-1f64);
                 {
                     let offset = 0f64;
                     {
@@ -302,7 +302,7 @@ pub fn read_guarded_write_count(columns: &[String], rows: &[f64], size: f64, nod
             == "array")
     {
         (self::ml_array::optional_at(rows, self::ml_array::number_index(size + node)))
-            .unwrap_or_else(|| -1f64)
+            .unwrap_or(-1f64)
     } else {
         -1f64
     }
@@ -327,11 +327,11 @@ pub fn read_guarded_write_element(
                 self::ml_array::number_index(
                     ((2f64 * size)
                         + (self::ml_array::optional_at(rows, self::ml_array::number_index(node)))
-                            .unwrap_or_else(|| -1f64))
+                            .unwrap_or(-1f64))
                         + index,
                 ),
             ))
-            .unwrap_or_else(|| -1f64)
+            .unwrap_or(-1f64)
         }
     }
 }
@@ -904,7 +904,7 @@ pub fn ml_read_guarded_write_field_loop1(
                             rows,
                             self::ml_array::number_index((2f64 * size) + edge),
                         ))
-                        .unwrap_or_else(|| -1f64),
+                        .unwrap_or(-1f64),
                     )
                 } else {
                     {

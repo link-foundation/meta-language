@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::PathBuf;
 
+use meta_language::language_catalog::check_language_availability;
 use meta_language::{
     LinkNetwork, LinkType, ParseConfiguration, canonical_language_name, grammar_provenance,
     language_candidates_for_path, language_catalog, language_entry, language_for_path,
@@ -8,6 +9,8 @@ use meta_language::{
 };
 use serde_json::Value;
 use sha2::{Digest, Sha256};
+
+use super::issue_195_observations::{Observation, record_in_native_test_artifacts};
 
 fn repository_file(path: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -101,6 +104,35 @@ fn every_inventory_name_and_alias_resolves_case_insensitively() {
 }
 
 #[test]
+fn compiled_default_grammar_availability_resolves_catalog_aliases() {
+    for language in inventory()["languages"].as_array().expect("languages") {
+        let name = language["name"].as_str().expect("name");
+        let mut aliases = strings(&language["aliases"]);
+        aliases.push(name.to_string());
+        for alias in aliases {
+            let availability = check_language_availability(&alias.to_uppercase())
+                .expect("registered language availability");
+            assert_eq!(availability.name, name);
+            assert!(availability.available, "{alias}: {availability:?}");
+            assert_eq!(availability.unavailable_grammar_ids, [] as [&str; 0]);
+        }
+    }
+    assert_eq!(check_language_availability("unknown-grammar"), None);
+
+    record_in_native_test_artifacts(&Observation {
+        requirement_id: "I195-DEFAULT-GRAMMAR-AVAILABILITY",
+        suffix: "behavior",
+        fixture_id: "runtime-grammars:catalog",
+        fixture_file: "parity/language-grammar-inventory.lino",
+        assertions: &[
+            "catalogAvailabilityResolvesAliases",
+            "linkedDefaultGrammarsAvailable",
+        ],
+        test_name: "compiled_default_grammar_availability_resolves_catalog_aliases",
+    });
+}
+
+#[test]
 fn every_registered_extension_dispatches_to_its_language() {
     let inventory = inventory();
     let dispatch = &inventory["extensionDispatch"];
@@ -151,6 +183,10 @@ fn grammar_provenance_names_the_locked_grammar_versions_and_digests() {
     let lock: Value =
         super::project_data::read_project_data(&repository_file("rust/src/data/grammar-lock.json"))
             .expect("grammar lock is valid JSON");
+    let baselines: Value = super::project_data::read_project_data(&repository_file(
+        "parity/grammars/native-oracle-baselines.lino",
+    ))
+    .expect("native oracle baseline register is valid");
     let inventory = inventory();
     for language in inventory["languages"].as_array().expect("languages") {
         let name = language["name"].as_str().expect("name");
@@ -165,8 +201,7 @@ fn grammar_provenance_names_the_locked_grammar_versions_and_digests() {
         let builtin = language["builtinGrammar"].as_str();
         expected.extend(builtin.map(str::to_string));
         assert_eq!(ids, expected, "{name}");
-        // A language a native grammar parses keeps its locked tree-sitter
-        // grammars as oracles.
+        // The catalog keeps the exact independent oracle of each native port.
         let oracle_ids: Vec<&str> = oracle_grammar_provenance(name)
             .iter()
             .map(|grammar| grammar.id.as_str())
@@ -181,7 +216,17 @@ fn grammar_provenance_names_the_locked_grammar_versions_and_digests() {
             "{name}"
         );
         for grammar in oracle_grammar_provenance(name) {
-            let locked = &lock["grammars"][&grammar.id];
+            let baseline = native.and_then(|id| baselines["baselines"].get(id));
+            let locked = baseline
+                .filter(|baseline| baseline["grammar"]["id"] == grammar.id.as_str())
+                .map_or(&lock["grammars"][&grammar.id], |baseline| {
+                    assert_eq!(
+                        baseline["nativeVersion"],
+                        provenance[0].version.as_str(),
+                        "{name} baseline version"
+                    );
+                    &baseline["grammar"]
+                });
             assert_eq!(
                 grammar.version,
                 locked["version"].as_str().expect("version")

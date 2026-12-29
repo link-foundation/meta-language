@@ -33,14 +33,16 @@ function writePest(grammar) {
   const report = emitReport();
   const lines = [];
   for (const rule of orderedRules(grammar)) {
-    if (containsUnorderedChoice(rule.expression)) {
+    const nonAtomic = rule.expression.kind === 'nonAtomicRule';
+    const expression = nonAtomic ? rule.expression.item : rule.expression;
+    if (containsUnorderedChoice(expression)) {
       lines.push('// NOTE: unordered choice in source is emitted as ordered pest choice.');
     }
     lines.push(renderRuleLine(
       PEST_RULE_TEMPLATE,
       rule.name,
-      emitExpression(rule.expression, CHOICE, report),
-      MODIFIERS[rule.kind] ?? '',
+      emitExpression(expression, CHOICE, report),
+      nonAtomic ? '!' : MODIFIERS[rule.kind] ?? '',
     ));
   }
   return { source: finishLines(lines), report };

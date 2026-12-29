@@ -9,6 +9,7 @@ use super::structural::{
 };
 use super::{EmitReport, GrammarEmitError, finish_lines, unsupported_error};
 use crate::grammar::feature_runtime::lexical_kernel;
+use crate::grammar::import::lark_regular_expression_source;
 use crate::grammar::{
     CharClassItem, Grammar, GrammarExpr, GrammarFormat, GrammarRule, RuleKind, import_antlr,
 };
@@ -339,6 +340,10 @@ impl<'grammar> AntlrEmitter<'grammar> {
             GrammarExpr::Not(inner) => self.render_not(inner)?,
             GrammarExpr::Capture { label, expr } => self.render_capture(label.as_deref(), expr)?,
             GrammarExpr::Feature(feature) => {
+                if let Some((_, body)) = lark_regular_expression_source(expr) {
+                    self.note("emitted a Lark regex body without its greedy token boundary");
+                    return self.render(body);
+                }
                 return Err(unsupported_error(GrammarFormat::Antlr, feature.head()));
             }
         })

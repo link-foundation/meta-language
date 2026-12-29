@@ -12,10 +12,8 @@ pub fn accept_discovered_concept_shape(term: &str, arity: &str, has_definition: 
         arity == "4" && has_definition
     } else if term == "discovered concept identity" {
         has_definition
-    } else if term == "discovered formal definition" {
-        arity == "3" && has_definition
     } else {
-        false
+        term == "discovered formal definition" && arity == "3" && has_definition
     }
 }
 

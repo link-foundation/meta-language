@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { compileGrammar, parseGrammarLinks, renderGrammarLinks } from '../src/index.js';
+import { compileGrammar, parseGrammarLinks, renderFlatGrammarLinks } from '../src/index.js';
 import {
   NATIVE_GRAMMARS,
   buildNativeGrammarFixture,
@@ -46,7 +46,7 @@ function leaves(tree) {
 
 test('the native Rust grammar is a canonical Links Notation grammar', (context) => {
   const grammar = parseGrammarLinks(links);
-  assert.equal(renderGrammarLinks(grammar), links);
+  assert.equal(renderFlatGrammarLinks(grammar), links);
   assert.equal(grammar.start, 'source_file');
   for (const rule of [
     'source_file', 'function_item', 'structure_item', 'enumeration_item', 'implementation_item', 'trait_item',
@@ -149,4 +149,13 @@ test('native Rust trees keep every byte of the source, comments and white space 
 
 test('the native Rust fixture is current', () => {
   assert.equal(renderFixture(buildNativeGrammarFixture(entry)), read(fixturePath(entry)));
+});
+
+test('Rust raw literals allow at most 255 hashes and require a matching closer', () => {
+  for (const prefix of ['r', 'br', 'cr']) {
+    for (const [opening, closing, expected] of [[255, 255, true], [256, 256, false], [255, 254, false], [256, 255, false]]) {
+      const literal = `${prefix}${'#'.repeat(opening)}"abc"${'#'.repeat(closing)}`;
+      assert.equal(parser.parseTree(`fn f(){let s=${literal};}`).ok, expected, `${prefix} ${opening}/${closing}`);
+    }
+  }
 });

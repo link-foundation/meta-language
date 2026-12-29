@@ -13,7 +13,7 @@
 
 use meta_language::{
     FeatureGrammarParser, FeatureParseOptions, SyntaxTree, parse_grammar_links,
-    render_grammar_links,
+    render_flat_grammar_links,
 };
 use serde_json::{Value, json};
 
@@ -60,7 +60,7 @@ fn case<'a>(cases: &'a [Value], wanted: &str) -> &'a Value {
 #[test]
 fn native_javascript_grammar_is_canonical_links_notation() {
     let grammar = parse_grammar_links(GRAMMAR).expect("the native JavaScript grammar reads");
-    assert_eq!(render_grammar_links(&grammar), GRAMMAR);
+    assert_eq!(render_flat_grammar_links(&grammar), GRAMMAR);
     assert_eq!(grammar.start(), Some("program"));
     for rule in [
         "program",

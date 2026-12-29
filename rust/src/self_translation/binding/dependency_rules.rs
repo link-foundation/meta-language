@@ -101,16 +101,11 @@ pub(super) fn accept_owned_publication(
     )
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the complete ordered CST columns are the shared checked interface"
-)]
 pub(super) fn read_deferred_binding(
     terms: &[&str],
     fields: &[&str],
     parents: &[f64],
-    starts: &[f64],
-    ends: &[f64],
+    [starts, ends]: [&[f64]; 2],
     texts: &[&str],
     errors: &[f64],
     source_bytes: f64,

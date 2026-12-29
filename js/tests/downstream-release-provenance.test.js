@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { verifyPublishedNativeHtml, verifyReleaseProvenance } from '../scripts/release-publication.mjs';
+import { verifyLatestDependencies, verifyPublishedNativeHtml, verifyReleaseProvenance } from '../scripts/release-publication.mjs';
 
 const release = {
   name: 'meta-language',
@@ -67,6 +67,19 @@ test('a published npm package must identify the tagged commit and official regis
     /npm returned an unexpected registry tarball/u);
 });
 
+const manifest = { name: release.name, version: release.version, dependencies: { 'links-notation': '^0.35.1' } };
+
+test('a stale latest tag, changed dependencies or a vulnerable install fails release verification', async () => {
+  for (const change of [{ version: '0.46.0' }, { dependencies: { peggy: '5.1.0' } }]) {
+    await assert.rejects(verifyLatestDependencies(manifest, () => JSON.stringify({ ...manifest, ...change })),
+      /npm latest differs/u);
+  }
+  await assert.rejects(verifyLatestDependencies(manifest, ([command]) => {
+    if (command === 'view') return JSON.stringify(manifest);
+    throw new Error('npm audit failed');
+  }), /npm audit failed/u);
+});
+
 test('the published HTML smoke installs an exact registry version and verifies the lockfile', async () => {
   const { name, version, npmTarball } = release;
   const npmIntegrity = 'sha512-registry-integrity';
@@ -78,7 +91,19 @@ test('the published HTML smoke installs an exact registry version and verifies t
     let directory;
     let smokeRuns = 0;
     const verification = verifyPublishedNativeHtml(state, {
+      manifest,
       run(command, args, options) {
+        if (command === 'npm' && args[0] === 'view') {
+          assert.equal(options.cwd, directory);
+          assert.deepEqual(args, ['view', `${name}@latest`, 'version', 'dependencies', '--json', '--prefer-online',
+            '--registry', 'https://registry.npmjs.org']);
+          return JSON.stringify(manifest);
+        }
+        if (command === 'npm' && args[0] === 'audit') {
+          assert.equal(options.cwd, directory);
+          assert.deepEqual(args, ['audit', '--omit=dev', '--audit-level=low', '--registry', 'https://registry.npmjs.org']);
+          return;
+        }
         if (command === 'npm') {
           directory = options.cwd;
           assert.deepEqual(args, [
@@ -108,5 +133,26 @@ test('the published HTML smoke installs an exact registry version and verifies t
     }
     assert.equal(smokeRuns, mismatch ? 0 : 1);
     assert.equal(existsSync(directory), false);
+  }
+});
+
+test('the publisher reuses verified package grammars without launching a compiler under npm 12', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/js.yml', import.meta.url), 'utf8');
+  const [checks, publish] = workflow.split('\n  publish:\n');
+  const pack = checks.slice(checks.indexOf('\n  test:\n'));
+  const upload = pack.indexOf('name: npm-package-grammars');
+  assert.ok(upload > pack.indexOf('--all --materialize') && upload < pack.indexOf('--clean-materialized'));
+  assert.match(pack, /uses: actions\/upload-artifact@v\d+\s+with:\s+name: npm-package-grammars/u);
+  for (const directory of ['js/oracles/grammars', 'js/src/vendor/grammars']) {
+    assert.ok(pack.includes(`${directory}/*.wasm.gz`));
+  }
+  assert.match(publish, /uses: actions\/download-artifact@v\d+\s+with:\s+name: npm-package-grammars\s+path: .external-grammars\/js/u);
+  const steps = ['--preflight', 'name: npm-package-grammars', '--group wasm --check',
+    '--group wasm --materialize', 'prepare-npm-auth.mjs', 'npm publish --provenance', '--published'];
+  let previous = -1;
+  for (const step of steps) {
+    const position = publish.indexOf(step);
+    assert.ok(position > previous, step);
+    previous = position;
   }
 });

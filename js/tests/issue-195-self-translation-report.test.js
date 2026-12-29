@@ -1,17 +1,55 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { compareRustDefinitions, createModuleContext, measureSelfTranslationModule, readModuleHeaderBindings, rustFunctionDefinitions, sourceCoverage } from '../scripts/generate-self-translation-report.mjs';
-import { readProjectData } from '../scripts/project-data.mjs';
+import { automatedTranslationTest } from './support/automated-translation-test.js';
+import { compareRustDefinitions, createModuleContext, measureReportModules, measureSelfTranslationModule, partitionReportModules, readModuleHeaderBindings, rustFunctionDefinitions, sourceCoverage } from '../scripts/generate-self-translation-report.mjs';
 import { createReportMeasurementWorker } from '../scripts/self-translation-report-worker-host.mjs';
+import { readProjectData } from '../scripts/project-data.mjs';
+import { partitionGroupFiles, partitionMeasuredWorkloads, partitionTests, testFiles } from '../scripts/test-groups.mjs';
 import { DecoratorSet } from '../src/decorators.js';
 import { selfTranslate } from '../src/self-translation.js';
 
-test('one CI measurement worker preserves full source coverage, hashes and both independent comparisons', async () => {
+test('report scheduling retains every source across eight balanced shards', () => {
+  const costs = readProjectData(new URL('../../parity/fixtures/ci-45080642295-report-costs.lino', import.meta.url));
+  const elapsed = new Map(costs.entries.map(row => [row.file, row.milliseconds]));
+  const files = [...elapsed.keys()].sort();
+  const shards = partitionMeasuredWorkloads(files, 8, { costs });
+  assert.equal(costs.logs.length, 8);
+  assert.deepEqual(shards.flat().sort(), files);
+  const loads = shards.map(shard => shard.reduce((sum, file) => sum + elapsed.get(file), 0));
+  assert.ok(Math.max(...loads) < 1_500_000, 'recorded costs leave a margin in the existing deadline');
+});
+
+test('report scheduling separates shard 2 import and measurement work while keeping every module', () => {
+  const costs = readProjectData(new URL('../../parity/fixtures/ci-45080642295-report-costs.lino', import.meta.url));
+  const files = costs.entries.map(row => row.file).sort();
+  const previous = partitionMeasuredWorkloads(files, 8, { costs });
+  const expected = previous.map(shard => [...shard]);
+  for (const [module, destination] of [
+    ['js/src/grammar-emitters/antlr.js', 7],
+    ['js/src/program-translation.js', 7],
+    ['js/src/translation/emit-rust.js', 8],
+  ]) {
+    const old = expected.find(shard => shard.includes(module));
+    old.splice(old.indexOf(module), 1);
+    expected[destination - 1].push(module);
+  }
+  const shards = partitionReportModules(files);
+  assert.deepEqual(shards, expected.map(shard => shard.sort()));
+  assert.deepEqual(shards.flat().sort(), files);
+});
+
+test('translation scheduling retains every test across six balanced shards', () => {
+  const files = partitionTests(testFiles()).groups.translation;
+  const shards = Array.from({ length: 6 }, (_, index) => partitionGroupFiles(files, `${index + 1}/6`));
+  assert.deepEqual(shards.flat().sort(), files);
+  const costs = readProjectData(new URL('../../parity/fixtures/ci-45080642295-translation-costs.lino', import.meta.url));
+  const elapsed = new Map(costs.entries.map(row => [row.file, row.milliseconds]));
+  const loads = shards.map(shard => shard.reduce((sum, file) => sum + (elapsed.get('js/tests/' + file) ?? 0), 0));
+  assert.ok(Math.max(...loads) < 600_000, 'balance the observed workload within the existing deadline');
+});
+
+test('one CI measurement worker preserves full source coverage, hashes and both independent comparisons', automatedTranslationTest, async () => {
   const module = 'js/src/translation/primitive-value-rules.js';
   const context = { moduleDirectory: [], imports: {} };
   const decoratorsText = readFileSync(new URL('../../parity/self-translation/decorators.lino', import.meta.url), 'utf8');
@@ -32,55 +70,38 @@ test('one CI measurement worker preserves full source coverage, hashes and both 
   } finally { await worker.close(); }
 });
 
-test('the hosted report reuses an available worker and preserves the sequential report', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'self-translation-report-'));
-  const script = fileURLToPath(new URL('../scripts/generate-self-translation-report.mjs', import.meta.url));
-  const modules = ['javascript-line-terminator-rules.js', 'rust-completion-panic.js', 'rust-cast-syntax-rules.js']
-    .map(file => `translation/${file}`);
-  const run = (mode, imports = []) => {
-    const outDir = join(directory, mode);
-    const result = spawnSync(process.execPath, [...imports, script, '--out-dir', outDir, '--modules', modules.join(',')], {
-      encoding: 'utf8',
-      env: { ...process.env, CI: String(mode === 'hosted'), GITHUB_ACTIONS: String(mode === 'hosted') },
-      timeout: 60_000,
-    });
-    assert.equal(result.status, 0, result.error ?? result.stderr);
-    const report = readProjectData(join(outDir, 'self-translation-report.lino'));
-    assert.deepEqual(report.modules.map(row => row.module), modules.map(module => `js/src/${module}`));
-    assert.deepEqual(report.failures, []);
-    for (const row of report.modules) {
-      assert.ok(row.milliseconds >= 0);
-      delete row.milliseconds;
-    }
-    return { report, progress: result.stderr };
+test('two report measurements retain complete results and failures in source order', async () => {
+  const modules = ['first', 'second', 'third', 'fourth'].map(name => `js/src/${name}.js`);
+  const resolved = [];
+  const finished = [];
+  const { promise, resolve } = Promise.withResolvers();
+  const context = path => {
+    resolved.push(`js/src/${path}`);
+    return { path };
   };
-  try {
-    const preload = `import os from 'node:os';
-      import { syncBuiltinESMExports } from 'node:module';
-      import { Worker } from 'node:worker_threads';
-      os.availableParallelism = () => 4;
-      process.availableMemory = () => 8 * 1024 ** 3;
-      syncBuiltinESMExports();
-      const postMessage = Worker.prototype.postMessage;
-      let firstMeasurement;
-      let dispatches = 0;
-      Worker.prototype.postMessage = function (...args) {
-        dispatches++;
-        if (dispatches === 1) {
-          firstMeasurement = () => postMessage.apply(this, args);
-          return;
-        }
-        postMessage.apply(this, args);
-        if (dispatches === 3) firstMeasurement();
-      };`;
-    const sequential = run('local');
-    const concurrent = run('hosted', ['--import', `data:text/javascript,${encodeURIComponent(preload)}`]);
-    assert.deepEqual(concurrent.report, sequential.report);
-    assert.match(concurrent.progress, /recorded js\/src\/translation\/rust-completion-panic\.js[\s\S]*measuring js\/src\/translation\/rust-cast-syntax-rules\.js[\s\S]*recorded js\/src\/translation\/javascript-line-terminator-rules\.js/u);
-  } finally { rmSync(directory, { recursive: true, force: true }); }
+  const firstWorker = async (module, { path }) => {
+    await promise;
+    finished.push(module);
+    return { path };
+  };
+  const secondWorker = async (module, { path }) => {
+    finished.push(module);
+    if (module === modules[1]) throw new Error('retained measurement failure');
+    if (module === modules[3]) resolve();
+    return { path };
+  };
+  const results = await measureReportModules(modules, context, [firstWorker, secondWorker]);
+  assert.deepEqual(resolved, modules);
+  assert.deepEqual(finished, [modules[1], modules[2], modules[3], modules[0]]);
+  assert.deepEqual(results, [
+    { module: modules[0], row: { path: 'first.js' } },
+    { module: modules[1], error: 'retained measurement failure' },
+    { module: modules[2], row: { path: 'third.js' } },
+    { module: modules[3], row: { path: 'fourth.js' } },
+  ]);
 });
 
-test('report import resolution checks callable candidates and avoids dependencies of carried classes', () => {
+test('report import resolution checks callable candidates and avoids dependencies of carried classes', async (testContext) => {
   const modules = new Map([
     ['consumer.js', "import { Box } from './class.js';import { plus as add } from './provider.js';export function twice(value){return add(value,value);}"],
     ['class.js', "import { hidden } from './unused.js';export class Box { read(){return hidden();} }"],
@@ -92,9 +113,11 @@ test('report import resolution checks callable candidates and avoids dependencie
   assert.deepEqual(context.imports['./class.js'], []);
   assert.deepEqual(context.imports['./provider.js'].map(signature => signature.name), ['plus']);
   assert.equal(reads.includes('unused.js'), false);
-  const source = modules.get('consumer.js');
-  const translation = selfTranslate(source, 'JavaScript', 'Rust', context);
-  assert.equal(translation.items.find(item => source.slice(item.start, item.end).includes('function twice')).status, 'translated');
+  await testContext.test('the resolved callable enables actual translation', automatedTranslationTest, () => {
+    const source = modules.get('consumer.js');
+    const translation = selfTranslate(source, 'JavaScript', 'Rust', context);
+    assert.equal(translation.items.find(item => source.slice(item.start, item.end).includes('function twice')).status, 'translated');
+  });
 });
 
 test('lexical report headers agree with independent grammar headers despite opaque and nested syntax', () => {
@@ -131,7 +154,7 @@ test('self-translation report compares each function independently', () => {
   assert.equal(standalone.identical, 0);
 });
 
-test('self-translation report accounts for actual translated, carried and UTF-8 comment source bytes', () => {
+test('self-translation report accounts for actual translated, carried and UTF-8 comment source bytes', automatedTranslationTest, () => {
   const source = '\r\n// café 😀\r\nexport function add(a, b) { return a + b; }\n\nclass Unsupported {}\n';
   const translation = selfTranslate(source, 'JavaScript', 'Rust');
   const coverage = sourceCoverage(source, translation.items);

@@ -284,6 +284,7 @@ export class ParseConfiguration {
     triviaAttachmentPolicy = TriviaAttachmentPolicy.Combined,
     regionDetectionPolicy = 'Both',
     accessMode = 'mutable',
+    decodeDocumentStreams = true,
     embeddedRegionDepthLimit = readEmbeddedRegionDefaultLimit('depth'),
     embeddedRegionCountLimit = readEmbeddedRegionDefaultLimit('count'),
     embeddedRegionByteLimit = readEmbeddedRegionDefaultLimit('bytes'),
@@ -294,6 +295,7 @@ export class ParseConfiguration {
     this.triviaAttachmentPolicy = triviaAttachmentPolicy;
     this.regionDetectionPolicy = regionDetectionPolicy;
     this.accessMode = accessMode;
+    this.decodeDocumentStreams = decodeDocumentStreams;
     this.embeddedRegionDepthLimit = embeddedRegionDepthLimit;
     this.embeddedRegionCountLimit = embeddedRegionCountLimit;
     this.embeddedRegionByteLimit = embeddedRegionByteLimit;
@@ -317,6 +319,10 @@ export class ParseConfiguration {
 
   withAccessMode(accessMode) {
     return new ParseConfiguration({ ...this, accessMode });
+  }
+
+  withDocumentStreamDecoding(decodeDocumentStreams) {
+    return new ParseConfiguration({ ...this, decodeDocumentStreams });
   }
 
   /** Bounds default-CST attachment, independently of parser evaluation budgets. */

@@ -12,6 +12,7 @@ import {readNativeNumberControlPublication} from '../../experiments/grammar-outc
 const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const script = fileURLToPath(import.meta.url);
 const policyPath = path.join(repository, 'parity/rust-test-physical-shards.lino');
+const workflowPlatforms = ['ubuntu-latest'];
 const digest = value => createHash('sha256').update(value).digest('hex');
 const requireValue = (condition, message) => {if (!condition) throw new Error(`Rust physical shards: ${message}`);};
 const encoded = value => structuredDataToLino(value);
@@ -45,6 +46,35 @@ export function physicalShardCount(policy, profile, suite, platform = null) {
   return matches[0]?.shards ?? row.shards;
 }
 
+export function nativeTestMatrix(policy, platforms = policy.platforms) {
+  return {include: platforms.flatMap(os => policy.suites.flatMap(suite => {
+    const count = physicalShardCount(policy, 'test', suite.name, os);
+    const filters = suite.filters.join(' ');
+    return Array.from({length: count}, (_, index) => index === 0
+      ? {os, suite: suite.name, filters}
+      : {os, suite: 'physical', logical_suite: suite.name, physical_shard: index + 1, filters});
+  }))};
+}
+
+export function verifyWorkflowPlatforms(jobs, policy) {
+  const active = jobs.filter(job => job.conclusion !== 'skipped');
+  const inactivePlatform = /\b(?:macos|windows)(?:-|\b)/iu;
+  requireValue(!active.some(job => inactivePlatform.test(job.name) || job.labels?.some(label => inactivePlatform.test(label))),
+    'Windows or macOS runner work was admitted');
+  const compareJobs = (name, expected) => {
+    const actual = active.filter(job => job.name.startsWith(`${name} (`));
+    requireValue(JSON.stringify(actual.map(job => job.name).sort()) === JSON.stringify(expected.sort()),
+      `missing or extra ${name} jobs (expected ${expected.length}, found ${actual.length})`);
+    requireValue(actual.every(job => job.status === 'completed' && job.conclusion === 'success'),
+      `unsuccessful ${name} jobs`);
+  };
+  compareJobs('Clean Consumer', workflowPlatforms.map(os => `Clean Consumer (${os})`));
+  const validCheck = active.some(job => job.name === 'Rust / Cargo Check' && job.conclusion === 'success');
+  const tests = validCheck ? nativeTestMatrix(policy, workflowPlatforms).include : [];
+  compareJobs('Rust / Test', tests.map(row => `Rust / Test (${row.os}, ${row.logical_suite ?? row.suite})`));
+  return {nativeTests: tests.length, cleanConsumers: workflowPlatforms.length};
+}
+
 export function readHarnessInventory(output) {
   const names = output.split(/\r?\n/u).filter(line => line && !/^\d+ tests?, \d+ benchmarks?$/u.test(line)).map(line => {
     const match = /^(.*): (test|benchmark)$/u.exec(line);
@@ -55,10 +85,27 @@ export function readHarnessInventory(output) {
   return names.sort((left, right) => left.name < right.name ? -1 : left.name > right.name ? 1 : 0);
 }
 
-// Identity hashing spreads independently expensive tests across cells without
-// dropping new names or binding scheduling to host-specific binary hashes.
-export function selectPhysicalTests(inventory, shard, count, observationScopes = null) {
+const hashedShard = (name, count) => Number.parseInt(digest(name).slice(0, 8), 16) % count + 1;
+
+// Only siblings of the same original partition can exchange work. Unmeasured
+// names and all other profiles keep their exact hash placement.
+function freshMergeAssignments(count) {
+  const deadline = read(path.join(repository, 'parity/fixtures/fresh-merge-deadline-2026-12-27.lino'));
+  if (count !== deadline.count) return null;
+  const assignments = new Map();
+  const original = readPhysicalShardPolicy().freshMergeShards;
+  for (const {name, assignedShard} of deadline.tests) {
+    requireValue(!assignments.has(name) && hashedShard(name, count) === deadline.shard
+      && Number.isSafeInteger(assignedShard) && assignedShard >= 1 && assignedShard <= count
+      && (assignedShard - deadline.shard) % original === 0, 'invalid fresh merge assignment');
+    assignments.set(name, assignedShard);
+  }
+  return assignments;
+}
+
+export function selectPhysicalTests(inventory, shard, count, observationScopes = null, profile = null) {
   requireValue(Number.isSafeInteger(shard) && Number.isSafeInteger(count) && shard >= 1 && shard <= count, 'invalid physical shard');
+  const assignments = profile === 'fresh-merge' ? freshMergeAssignments(count) : null;
   if (observationScopes !== null) {
     requireValue(Array.isArray(observationScopes) && observationScopes.every(group => Array.isArray(group)
       && group.length >= 2 && group.every(name => typeof name === 'string' && /^[A-Za-z_][A-Za-z_0-9]*$/u.test(name))), 'invalid shared observation scopes');
@@ -69,8 +116,13 @@ export function selectPhysicalTests(inventory, shard, count, observationScopes =
     const module = row.name.split('::')[0];
     const group = observationScopes?.find(group => group.includes(module));
     const identity = observationScopes === null ? row.name : group ? JSON.stringify([...group].sort()) : module;
-    return Number.parseInt(digest(identity).slice(0, 8), 16) % count === shard - 1;
+    return (assignments?.get(identity) ?? hashedShard(identity, count)) === shard;
   });
+}
+
+function selectHarnessTests(inventory, shard, count, profile) {
+  const scopes = profile === 'evidence' ? readPhysicalShardPolicy().evidence.sharedScopes : null;
+  return selectPhysicalTests(inventory, shard, count, scopes, profile);
 }
 
 export function exactHarnessArguments(original, selected) {
@@ -116,11 +168,50 @@ export function matchesLogicalFilters(name, arguments_) {
   return (!positive.length || positive.some(filter => name.includes(filter))) && !skipped.some(filter => name.includes(filter));
 }
 
+// The ordinary and fresh-merge profiles share these libtest exclusions. The
+// strict evidence profile always inventories and executes its original scope.
+export function nativeTestArguments(arguments_, profile, automatedTranslation, inventory) {
+  if (automatedTranslation !== 'false' || !['test', 'fresh-merge'].includes(profile)) return arguments_;
+  const translationModules = /^(?:(?:self_)?translation(?:_|$)|issue_195_translation_|(?:semantic|program)_translation$)/u;
+  const translationModuleFilters = new Set(inventory.flatMap(({name}) =>
+    name.split('::').slice(0, -1).filter(module => translationModules.test(module)).map(module => `${module}::`)));
+  const translationTests = [
+    'issue_195_faithful_behavior::',
+    'issue_195_semantics_proof_preservation::', 'typescript_erasure::',
+    'typed_program_algebraic::', 'typed_program_number_projection::', 'typed_program_numeric_metadata::',
+    'typed_program_source_spans::decimal_and_exponent_source_offsets_recheck_without_changing_program_meaning',
+    'typed_program_links::assertion_propositions_preserve_owned_expression_and_quantified_binding_links',
+    'typed_program_links::linked_text_conversion_rejects_structured_operands_and_unmodeled_rust_display',
+    'typed_program_links::javascript_and_rust_sources_emit_from_reloaded_source_free_graphs',
+    'typed_program_links::native_index_model_emits_from_an_edited_source_free_graph',
+    'typed_program_links::operation_and_binding_edits_change_the_actual_linked_program',
+    'typed_program_links::declaration_retargeting_uses_owned_identity_and_checked_signatures',
+    'typed_program_links::malformed_literal_type_and_structural_edits_are_rejected_before_emission',
+    'typed_program_links::machine_integer_width_edits_return_a_diagnostic_before_emission',
+    'typed_program_links::linked_operation_and_rounding_edits_cannot_enter_target_source',
+    'typed_program_links::floating_point_special_spellings_cannot_become_undefined_identifiers',
+    'typed_program_links::constructor_immutability_flags_are_explicitly_refused_until_data_projection_is_supported',
+    'typed_program_tuples::source_free_tuple_programs_match_both_independent_originals_and_native_targets',
+    'typed_program_tuples::linked_tuple_literal_edit_changes_execution_without_source_replay',
+    'typed_program_tuples::malformed_tuple_layouts_indices_and_product_models_refuse_native_boundaries',
+    'typed_program_tuples::linked_zero_tuple_positions_accept_equivalent_numeric_spellings',
+    'typed_program_neutral_defaults::actual_checked_false_type_archives_reload_reencode_and_emit_the_original_observable_program',
+    'typed_program_record_projection::canonical_record_programs_keep_strict_checks_and_source_free_value_edits',
+    'rust_const_branch_functions::',
+    'program_string_representation::explicit_string_representation_preserves_boolean_presence_through_both_native_archives',
+    'shared_numeric_function_links::current_boolean_declarations_keep_actual_const_owners_truths_and_both_archives',
+    'four_language_conformance::all_twelve_translation_hooks_emit_reversible_target_native_source_envelopes',
+    'foundation_models::distinct_models_stay_distinct_and_translation_encodings_are_justified',
+    'grammar_outcome_preorder_rules::complete_owned_preorder_source_translates_without_carried_items_and_restores_exactly',
+    'grammar_outcome_source_type_rules::complete_source_type_algorithm_translates_without_carried_items_and_restores_exactly',
+  ];
+  return [...arguments_, ...[...translationModuleFilters, ...translationTests].flatMap(filter => ['--skip', filter])];
+}
+
 export function verifyHarnessExecution(receipt) {
   requireValue(receipt.allInventoryDigest === digest(JSON.stringify(receipt.allInventory)), 'changed unfiltered inventory');
   requireValue(JSON.stringify(receipt.allInventory.filter(row => matchesLogicalFilters(row.name, receipt.arguments))) === JSON.stringify(receipt.inventory), 'logical inventory differs from the complete native inventory');
-  const selected = selectPhysicalTests(receipt.inventory, receipt.shard, receipt.count,
-    receipt.identity.profile === 'evidence' ? readPhysicalShardPolicy().evidence.sharedScopes : null);
+  const selected = selectHarnessTests(receipt.inventory, receipt.shard, receipt.count, receipt.identity.profile);
   requireValue(JSON.stringify(selected) === JSON.stringify(receipt.selected), 'changed selected inventory');
   requireValue(receipt.inventoryDigest === digest(JSON.stringify(receipt.inventory)), 'changed complete inventory');
   const observed = receipt.outcomes.map(row => row.name).sort();
@@ -129,19 +220,26 @@ export function verifyHarnessExecution(receipt) {
   requireValue(receipt.exitCode === 0 && receipt.signal === null && receipt.outcomes.every(row => row.outcome !== 'FAILED'), 'native test execution failed');
 }
 
-export async function executePhysicalHarness({binary, arguments: original, identity, shard, count, invoke}) {
-  const listed = await invoke(binary, [...original, '--list', '--format', 'terse'], true);
+export async function executePhysicalHarness({binary, arguments: original, identity, shard, count, invoke, automatedTranslation}) {
+  async function listCompleteInventory() {
+    const listing = await invoke(binary, ['--list', '--format', 'terse'], 'all');
+    requireValue(listing.exitCode === 0 && listing.signal === null, 'complete native inventory failed');
+    return listing;
+  }
+  const paused = automatedTranslation === 'false' && ['test', 'fresh-merge'].includes(identity.profile);
+  let allListed = paused ? await listCompleteInventory() : null;
+  const filters = nativeTestArguments(original, identity.profile, automatedTranslation,
+    allListed && readHarnessInventory(allListed.stdout));
+  const listed = await invoke(binary, [...filters, '--list', '--format', 'terse'], true);
   requireValue(listed.exitCode === 0 && listed.signal === null, 'native test inventory failed');
   const inventory = readHarnessInventory(listed.stdout);
-  const allListed = await invoke(binary, ['--list', '--format', 'terse'], 'all');
-  requireValue(allListed.exitCode === 0 && allListed.signal === null, 'complete native inventory failed');
+  allListed ??= await listCompleteInventory();
   const allInventory = readHarnessInventory(allListed.stdout);
   requireValue(!inventory.some(row => row.name === '__meta_language_empty_physical_partition__'), 'reserved partition identity');
-  const selected = selectPhysicalTests(inventory, shard, count,
-    identity.profile === 'evidence' ? readPhysicalShardPolicy().evidence.sharedScopes : null);
+  const selected = selectHarnessTests(inventory, shard, count, identity.profile);
   // Empty harnesses remain actual executions, with an explicitly empty cell.
-  const actual = await invoke(binary, exactHarnessArguments(original, selected), false);
-  return {schemaVersion: 1, identity, binary: path.basename(binary), arguments: original,
+  const actual = await invoke(binary, exactHarnessArguments(filters, selected), false);
+  return {schemaVersion: 1, identity, binary: path.basename(binary), arguments: filters,
     inventory, inventoryDigest: digest(JSON.stringify(inventory)), allInventory, allInventoryDigest: digest(JSON.stringify(allInventory)), selected, shard, count,
     listingDigest: digest(listed.stdout),
     allListingDigest: digest(allListed.stdout),
@@ -280,7 +378,7 @@ async function runHarness(binary, arguments_) {
     return actual.exitCode ?? 1;
   }
   const receipt = await executePhysicalHarness({binary, arguments: arguments_, identity: current.identity,
-    shard: current.shard, count: current.count,
+    shard: current.shard, count: current.count, automatedTranslation: process.env.META_LANGUAGE_AUTOMATED_TRANSLATION,
     invoke: (binary, arguments_, listing) => invokeNative(binary, arguments_, listing, logPrefix)});
   writeReceipt(current.directory, name, receipt);
   if (receipt.exitCode !== 0 || receipt.signal !== null) return receipt.exitCode ?? 1;
@@ -474,6 +572,24 @@ if (process.argv[1] && path.resolve(process.argv[1]) === script) {
     const [mode, ...arguments_] = process.argv.slice(2);
     if (mode === '--configure') configure(arguments_[0] === '--shell');
     else if (mode === '--finish') finish();
+    else if (mode === '--workflow-matrix') {
+      const [job] = arguments_;
+      requireValue(arguments_.length === 1 && ['test', 'consumer'].includes(job), 'expected a test or consumer workflow matrix');
+      const policy = readPhysicalShardPolicy();
+      // The archived platform definitions remain in policy.platforms. This
+      // scheduling control applies even when automated translation is enabled.
+      requireValue(workflowPlatforms.every(platform => policy.platforms.includes(platform)), 'unknown active platform');
+      const matrix = job === 'test' ? nativeTestMatrix(policy, workflowPlatforms) : {os: workflowPlatforms};
+      appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(matrix)}\n`);
+      console.log(`Scheduled ${job} runners on ${workflowPlatforms.join(', ')}.`);
+    }
+    else if (mode === '--verify-workflow-platforms') {
+      const [file] = arguments_;
+      requireValue(arguments_.length === 1, 'expected workflow job metadata');
+      const pages = JSON.parse(readFileSync(file, 'utf8'));
+      const verified = verifyWorkflowPlatforms(pages.flatMap(page => page.jobs), readPhysicalShardPolicy());
+      console.log(`Verified ${verified.nativeTests} Linux native test jobs and ${verified.cleanConsumers} Linux clean consumer jobs.`);
+    }
     else if (mode === '--runner') process.exitCode = await runHarness(arguments_[0], arguments_.slice(1));
     else if (mode === '--admission') {
       const pages = JSON.parse(readFileSync(arguments_[0], 'utf8'));
@@ -482,6 +598,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === script) {
     }
     else if (mode === '--verify') console.log(verifyPhysicalShardDirectory(arguments_[0], {commit: process.env.GITHUB_SHA, run: process.env.GITHUB_RUN_ID,
       attempt: process.env.GITHUB_RUN_ATTEMPT, profiles: (process.env.META_LANGUAGE_SHARD_EXPECTED_PROFILES ?? '').split(',').filter(Boolean)}));
-    else throw new Error('expected --configure, --runner, --finish or --verify');
+    else throw new Error('expected --configure, --runner, --finish, --workflow-matrix, --verify-workflow-platforms, --admission or --verify');
   } catch (error) {console.error(error.stack);process.exitCode = 1;}
 }

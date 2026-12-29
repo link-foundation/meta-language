@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { pythonScanner, pythonScannerDescriptors } from '../experiments/build-python-scanner.mjs';
 import { scannerFamilies } from '../scripts/scanner-families.mjs';
-import { LinkNetwork, compileGrammar, parseGrammarLinks, renderGrammarLinks, renderSyntaxTree } from '../src/index.js';
+import { LinkNetwork, compileGrammar, parseGrammarLinks, renderFlatGrammarLinks, renderSyntaxTree } from '../src/index.js';
 import { NATIVE_GRAMMARS, buildNativeGrammarCorpusSources, buildNativeGrammarFixture, fixturePath, renderFixture } from '../scripts/generate-native-grammar-fixtures.mjs';
 import { nativeRows, oracleRows, oracleRecovers, nativeCorpusFailure } from '../scripts/native-grammar-rows.mjs';
 import { recordIssue195Observations } from './support/issue-195-observations.js';
@@ -30,7 +30,7 @@ test('native Python grammar and scanners are canonical generated Links Notation'
   const development = manifest.split('[dev-dependencies]')[1].split('[build-dependencies]')[0];
   assert.doesNotMatch(production, /^tree-sitter-python\s*=/mu);
   assert.match(development, /^tree-sitter-python\s*=\s*"=0\.25\.0"/mu);
-  assert.equal(renderGrammarLinks(parseGrammarLinks(listing)), listing);
+  assert.equal(renderFlatGrammarLinks(parseGrammarLinks(listing)), listing);
   assert.equal(scannerFamilies(pythonScannerDescriptors), pythonScanner);
   assert.equal(read('parity/grammars/scanners/python.lino'), pythonScanner);
   assert.deepEqual(fixture, buildNativeGrammarFixture(entry));

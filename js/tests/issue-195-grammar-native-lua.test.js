@@ -2,7 +2,7 @@ import { readProjectData, resolveProjectDataPath } from '../scripts/project-data
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { compileGrammar, parseGrammarLinks, renderGrammarLinks, renderSyntaxTree } from '../src/index.js';
+import { compileGrammar, parseGrammarLinks, renderFlatGrammarLinks, renderSyntaxTree } from '../src/index.js';
 import { LUA_SCANNERS } from '../experiments/build-lua-scanner.mjs';
 import { scannerFamilies } from '../scripts/scanner-families.mjs';
 import { NATIVE_GRAMMARS, buildNativeGrammarCorpusSources, buildNativeGrammarFixture, fixturePath, renderFixture } from '../scripts/generate-native-grammar-fixtures.mjs';
@@ -23,7 +23,7 @@ const observe = (assertions, testName) => recordIssue195Observations({
 });
 
 test('native Lua grammar and scanners are canonical generated Links Notation', (context) => {
-  assert.equal(renderGrammarLinks(parseGrammarLinks(listing)), listing);
+  assert.equal(renderFlatGrammarLinks(parseGrammarLinks(listing)), listing);
   assert.equal(scannerFamilies(LUA_SCANNERS), read('parity/grammars/scanners/lua.lino'));
   assert.deepEqual(fixture, buildNativeGrammarFixture(entry));
   observe(['nativeLuaGrammarIsCanonicalLinks'], context.name);

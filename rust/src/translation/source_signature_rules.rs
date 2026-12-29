@@ -64,9 +64,7 @@ pub fn accept_rust_source_signature_primitive(
         kind == "fixed" && bits == "128" && !signed
     } else if path == "usize" {
         kind == "fixed" && bits == "64" && !signed
-    } else if path == "isize" {
-        kind == "fixed" && bits == "64" && signed
     } else {
-        false
+        path == "isize" && kind == "fixed" && bits == "64" && signed
     }
 }

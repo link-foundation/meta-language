@@ -195,7 +195,10 @@ rule space = token repeat1(literal(" ")) channel(hidden) modes(default)
 
 ## Links form
 
-`renderGrammarLinks` and `parseGrammarLinks` write one link per line. The
+`renderGrammarLinks` and `render_grammar_links` indent records under one
+`grammar-document:` root by default. Both readers also accept the equivalent
+flat form shown below. Use `renderFlatGrammarLinks` or `render_flat_grammar_links`
+to write one parenthesized record per line. The
 header is `(grammar (format F) (start N) (matching M) (settling STEP...))`, each part only when
 set. Declaration links follow, before the first rule (a declaration after a
 rule is rejected), in the listing order:

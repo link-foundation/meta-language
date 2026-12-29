@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   deliveryAssertions,
+  publishedGrammarAssertions,
   publishedNativeHtmlAssertions,
   supportedPlatformCoverage,
 } from '../scripts/issue-195-delivery.mjs';
@@ -150,11 +151,16 @@ test('the native HTML release evidence requires the scoped release and identifie
   const missing = { samePublishedRelease: false, installedNativeHtmlTreeAndSpans: false };
   assert.deepEqual(verify(report, releaseContext, { ...provenance, ref: 'refs/heads/main' }), missing);
   const later = '1.0.1';
-  assert.deepEqual(verify({
+  const laterReport = {
     ...report, npm: { ...report.npm, version: later }, crate: { ...report.crate, version: later },
-  }, { ...releaseContext, version: later }, {
+  };
+  const laterContext = { ...releaseContext, version: later };
+  const laterProvenance = {
     ...provenance, ref: `refs/tags/v${later}`, metadata: { ...provenance.metadata, version: later },
-  }), missing);
+  };
+  assert.deepEqual(verify(laterReport, laterContext, laterProvenance), missing);
+  assert.deepEqual(publishedGrammarAssertions(laterReport, expected, laterContext, laterProvenance),
+    { samePublishedRelease: true, installedNativeHtmlTreeAndSpans: true });
   assert.deepEqual(verify(report, releaseContext, {
     ...provenance, metadata: { ...provenance.metadata, dist: { integrity: 'sha512-other' } },
   }), missing);

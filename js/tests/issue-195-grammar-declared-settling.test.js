@@ -13,7 +13,7 @@ import {
   importPest,
   parseGrammarLinks,
   parseNativeGrammar,
-  renderGrammarLinks,
+  renderFlatGrammarLinks,
   renderNativeGrammar,
   renderSyntaxTree,
 } from '../src/index.js';
@@ -72,7 +72,7 @@ test('a grammar declares how its parses are settled, step by step', (context) =>
   const declared = listing('matching longest\nsettling tokens dynamic first\n', lexed);
   assert.deepEqual(declared.declarations.settling, ['tokens', 'dynamic', 'first']);
   assert.match(renderNativeGrammar(declared), /^matching longest\nsettling tokens dynamic first\n/mu);
-  const links = renderGrammarLinks(declared);
+  const links = renderFlatGrammarLinks(declared);
   assert.match(links, /\(matching longest\) \(settling tokens dynamic first\)\)/u);
   assert.deepEqual(parseGrammarLinks(links).declarations.settling, ['tokens', 'dynamic', 'first']);
 
@@ -105,7 +105,7 @@ test('every importer settles through the same declared steps', (context) => {
   assert.deepEqual(settle(withSettling(antlr, ['first']), 'x'), ['(s (a (x "x")))', 0]);
   const unmarked = new Grammar(antlr.start, antlr.rules, undefined, antlr.declarations);
   assert.deepEqual(settle(unmarked, 'x'), settle(antlr, 'x'));
-  assert.deepEqual(settle(parseGrammarLinks(renderGrammarLinks(unmarked)), 'x'), settle(antlr, 'x'));
+  assert.deepEqual(settle(parseGrammarLinks(renderFlatGrammarLinks(unmarked)), 'x'), settle(antlr, 'x'));
   const pest = importPest('s = { a | b }\na = { "x" }\nb = { "x" }\n');
   assert.deepEqual(settle(pest, 'x'), settle(withSettling(pest, [...DEFAULT_SETTLING.peg]), 'x'));
   observe(['sharedByEveryImporter'], context.name);

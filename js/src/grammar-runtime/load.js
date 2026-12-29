@@ -9,6 +9,7 @@ import { OPERATION_CONTEXTS } from './operations.js';
 import { decodeAt, encodeText, foldCase, unicodePropertyMatcher } from './text.js';
 import { readLexerDeclaration } from './lexer-election.js';
 import { checkGrammarSelection } from './grammar-selection.js';
+import { lowerPestRules } from './pest-rules.js';
 
 /** A grammar that cannot be loaded or a parse that cannot run; `reason` names the step. */
 export class GrammarRuntimeError extends Error {
@@ -206,7 +207,8 @@ function loadInContext(grammar, context) {
   const modes = new Set(['default', ...declarations.modes]);
 
   const ruleSources = new Map();
-  for (const [name, rule] of sourceRules) {
+  const executableRules = parts.sourceFormat === 'peg' ? lowerPestRules(sourceRules, externalTokens, mapChildren) : sourceRules;
+  for (const [name, rule] of executableRules) {
     const kind = RULE_KINDS[rule.kind ?? 'normal'];
     if (!kind) loadError('declaration', `rule ${name} has an unknown kind ${rule.kind}`);
     ruleSources.set(name, {
@@ -260,7 +262,7 @@ function loadInContext(grammar, context) {
     if (owner && !scoped) expression = { kind: 'lexicalScope', name: owner.name, owner: owner.owners.get(name), item: expression };
     rules.set(name, {
       ...rule,
-      nodeKind: name,
+      nodeKind: rule.pestNodeKind ?? name,
       expression,
       action: rule.action ? instantiateOperations(rule.action, `rule ${name}`) : undefined,
     });

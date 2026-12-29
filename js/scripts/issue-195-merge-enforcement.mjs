@@ -6,10 +6,16 @@ import { evaluateIssue195Acceptance } from './issue-195-acceptance-lib.mjs';
 export const FULL_REQUIREMENTS_CHECK = 'Full Requirements Aggregate';
 const RELEASE_REQUIREMENTS = Object.freeze([
   'I195-DELIVERY-NPM-PUBLISHED',
+  'I195-DELIVERY-NPM-CURRENT-PUBLISHED',
   'I195-DELIVERY-NPM-NATIVE-HTML-PUBLISHED',
   'I195-DELIVERY-CRATE-PUBLISHED',
   'I195-DELIVERY-RML-PUBLISHED',
   'I195-DOWNSTREAM-FORMAL-AI-PUBLISHED',
+  'I195-ISSUE-197-CRATE-PUBLISHED',
+  'I195-ISSUE-197-LINKS-CONSUMER',
+  'I195-ISSUE-197-NPM-CONSUMER',
+  'I195-ISSUE-197-NPM-PUBLISHED',
+  'I195-ISSUE-197-TREE-SITTER-CONSUMER',
 ]);
 
 /** Evidence may only describe the clean revision that actually executes it. */

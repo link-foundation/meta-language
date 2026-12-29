@@ -836,7 +836,7 @@ pub fn read_grammar_selection_json_string_part(codes: &[f64], index: f64) -> Vec
             {
                 let code =
                     (self::ml_array::optional_at(codes, self::ml_array::number_index(index)))
-                        .unwrap_or_else(|| -1f64);
+                        .unwrap_or(-1f64);
                 if (((!(self::ml_math::is_integer(code)) || (code < 32f64))
                     || (code > 1_114_111f64))
                     || ((55_296f64..=57_343f64).contains(&code)))
@@ -853,7 +853,7 @@ pub fn read_grammar_selection_json_string_part(codes: &[f64], index: f64) -> Vec
                                 codes,
                                 self::ml_array::number_index(index + 1f64),
                             ))
-                            .unwrap_or_else(|| -1f64);
+                            .unwrap_or(-1f64);
                             {
                                 let ml_library_inequality_1 = escaped != 117f64;
                                 if ml_library_inequality_1 {

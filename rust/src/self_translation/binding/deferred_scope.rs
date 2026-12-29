@@ -56,8 +56,7 @@ pub(super) fn read_binding(source: &str) -> Option<(u8, String)> {
         &facts.terms,
         &facts.fields,
         &facts.parents,
-        &facts.starts,
-        &facts.ends,
+        [&facts.starts, &facts.ends],
         &facts.texts,
         &facts.errors,
         source_number(source.len())?,
@@ -65,13 +64,11 @@ pub(super) fn read_binding(source: &str) -> Option<(u8, String)> {
     let [kind, at] = selected.as_slice() else {
         return None;
     };
-    let kind = u8::try_from(crate::translation::frontend_rules::ml_array::number_index(
-        *kind,
-    )?)
-    .ok()?;
-    if !matches!(kind, 1 | 2) {
-        return None;
-    }
+    let kind = match crate::translation::frontend_rules::ml_array::number_index(*kind)? {
+        1 => 1,
+        2 => 2,
+        _ => return None,
+    };
     let at = crate::translation::frontend_rules::ml_array::number_index(*at)?;
     let node = facts.nodes.get(at)?;
     if node.term != "identifier" || !node.children.is_empty() || node.end <= node.start {

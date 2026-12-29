@@ -1,3 +1,6 @@
+#[path = "natural_language_values.rs"]
+mod values;
+
 use std::sync::OnceLock;
 
 #[cfg(feature = "lindera")]
@@ -125,6 +128,16 @@ pub fn annotate_natural_language(
         detected_language,
         document_span,
     );
+    for (start, end, term) in values::extract_natural_language_values(text, declared_language) {
+        insert_semantic_annotation(
+            network,
+            region,
+            language_link,
+            term,
+            declared_language,
+            span_for_range(&lines, start, end),
+        );
+    }
     insert_worked_example_annotations(network, region, text, declared_language, document_span);
 }
 
@@ -213,11 +226,10 @@ fn insert_worked_example_annotations(
 }
 
 fn is_statehood_worked_example(text: &str, language: &str) -> bool {
-    match language {
-        "English" => text.trim() == "Hawaii is a state.",
-        "Russian" => text.trim() == "Гавайи это штат.",
-        _ => false,
-    }
+    let sentence = text.trim();
+    crate::concept_ontology::worked_example_syntax()["statehood"]
+        .iter()
+        .any(|(alias, syntax)| alias == language && syntax == sentence)
 }
 
 const fn detector_term(detector: LanguageIdentificationDetector) -> &'static str {
@@ -230,7 +242,9 @@ const fn detector_term(detector: LanguageIdentificationDetector) -> &'static str
 
 fn identify_language(text: &str, detector: LanguageIdentificationDetector) -> Option<&'static str> {
     match detector {
-        LanguageIdentificationDetector::Trigram => language_identification::identify_language(text),
+        LanguageIdentificationDetector::Trigram => {
+            language_identification::identify_catalog_language(text)
+        }
         LanguageIdentificationDetector::Lingua => identify_with_lingua(text),
         LanguageIdentificationDetector::Whatlang => identify_with_whatlang(text),
     }

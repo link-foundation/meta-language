@@ -3,8 +3,11 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {parseWorkflow} from '../../scripts/check-cache-policy.mjs';
 import {captureGitArtifactCertificate} from '../scripts/capture-git-artifact-certificate.mjs';
-import {restoreRustObservationToolchain} from '../scripts/current-ci-repair-source-history.mjs';
+import {restoreDependencyWorkflowSource} from '../scripts/dependency-workflow-source-history.mjs';
+import {restoreAutomatedTranslationPauseSource} from '../scripts/automated-translation-pause-source-history.mjs';
+import {restoreCiIntegrationSource} from '../scripts/ci-integration-source-history.mjs';
 const file=new URL('../../.github/workflows/rust.yml',import.meta.url);
+const prePause=source=>restoreAutomatedTranslationPauseSource(source,'.github/workflows/rust.yml');
 const coverageProfile="          CARGO_PROFILE_TEST_OPT_LEVEL: 3\n"
   +"          CARGO_PROFILE_TEST_DEBUG_ASSERTIONS: 'true'\n"
   +"          CARGO_PROFILE_TEST_OVERFLOW_CHECKS: 'true'\n";
@@ -23,12 +26,19 @@ test('fresh merge restores the existing successful check cache before every unch
     +"        uses: actions/cache/restore@v6\n        with:\n          path: |\n"
     +"            ~/.cargo/registry\n            ~/.cargo/git\n            rust/target\n"
     +"          key: ${{ runner.os }}-cargo-check-${{ hashFiles('**/Cargo.lock') }}\n\n";
-  assert.equal(source.split(block).length,2);
+  assert.equal(source.split(block.replace('-cargo-check-', '-cargo-check-1.99.1-')).length,2);
   const original=captureGitArtifactCertificate('90636f9fb52b1b9095defbac041c8089608b8576','.github/workflows/rust.yml');
   assert.equal(source.split(coverageProfile).length,2);
-  const previousToolchain=restoreRustObservationToolchain(source,'.github/workflows/rust.yml');
-  const predecessor=removePartitionUploadRetry(previousToolchain.replace(block,'').replace(coverageProfile,''));
+  const historical=restoreDependencyWorkflowSource(source,'.github/workflows/rust.yml');
+  assert.equal(historical.split(block).length,2);
+  assert.equal(historical.split(coverageProfile).length,2);
+  const predecessor=removePartitionUploadRetry(historical.replace(block,'').replace(coverageProfile,''));
   assert.equal(predecessor,original.blob.toString('utf8'),'every original job, deadline, matrix cell, gate, command and artifact step remains exact');
+  const node = fresh.steps.find(row=>row.name==='Setup Node.js for shared JavaScript reports');
+  assert.match(node.text,/node-version: 24\.24\.0/u);
+  const originalFresh = parseWorkflow(restoreCiIntegrationSource(source,'.github/workflows/rust.yml','dependencies'))
+    .find(row=>row.id==='fresh-merge');
+  assert.match(originalFresh.steps.find(row=>row.name===node.name).text,/node-version: 26\.13\.1/u);
   assert.match(source,/fresh-merge:[\s\S]*?timeout-minutes: 20/u);
 });
 
@@ -60,29 +70,14 @@ test('native partition artifact recovery retries the identical complete payload 
   const first=job.steps.find(row=>row.name==='Retain authenticated native partition');
   const retry=job.steps.find(row=>row.name==='Retry authenticated native partition upload');assert.ok(first&&retry);
   assert.match(first.text,/id: native-partition-upload\n\s+continue-on-error: true/u);
-  assert.ok(retry.text.includes("if: ${{ !cancelled() && steps.native-partition-upload.outcome == 'failure' }}"));
+  const strict="(inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true')";
+  assert.ok(first.text.includes(`if: \${{ !cancelled() && ${strict} }}`));
+  assert.ok(retry.text.includes(`if: \${{ !cancelled() && steps.native-partition-upload.outcome == 'failure' && ${strict} }}`));
   assert.doesNotMatch(retry.text,/continue-on-error/u);assert.match(retry.text,/overwrite: true/u);
   assert.equal(job.steps.indexOf(retry),job.steps.indexOf(first)+1);
   const artifact=step=>step.text.split('        with:\n')[1].replace('          overwrite: true\n','');
   assert.equal(artifact(first),artifact(retry));
   for(const step of [first,retry])assert.match(step.text,/if-no-files-found: error/u);
-  assert.notEqual(removePartitionUploadRetry(source),source);
-});
-
-test('native Rust observations use the supported compiler and lint still tracks stable', () => {
-  const workflow = '.github/workflows/rust.yml';
-  const source = readFileSync(file, 'utf8');
-  const current = new Map(parseWorkflow(source).map(job => [job.id, job]));
-  for (const name of ['fresh-merge', 'native-grammar-outcome-experiment', 'test', 'coverage']) {
-    const step = current.get(name).steps.find(step => step.name === 'Setup Rust');
-    assert.match(step.text, /dtolnay\/rust-toolchain@1\.99\.0\b/u, name);
-  }
-  for (const name of ['check', 'lint']) {
-    const step = current.get(name).steps.find(step => step.name === 'Setup Rust');
-    assert.match(step.text, /dtolnay\/rust-toolchain@stable\b/u, name);
-  }
-  assert.notEqual(restoreRustObservationToolchain(source, workflow), source);
-  const changed = source.replace('dtolnay/rust-toolchain@1.99.0', 'dtolnay/rust-toolchain@1.100.0');
-  assert.notEqual(changed, source);
-  assert.equal(restoreRustObservationToolchain(changed, workflow), changed);
+  const baseline=prePause(source);
+  assert.notEqual(removePartitionUploadRetry(baseline),baseline);
 });

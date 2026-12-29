@@ -5,14 +5,15 @@ import {createHash} from 'node:crypto';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {DecoratorSet} from '../src/decorators.js';
 import {readProjectData,writeProjectData} from './project-data.mjs';
-import {restoreBinaryPrimitiveGeneratorSource} from './binary-last-use-styles.mjs';
+import {restoreAutomatedTranslationPauseSource} from './automated-translation-pause-source-history.mjs';
 
 assert.ok(process.argv.slice(2).every(argument=>argument==='--check'),
   'record generation accepts only --check and cannot rewrite historical compiler receipts');
 const producerFile=new URL('./generate-link-network-binary-rules.mjs',import.meta.url);
-const producer=restoreBinaryPrimitiveGeneratorSource(readFileSync(producerFile,'utf8'));
+const producer=readFileSync(producerFile,'utf8');
 const digest=value=>createHash('sha256').update(value).digest('hex');
-assert.equal(digest(producer),'b69fe844f08f933f7cca47b3fc34139e606b7bd72cefb3fd3c6380d4301745c8');
+assert.equal(digest(restoreAutomatedTranslationPauseSource(producer,'js/scripts/generate-link-network-binary-rules.mjs')),
+  'b69fe844f08f933f7cca47b3fc34139e606b7bd72cefb3fd3c6380d4301745c8');
 const primitiveFile=new URL('../src/link-network-binary-rules.js',import.meta.url);
 const primitives=readFileSync(primitiveFile,'utf8');
 assert.equal(digest(primitives),'4f0debafedcc6e1985ccad8ed0dd673261e511e705d4d7535db008d446cf11a4');
@@ -51,9 +52,7 @@ const expectedStyles = new DecoratorSet(derived.decorators).toLino();
 if (process.argv.includes('--check')) assert.equal(readFileSync(styles, 'utf8'), expectedStyles, 'record-local binary styles are fresh');
 else writeFileSync(styles, expectedStyles);
 const decorators = DecoratorSet.fromLino(expectedStyles);
-const {applyBinaryLastUseStyles}=await import('./binary-last-use-styles.mjs');
-const styled = applyBinaryLastUseStyles(styleBinaryItems(items, decorators), 'link_network_binary_record_rules', format);
-const lastUseReviewFile = new URL('../../parity/self-translation/binary-last-use-review-138157819576.lino', import.meta.url);
+const styled = styleBinaryItems(items, decorators);
 globalThis[Symbol.for('meta-language binary record generation')] = {
   ...derived.receipt,
   checkedDeclarations: emitted.definitions.length,
@@ -66,9 +65,6 @@ globalThis[Symbol.for('meta-language binary record generation')] = {
   blockReturnReview: {sourceSha256:createHash('sha256').update(readFileSync(blockReturnReviewFile)).digest('hex'),
     styleBuilderSha256:createHash('sha256').update(readFileSync(new URL('./binary-record-block-return-styles.mjs', import.meta.url))).digest('hex'),
     logSha256:blockReturnReview.capture.logSha256, reviewedBindingReturns:3},
-  lastUseReview: {sourceSha256:createHash('sha256').update(readFileSync(lastUseReviewFile)).digest('hex'),
-    styleBuilderSha256:createHash('sha256').update(readFileSync(new URL('./binary-last-use-styles.mjs', import.meta.url))).digest('hex'),
-    reviewedCloneRemovals:60},
 };`;
 
 const replacements=[

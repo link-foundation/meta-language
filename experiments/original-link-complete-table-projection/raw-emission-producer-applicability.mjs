@@ -5,7 +5,6 @@ import { createHash } from 'node:crypto';
 import { readStructuredDataLino, structuredDataToLino } from '../../js/src/structured-data-links.js';
 import { restoreCompleteDeclarationReceipt } from '../../js/scripts/complete-declaration-receipts.mjs';
 import {restoreTranslationSourceHistory} from '../../js/scripts/translation-source-history.mjs';
-import { restoreIntegrationSource } from '../../js/scripts/current-ci-repair-source-history.mjs';
 
 const applicabilityDigest = value => createHash('sha256').update(value).digest('hex');
 const freezeApplicability = value => {
@@ -90,11 +89,23 @@ export const ORIGINAL_LINK_RAW_COLLECTION_ARCHIVE_RECEIPT_REFRESH = freezeApplic
 function verifyApplicabilitySource(sources, descriptor) {
   const bytes = sources[descriptor.file];
   assert.ok(Buffer.isBuffer(bytes), 'actual complete applicability input bytes are supplied: ' + descriptor.file);
-  const historical = descriptor.file === 'js/src/translation/types.js' && applicabilityDigest(bytes) !== descriptor.sha256
-    ? Buffer.from(restoreIntegrationSource(bytes.toString('utf8'), descriptor.file)) : bytes;
-  assert.equal(historical.length, descriptor.bytes, 'applicability input byte count changed: ' + descriptor.file);
-  assert.equal(applicabilityDigest(historical), descriptor.sha256, 'applicability input changed: ' + descriptor.file);
+  assert.equal(bytes.length, descriptor.bytes, 'applicability input byte count changed: ' + descriptor.file);
+  assert.equal(applicabilityDigest(bytes), descriptor.sha256, 'applicability input changed: ' + descriptor.file);
   return { ...descriptor };
+}
+
+function verifyHistoricalTypeComparison(sources, descriptor) {
+  const current = {
+    file: descriptor.file,
+    bytes: 5713,
+    sha256: '1a3734ab013c272abf01fd9df60066081e32a79c40c344a129fe383277d4743d',
+  };
+  verifyApplicabilitySource(sources, current);
+  const source = sources[current.file].toString('utf8');
+  const guard = 'left != null && right != null && acceptTypeIdentity';
+  assert.equal(source.split(guard).length, 2, 'the optional comparison has one recorded guard');
+  const previous = Buffer.from(source.replace(guard, 'acceptTypeIdentity'));
+  return verifyApplicabilitySource({ [descriptor.file]: previous }, descriptor);
 }
 
 function verifyCollectionArchiveReceiptRefresh(sources, descriptor) {
@@ -204,6 +215,9 @@ export function verifyOriginalLinkRawEmissionProducerApplicability(producerSourc
   let receiptRefresh;
   const sources = currentDescriptors.map(row => {
     const bytes = producerSources[row.file];
+    if (row.file === 'js/src/translation/types.js' && Buffer.isBuffer(bytes) && applicabilityDigest(bytes) !== row.sha256) {
+      return verifyHistoricalTypeComparison(producerSources, row);
+    }
     if (row.file === ORIGINAL_LINK_RAW_COLLECTION_ARCHIVE_RECEIPT_REFRESH.current.file
       && Buffer.isBuffer(bytes) && applicabilityDigest(bytes) !== row.sha256) {
       const successor = verifyCollectionArchiveReceiptRefresh(producerSources, row);

@@ -37,6 +37,7 @@ mod repetition;
 mod results;
 mod roots;
 mod rules;
+mod search;
 mod selection_source_mapping;
 mod separators;
 mod text;
@@ -54,6 +55,7 @@ pub use grammar_selection::{GrammarSelection, GrammarSelectionAlternative};
 pub use load::GrammarRuntimeError;
 pub use mapped_tree_validation::check_grammar_selection_mapped_tree;
 pub use operations::OperationValue;
+pub use search::{GrammarCapture, GrammarMatch, GrammarSearchOptions, NetworkGrammarMatch};
 pub use tree::{Ambiguity, LeafText, SyntaxAttributes, SyntaxTree};
 
 use super::Grammar;
@@ -74,6 +76,22 @@ const DEFAULT_MEMORY_LIMIT: usize = 2_000_000;
 /// The stack of the thread a parse runs on; the executor's frame bound keeps
 /// a parse well inside it.
 const PARSE_STACK: usize = 256 * 1024 * 1024;
+
+fn on_parse_stack<T: Send>(run: impl Fn() -> T + Sync) -> T {
+    std::thread::scope(|scope| {
+        std::thread::Builder::new()
+            .stack_size(PARSE_STACK)
+            .spawn_scoped(scope, &run)
+            .map_or_else(
+                |_| run(),
+                |handle| {
+                    handle
+                        .join()
+                        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+                },
+            )
+    })
+}
 
 /// The limits and policies of a parse. Every field left `None` keeps the
 /// value the parser was compiled with, and then the default.
@@ -316,21 +334,8 @@ impl FeatureGrammarParser {
             });
         };
         let compiled = &self.compiled;
-        let mut outcome = std::thread::scope(|scope| {
-            std::thread::Builder::new()
-                .stack_size(PARSE_STACK)
-                .spawn_scoped(scope, || {
-                    parse_program(compiled, start_rule, source, &options)
-                })
-                .map_or_else(
-                    |_| parse_program(compiled, start_rule, source, &options),
-                    |handle| {
-                        handle
-                            .join()
-                            .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
-                    },
-                )
-        })?;
+        let mut outcome =
+            on_parse_stack(|| parse_program(compiled, start_rule, source, &options, None))?;
         if let Some(tree) = &outcome.tree {
             outcome.tree = Some(
                 decorate_syntax_tree(tree, &options.decorators, source).map_err(decorator_error)?,
@@ -481,6 +486,7 @@ fn parse_program(
     start_rule: usize,
     bytes: &[u8],
     options: &FeatureParseOptions,
+    mut search: Option<&mut search::SearchProbe<'_>>,
 ) -> Result<ParseOutcome, GrammarRuntimeError> {
     let max_depth = options.max_depth.unwrap_or(DEFAULT_MAX_DEPTH);
     // Error recovery parses each repaired alternative too: twice the budget.
@@ -546,7 +552,9 @@ fn parse_program(
             active_embedded: Rc::new(RefCell::new(HashSet::new())),
             selection_sources: Rc::clone(&selection_sources),
             selection_mapping_failures: Rc::clone(&selection_mapping_failures),
-            steps: Rc::new(Cell::new(0)),
+            steps: search
+                .as_ref()
+                .map_or_else(|| Rc::new(Cell::new(0)), |probe| Rc::clone(&probe.steps)),
             limit,
             frames: Rc::new(Cell::new(0)),
             memo_limit: options.memo_limit.unwrap_or(DEFAULT_MEMO_LIMIT),
@@ -567,7 +575,11 @@ fn parse_program(
             );
             executor.repair_points = points.cloned();
             executor.keywords = keywords.as_ref();
-            let outcome = executor.run(start_rule);
+            let outcome = if let Some(probe) = search.as_ref() {
+                executor.run_prefix(start_rule, probe.position, |end| probe.permits(end))
+            } else {
+                executor.run(start_rule)
+            };
             last_steps.set(shared.steps.get());
             outcome
         };
@@ -625,6 +637,15 @@ fn parse_program(
         Ok(Outcome::Failed {
             farthest, expected, ..
         }) => {
+            if search.is_some() {
+                return Ok(ParseOutcome {
+                    ok: false,
+                    tree: None,
+                    ambiguities: Vec::new(),
+                    rejection: None,
+                    source_planes: None,
+                });
+            }
             if let Some(rejection) =
                 grammar_selection::selection_rejection(&selection_diagnostics.borrow(), bytes)
             {
@@ -656,7 +677,10 @@ fn parse_program(
             active_embedded: Rc::new(RefCell::new(HashSet::new())),
             selection_sources: Rc::clone(&selection_sources),
             selection_mapping_failures: Rc::clone(&selection_mapping_failures),
-            steps: Rc::new(Cell::new(last_steps.get())),
+            steps: search.as_ref().map_or_else(
+                || Rc::new(Cell::new(last_steps.get())),
+                |probe| Rc::clone(&probe.steps),
+            ),
             limit,
             frames: Rc::new(Cell::new(0)),
             memo_limit: options.memo_limit.unwrap_or(DEFAULT_MEMO_LIMIT),
@@ -665,12 +689,15 @@ fn parse_program(
             memory_limit,
             expectations: RefCell::new(Expectations::default()),
         };
+        let (start, end) = search
+            .as_ref()
+            .map_or((0, bytes.len()), |probe| (probe.position, root.end));
         let executor = Executor::new(
             compiled,
             compiled.main,
             bytes,
-            0,
-            bytes.len(),
+            start,
+            end,
             &shared,
             max_depth,
         );
@@ -738,6 +765,11 @@ fn parse_program(
                 .filter(|_| options.reject_ambiguity == Some(true))
                 .map(|first| ParseRejection::positioned("ambiguity", bytes, first.start))
         });
+    if let Some(probe) = search.as_mut()
+        && rejection.is_none()
+    {
+        probe.capture(&root);
+    }
     Ok(ParseOutcome {
         ok: rejection.is_none(),
         tree: Some(tree),

@@ -3,7 +3,7 @@
 use super::issue_195_native_grammar_rows::{
     Rows, cases, oracle_agrees, parse, parser, rebuilt, source,
 };
-use meta_language::{parse_grammar_links, render_grammar_links};
+use meta_language::{parse_grammar_links, render_flat_grammar_links};
 use serde_json::Value;
 
 const GRAMMAR: &str = include_str!("../../../parity/grammars/candidates/elm/native.lino");
@@ -12,7 +12,7 @@ const FIXTURE: &str = include_str!("../../../parity/fixtures/native-grammars/elm
 #[test]
 fn elm_candidate_is_canonical_native_links_with_every_source_scanner_token() {
     let grammar = parse_grammar_links(GRAMMAR).expect("the generated Elm candidate reads");
-    assert_eq!(render_grammar_links(&grammar), GRAMMAR);
+    assert_eq!(render_flat_grammar_links(&grammar), GRAMMAR);
     assert_eq!(grammar.declarations().external_tokens().len(), 7);
 }
 

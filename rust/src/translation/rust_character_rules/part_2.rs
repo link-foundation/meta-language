@@ -55,7 +55,7 @@ pub fn decode_rust_character_literal(units: &[f64], start: f64) -> self::RustCha
                                 units,
                                 self::ml_array::number_index(content_start),
                             ))
-                            .unwrap_or_else(|| -1f64);
+                            .unwrap_or(-1f64);
                             if (((first == 39f64) || (first == 9f64)) || (first == 10f64))
                                 || (first == 13f64)
                             {
@@ -118,7 +118,7 @@ pub fn decode_rust_character_literal(units: &[f64], start: f64) -> self::RustCha
                                             units,
                                             self::ml_array::number_index(content_start + 1f64),
                                         ))
-                                        .unwrap_or_else(|| -1f64);
+                                        .unwrap_or(-1f64);
                                         if (self::accept_rust_cooked_string_escape_prefix(escaped))
                                         {
                                             if escaped == 120f64 {
@@ -129,7 +129,7 @@ pub fn decode_rust_character_literal(units: &[f64], start: f64) -> self::RustCha
                                                             content_start + 2f64,
                                                         ),
                                                     ))
-                                                    .unwrap_or_else(|| -1f64);
+                                                    .unwrap_or(-1f64);
                                                     {
                                                         let low = (self::ml_array::optional_at(
                                                             units,
@@ -137,7 +137,7 @@ pub fn decode_rust_character_literal(units: &[f64], start: f64) -> self::RustCha
                                                                 content_start + 3f64,
                                                             ),
                                                         ))
-                                                        .unwrap_or_else(|| -1f64);
+                                                        .unwrap_or(-1f64);
                                                         {
                                                             let value = if byte {
                                                                 self::read_rust_character_byte_escape_value(high, low)
@@ -449,7 +449,7 @@ pub fn ml_decode_rust_unicode_escape_loop4(
                 {
                     let digit = self::read_rust_ascii_escape_digit(
                         (self::ml_array::optional_at(units, self::ml_array::number_index(index)))
-                            .unwrap_or_else(|| -1f64),
+                            .unwrap_or(-1f64),
                     );
                     if (digit < 0f64) || (digits >= 6f64) {
                         self::MlDecodeRustUnicodeEscapeLoop4Result::MlDecodeRustUnicodeEscapeLoop4Return(Box::new(self::RustUnicodeEscape::Malformed))

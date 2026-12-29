@@ -13,7 +13,6 @@ import {ORIGINAL_LINK_RAW_EMISSION_BASELINE,readOriginalLinkRawEmissionProfile} 
 import {ORIGINAL_LINK_RAW_COLLECTION_ARCHIVE_RECEIPT_REFRESH} from './raw-emission-producer-applicability.mjs';
 import {restoreCompleteDeclarationReceipt} from '../../js/scripts/complete-declaration-receipts.mjs';
 import {rawConsumingSnapshotSourceReader} from '../../js/scripts/raw-consuming-snapshot-source-profile.mjs';
-import {restoreRawConsumingArchiveReceipt} from './raw-consuming-archive-receipt.mjs';
 
 export const ORIGINAL_LINK_RAW_CONSUMING_HISTORICAL_ARTIFACT = new URL('./data/raw-consuming-native-definitions.lino',import.meta.url);
 export const ORIGINAL_LINK_RAW_CONSUMING_ARTIFACT = new URL('./data/raw-consuming-current-native-definitions.lino',import.meta.url);
@@ -34,6 +33,25 @@ const root = new URL('../../',import.meta.url);
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const sourceArtifact = ORIGINAL_LINK_RAW_CONSUMING_SUCCESSOR.currentArtifact;
 const maximumRecords = 1_000_000, maximumArchiveBytes = 64 * 1024 * 1024;
+// Both current archive decoders reproduce the complete emission. Restore the
+// three recorded transport fields only for the certified historical snapshot.
+const archiveReceiptChanges = Object.freeze([
+  ['textBytes', 8864557, 8864555],
+  ['textSha256', '1b6ab57437e999959ead8d158f69e94ca1060bd74c46604dee57a49fd7aa5303',
+    '37ecd238ca3038f2dcc706746725bd08730a7ad0fe8d0bfecf9ea96ff3c02f85'],
+  ['binarySha256', '3bcca11784d5029c4e0e432ab2698395e397afe621102ae19e4f3ec6da191bf2',
+    '93fdb5b42acb76602f8e0bd466648cc08036163a9d56dce7703c081c660170ff'],
+]);
+
+function restoreRawConsumingArchiveReceipt(archive) {
+  const historical = { ...archive };
+  for (const [field, previous, current] of archiveReceiptChanges) {
+    assert.equal(archive[field], current, 'the regenerated archive receipt is exact: ' + field);
+    historical[field] = previous;
+  }
+  return historical;
+}
+
 const decisionFiles = Object.freeze([
   'experiments/original-link-complete-table-projection/raw-consuming-emission.mjs',
   'js/src/translation/javascript.js', 'js/src/translation/javascript-infer.js',
@@ -247,14 +265,13 @@ export async function prepareOriginalLinkRawConsumingEmission(prepared,{check=tr
     nativeCompilation:false,nativeExecution:false,
     boundary:'Whole checked source, all106owners and both complete source-free typed archives. Tokenized clone/append sites observe emitted syntax only; the existing emitter performs its actual checked final-use decisions. No internal proof-node inventory, native timing or completion claim.',
     predecessorConservation:structuredClone(ORIGINAL_LINK_RAW_CONSUMING_SUCCESSOR)};
-  // Retain the real producer's physical metadata separately. Only the frozen
-  // snapshot comparison restores certified source and archive receipt fields.
+  // Retain the real producer's physical metadata and archive receipts. The
+  // complete original snapshot check gets the exact historical metadata view.
   const currentArtifact=artifact;
   const currentDecisionSources=decisionSources(readFileSync);
   assert.deepEqual(currentArtifact.decisionSources,currentDecisionSources,'actual current producer decision sources changed');
-  const snapshotArtifact=restoreRawConsumingArchiveReceipt({
-    ...currentArtifact,decisionSources:decisionSources(rawConsumingSnapshotSourceReader(readFileSync)),
-  });
+  const snapshotArtifact={...currentArtifact,decisionSources:decisionSources(rawConsumingSnapshotSourceReader(readFileSync)),
+    archive:restoreRawConsumingArchiveReceipt(currentArtifact.archive)};
   verifyOriginalLinkRawConsumingConservation(snapshotArtifact);
   if(check)checkProjectData(ORIGINAL_LINK_RAW_CONSUMING_ARTIFACT,snapshotArtifact);
   return {artifact:snapshotArtifact,currentArtifact,currentDecisionSources,rust:emitted,profile:{profile:'consuming',sourceBytes:artifact.sourceBytes,sourceSha256:artifact.sourceSha256,

@@ -420,6 +420,11 @@ impl<'c> Executor<'c> {
     ) -> Run<Vec<Res>> {
         match expr {
             Expr::Empty => Ok(vec![Res::new(position, state.clone(), no_children(), 0)]),
+            Expr::InputStart => Ok(if position == self.begin {
+                vec![Res::new(position, state.clone(), no_children(), 0)]
+            } else {
+                Vec::new()
+            }),
             Expr::LexicalScope { name, owner, item } => {
                 self.evaluate_lexical_scope(name, owner, item, position, state, in_token)
             }

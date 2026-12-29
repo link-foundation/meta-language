@@ -106,17 +106,16 @@ pub fn render_tuple_projection(target: &str, object: &str, index: &str) -> Strin
 
 #[must_use]
 pub fn accept_tuple_copy_type(kind: &str, fields: &[bool]) -> bool {
-    if ((((kind == "bool") || (kind == "fixed")) || (kind == "float")) || (kind == "unit")) {
-        true
-    } else if kind == "tuple" {
-        {
-            let index = 0f64;
-            {
-                let ml_s1 =
-                    crate::translation::product_emission_rules::ml_accept_tuple_copy_type_loop2(
-                        fields, index,
-                    );
-                match ml_s1 {
+    ((((kind == "bool") || (kind == "fixed")) || (kind == "float")) || (kind == "unit"))
+        || (kind == "tuple"
+            && {
+                let index = 0f64;
+                {
+                    let ml_s1 =
+                        crate::translation::product_emission_rules::ml_accept_tuple_copy_type_loop2(
+                            fields, index,
+                        );
+                    match ml_s1 {
                         crate::translation::product_emission_rules::MlAcceptTupleCopyTypeLoop2Result::MlAcceptTupleCopyTypeLoop2Done => {
                             true
                         }
@@ -124,11 +123,8 @@ pub fn accept_tuple_copy_type(kind: &str, fields: &[bool]) -> bool {
                             ml_result2
                         }
                     }
-            }
-        }
-    } else {
-        false
-    }
+                }
+            })
 }
 
 #[must_use]

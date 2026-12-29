@@ -24,5 +24,5 @@ export function readCompressedGrammarAsset(logicalPath, packagedFile, expectedSh
     if (digest !== expectedSha256) throw new Error(`${logicalPath}: downloaded grammar artifact digest differs from its lock`);
     return bytes;
   }
-  throw new Error(`${logicalPath}: pinned grammar artifact is absent; provision it with js/scripts/external-grammar-cache.mjs --asset ${logicalPath}`);
+  throw new Error(`${logicalPath}: pinned grammar artifact is absent; run npm run provision:grammars in js/ (or node js/scripts/external-grammar-cache.mjs --asset ${logicalPath} from the repository root)`);
 }

@@ -110,7 +110,7 @@ echo "::endgroup::"
 node ../scripts/with-cache-cleanup.mjs --event test -- bash "${REPO_ROOT}/rust/scripts/simulate-fresh-merge.sh" --native-checks || status=1
 
 if [ "${status}" -ne 0 ]; then
-  echo "::error::Checks failed on the simulated merge with origin/${BASE_REF} even though they pass on the pull request head. This is a semantic merge conflict."
+  echo "::error::Checks failed on the simulated merge of ${HEAD_SHA} with base ${BASE_SHA}. See the failed command above."
 fi
 
 node ../js/scripts/external-grammar-cache.mjs --clean-materialized || status=1

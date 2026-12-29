@@ -3,6 +3,8 @@
 // to the Rust `emit_lark` for the same grammar.
 
 import { importLark } from '../grammar-importers/lark.js';
+import { larkRegularExpressionSource } from '../grammar-importers/lark-regular-expression.js';
+import { renderLinksExpression } from '../grammar-links.js';
 import { codePoint, decorateEmitted, emitReport, finishLines, unsupportedError } from './common.js';
 import {
   NamePlan,
@@ -225,6 +227,11 @@ class LarkEmitter {
         return ['', Precedence.SEQUENCE];
       case 'capture':
         return this.renderCapture(expression.label ?? null, expression.item);
+      case 'token': {
+        const source = larkRegularExpressionSource(expression);
+        if (source !== null) return this.renderImportedRegex(source, expression);
+        throw unsupportedError(FORMAT, expression.kind);
+      }
       default:
         throw unsupportedError(FORMAT, expression.kind);
     }
@@ -278,8 +285,8 @@ class LarkEmitter {
 
   renderRegex(pattern) {
     if (pattern === '') {
-      this.note('emitted an empty regex as /(?:)/');
-      return ['/(?:)/', Precedence.ATOM];
+      this.note('emitted an empty regex as an empty alternative');
+      return ['', Precedence.SEQUENCE];
     }
     const body = delimitRegex(pattern);
     if (body !== pattern) this.note(`escaped regex /${pattern}/ as /${body}/`);
@@ -292,6 +299,19 @@ class LarkEmitter {
       this.note(`regex /${body}/ re-imports as a character class`);
     }
     return [`/${body}/`, Precedence.ATOM];
+  }
+
+  renderImportedRegex(source, expression) {
+    try {
+      const probe = importLark(`probe: ${source}\n`);
+      if (probe.rules.size === 1
+        && renderLinksExpression(probe.startRule().expression) === renderLinksExpression(expression)) {
+        return [source, Precedence.ATOM];
+      }
+    } catch {
+      // Unrecognized or stale source provenance cannot stand in for the current tree.
+    }
+    throw unsupportedError(FORMAT, 'regex source does not describe the current terminal');
   }
 
   renderClass(negated, items) {

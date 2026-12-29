@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { readProjectData } from '../scripts/project-data.mjs';
-import { asciiHostPin, verifyAsciiTextPredicateHosts } from '../scripts/ascii-text-predicate-host-history.mjs';
+import { readProjectData, readProjectFileBytes } from '../scripts/project-data.mjs';
+import { captureAsciiTextPredicateArtifact, verifyAsciiTextPredicateHosts } from '../scripts/ascii-text-predicate-host-history.mjs';
 import { generateAsciiTextPredicateHosts } from '../scripts/generate-ascii-text-predicate-hosts.mjs';
-import { restoreNativeCompilerSource } from '../scripts/native-compiler-source-history.mjs';
 
 test('complete ASCII native source hosts preserve certified predecessors actual ABI and registered test ownership', () => {
   const { archive, files } = generateAsciiTextPredicateHosts({ check: true });
@@ -14,12 +12,9 @@ test('complete ASCII native source hosts preserve certified predecessors actual 
   assert.equal(archive.registrations.find(row => row.path === 'rust/tests/unit/mod.rs').declaration,
     'mod translation_ascii_text_predicates;');
   const { path, pin } = archive.sourceArtifact;
-  const current = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
-  const original = restoreNativeCompilerSource(current, path);
-  assert.notEqual(current, original);
-  assert.deepEqual(asciiHostPin(original), pin);
-  assert.equal(restoreNativeCompilerSource(original, path), original);
-  assert.equal(restoreNativeCompilerSource(current + '\n', path), current + '\n');
+  const artifact = readProjectFileBytes(new URL('../../' + path, import.meta.url));
+  const altered = Buffer.concat([artifact, Buffer.from('\n')]);
+  assert.notDeepEqual(captureAsciiTextPredicateArtifact(path, altered).pin, pin);
 });
 
 test('unknown host edits source corruption and forged predecessor certificates cannot produce a reviewed source view', () => {

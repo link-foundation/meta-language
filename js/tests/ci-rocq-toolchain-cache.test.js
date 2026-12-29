@@ -12,8 +12,8 @@ function toolchainFixture() {
     ['var prefix', '/workspace/_opam'], ['--version', '2.5.1'], ['exec -- ocamlc -version', '5.4.0'],
     ['exec -- ocamlc -config', 'version: 5.4.0\nc_compiler: gcc\narchitecture: amd64'],
     ['exec -- ocamlc -config-var c_compiler', 'gcc'], ['exec -- gcc --version', 'gcc (Ubuntu) 14.2.0'],
-    ['var rocq-core:version', '9.3.0'], ['var rocq-stdlib:version', '9.2.0'], ['var rocq-prover:version', 'meta.1'],
-    ['exec -- rocq --version', 'The Rocq Prover, version 9.3.0\ncompiled with OCaml 5.4.0'],
+    ['var rocq-core:version', '9.3.1'], ['var rocq-stdlib:version', '9.2.0'], ['var rocq-prover:version', 'meta.1'],
+    ['exec -- rocq --version', 'The Rocq Prover, version 9.3.1\ncompiled with OCaml 5.4.0'],
   ]);
   const options = {env: {CI: 'true', GITHUB_ACTIONS: 'true', GITHUB_WORKSPACE: '/workspace'},
     platform: 'linux', architecture: 'x64', files: {
@@ -63,6 +63,8 @@ test('Rocq cache refuses outside paths symlinks stale package versions and faile
   const compiler = toolchainFixture(); compiler.identities.set('exec -- ocamlc -config-var c_compiler', 'ccache gcc');
   assert.throws(() => readRocqToolchainCache(compiler.options), /directly executable/u);
   const binary = toolchainFixture(); binary.identities.set('exec -- rocq --version', 'The Rocq Prover, version 9.2.0');
+  assert.throws(() => verifyRocqToolchainCache(key, binary.options), /reports version/u);
+  binary.identities.set('exec -- rocq --version', 'The Rocq Prover, version 9.3.0');
   assert.throws(() => verifyRocqToolchainCache(key, binary.options), /reports version/u);
   const failed = toolchainFixture(); failed.options.run = () => ({status: 1, stderr: 'identity failed'});
   assert.throws(() => readRocqToolchainCache(failed.options), /identity failed/u);
@@ -116,7 +118,7 @@ test('Rocq cache workflow keeps every install and proof before an exact local-sw
     const selected = block.slice(0, block.indexOf('      - name: Install JavaScript dependencies'));
     assert.match(selected, /uses: actions\/cache\/restore@v6/u);
     assert.match(selected, /if: \$\{\{ (?:matrix\.target == 'rocq' && )?steps\.rocq-toolchain-cache\.outputs\.enabled == 'true' \}\}/u);
-    assert.match(selected, /opam repository add rocq-released https:\/\/rocq-prover.org\/opam\/released\n          opam install --yes 'rocq-core=9\.3\.0' 'rocq-stdlib=9\.2\.0' 'rocq-prover=meta\.1'\n          opam var bin >> "\$GITHUB_PATH"\n          opam exec -- rocq --version\n          node scripts\/ci-rocq-toolchain-cache\.mjs --verify/u);
+    assert.match(selected, /opam repository add rocq-released https:\/\/rocq-prover.org\/opam\/released\n          opam install --yes 'rocq-core=9\.3\.1' 'rocq-stdlib=9\.2\.0' 'rocq-prover=meta\.1'\n          opam var bin >> "\$GITHUB_PATH"\n          opam exec -- rocq --version\n          node scripts\/ci-rocq-toolchain-cache\.mjs --verify/u);
     assert.match(selected, /steps\.rocq-toolchain-install\.outcome == 'success'/u);
     assert.match(selected, /steps\.rocq-toolchain-install\.outputs\.enabled == 'true'/u);
     assert.ok(selected.indexOf('--verify') < selected.indexOf('uses: actions/cache/save@v6'));

@@ -8,6 +8,7 @@ use super::structural::{
     join_choice, join_sequence, negated_lookahead_set, snake_case, wrap,
 };
 use super::{EmitReport, GrammarEmitError, finish_lines, unsupported_error};
+use crate::grammar::import::lark_regular_expression_source;
 use crate::grammar::{
     CharClassItem, Grammar, GrammarExpr, GrammarFormat, GrammarRule, RuleKind, import_lark,
 };
@@ -30,8 +31,9 @@ const IGNORE_DOC: &str = "%ignore";
 ///
 /// Character classes, ranges and any-character are written as regex
 /// terminals, case-insensitive literals as `(?i:...)` regexes, counted
-/// repetition as `~ n..m`, and captures labelled `regex` over a literal as
-/// the regex they were imported from. Ordered choice is written as Lark
+/// repetition as `~ n..m`. Imported regex tokens preserve their spelling.
+/// Legacy captures labelled `regex` over a literal are emitted as regexes.
+/// Ordered choice is written as Lark
 /// alternation; lookahead and other captures have no Lark form and are
 /// dropped, except that a negative lookahead over a character set followed by
 /// any character becomes a complemented character class. Every lowering and
@@ -309,6 +311,18 @@ impl<'grammar> LarkEmitter<'grammar> {
             }
             GrammarExpr::Capture { label, expr } => self.render_capture(label.as_deref(), expr)?,
             GrammarExpr::Feature(feature) => {
+                if let Some((source, _)) = lark_regular_expression_source(expr) {
+                    if let Ok(probe) = import_lark(&format!("probe: {source}\n"))
+                        && probe.rules().len() == 1
+                        && probe.start_rule().is_some_and(|rule| rule.expr() == expr)
+                    {
+                        return Ok((source.to_owned(), Precedence::Atom));
+                    }
+                    return Err(unsupported_error(
+                        FORMAT,
+                        "regex source does not describe the current terminal",
+                    ));
+                }
                 return Err(unsupported_error(GrammarFormat::Lark, feature.head()));
             }
         })
@@ -394,8 +408,8 @@ impl<'grammar> LarkEmitter<'grammar> {
 
     fn render_regex(&mut self, pattern: &str) -> Result<Rendered, GrammarEmitError> {
         if pattern.is_empty() {
-            self.note("emitted an empty regex as /(?:)/");
-            return Ok(("/(?:)/".to_string(), Precedence::Atom));
+            self.note("emitted an empty regex as an empty alternative");
+            return Ok((String::new(), Precedence::Sequence));
         }
         let body = delimit_regex(pattern)?;
         if body != pattern {

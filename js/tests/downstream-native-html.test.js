@@ -52,3 +52,20 @@ test('the package entry point exposes native HTML elements, attributes, text and
   assert.deepEqual([document.metadata().span.end.row, document.metadata().span.end.column], [1, 0]);
   assert.deepEqual(globalThis.__issue195NetworkAttempts ?? [], []);
 });
+
+test('the installed grammar API parses, emits and searches recursive syntax offline', async () => {
+  const { createGrammarParser, importEbnf, emitGbnf, importGbnf, LinkQuery } = await import('meta-language');
+  const grammar = importEbnf('root = "x" | "(", root, ")" ;');
+  const parser = createGrammarParser(grammar);
+  const emitted = createGrammarParser(importGbnf(emitGbnf(grammar).source));
+  for (const candidate of [parser, emitted]) {
+    assert.equal(candidate.parseTree('((x))').ok, true);
+    assert.equal(candidate.parseTree('((x)').ok, false);
+  }
+  const network = new LinkNetwork();
+  const token = network.insertSourceToken('Markdown', 'a ((x)) b');
+  const hits = parser.findAllInNetwork(network, LinkQuery.byType(LinkType.SourceToken));
+  assert.deepEqual(hits.map(({ linkId, matched }) => [linkId, matched.start, matched.end, matched.text]),
+    [[token, 2, 7, '((x))']]);
+  assert.deepEqual(globalThis.__issue195NetworkAttempts ?? [], []);
+});

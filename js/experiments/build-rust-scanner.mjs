@@ -23,7 +23,7 @@ const clear = (s) => `(while (greater (depth ${s}) (integer 0)) (do (pop ${s})))
 const skipWs = `(while (next ${WS}) (do (skip ${WS})))`;
 const scanners = [
   ['raw_strings', ['raw_string_literal_start', 'raw_string_literal_content', 'raw_string_literal_end'], [
-    `(if (valid raw_string_literal_start) (then ${skipWs} (if (some (next ${lit('b')}) (next ${lit('c')})) (then advance)) (consume ${lit('r')}) (while (next ${HASH}) (do advance (push hashes (integer 1)))) (consume ${DQ}) (emit raw_string_literal_start)))`,
+    `(if (valid raw_string_literal_start) (then ${skipWs} (if (some (next ${lit('b')}) (next ${lit('c')})) (then advance)) (consume ${lit('r')}) (while (next ${HASH}) (do (if (equal (depth hashes) (integer 255)) (then fail)) advance (push hashes (integer 1)))) (consume ${DQ}) (emit raw_string_literal_start)))`,
     `(if (valid raw_string_literal_content) (then ${skipWs} (while (not atEnd) (do (if (next ${DQ}) (then mark advance (while (all (next ${HASH}) (less (depth seen) (depth hashes))) (do advance (push seen (integer 1)))) (if (equal (depth seen) (depth hashes)) (then ${clear('seen')} (emit raw_string_literal_content))) ${clear('seen')}) (else advance)))) fail))`,
     `(if (valid raw_string_literal_end) (then ${skipWs} (consume ${DQ}) (while (greater (depth hashes) (integer 0)) (do advance (pop hashes))) (emit raw_string_literal_end)))`,
     'fail',

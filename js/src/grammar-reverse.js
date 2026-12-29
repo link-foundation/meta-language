@@ -9,7 +9,7 @@
 // comments), and both grammars are run on independent accept and reject
 // samples. It mirrors rust/src/grammar/reverse.rs.
 import { ruleDoc } from './grammar-emitters/structural.js';
-import { parseGrammarLinks, renderGrammarLinks } from './grammar-links.js';
+import { parseGrammarLinks, renderFlatGrammarLinks } from './grammar-links.js';
 import { acceptsText, canonicalRuleDefinition } from './grammar-round-trip.js';
 
 /**
@@ -25,9 +25,9 @@ export function checkGrammarReverseConversion(source, { importGrammar, emitGramm
   const imported = importGrammar(source);
   sampleFailures(failures, 'imported', imported, accepts, rejects);
 
-  const links = renderGrammarLinks(imported);
+  const links = renderFlatGrammarLinks(imported);
   const decoded = parseGrammarLinks(links);
-  if (renderGrammarLinks(decoded) !== links) {
+  if (renderFlatGrammarLinks(decoded) !== links) {
     failures.push({ kind: 'links-not-faithful', stage: 'links', detail: 'reading the links back writes different links' });
   }
 
@@ -35,7 +35,7 @@ export function checkGrammarReverseConversion(source, { importGrammar, emitGramm
   for (const note of exported.report.lossy) failures.push({ kind: 'lossy-export', stage: 'exported', detail: note });
 
   const reimported = importGrammar(exported.source);
-  const reimportedLinks = renderGrammarLinks(reimported);
+  const reimportedLinks = renderFlatGrammarLinks(reimported);
   compareGrammars(failures, imported, reimported);
   sampleFailures(failures, 'reimported', reimported, accepts, rejects);
 

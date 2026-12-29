@@ -22,8 +22,22 @@ use crate::{
 /// Parses PDF `text` into a lossless network enriched with concept-tagged
 /// document-structure links.
 pub fn parse(text: &str, language: &str, configuration: ParseConfiguration) -> LinkNetwork {
-    let mut network = structured_text_parser::parse_pdf(text, language, configuration);
+    enrich_formatting(
+        structured_text_parser::parse_pdf(text, language, configuration),
+        text,
+        language,
+    )
+}
 
+pub fn parse_bytes(text: &str, language: &str, configuration: ParseConfiguration) -> LinkNetwork {
+    enrich_formatting(
+        structured_text_parser::parse_pdf_source(text, language, configuration, true),
+        text,
+        language,
+    )
+}
+
+fn enrich_formatting(mut network: LinkNetwork, text: &str, language: &str) -> LinkNetwork {
     let document = parse_pdf_document(text);
     if document.blocks.is_empty() {
         // Out-of-profile PDF: keep the byte-exact lossless network untagged.

@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import { test } from 'node:test';
 import { compileGrammar, GrammarBuilder } from '../src/grammar.js';
-import { parseGrammarLinks, renderGrammarLinks } from '../src/grammar-links.js';
+import { parseGrammarLinks, renderFlatGrammarLinks } from '../src/grammar-links.js';
 import { importYacc, importLex, lowerYaccAction } from '../src/grammar-importers/yacc.js';
 import { tokenizeYacc } from '../src/grammar-importers/yacc-lexer.js';
 import { readExternalGrammarAsset } from '../scripts/external-grammar-cache.mjs';
@@ -40,7 +40,7 @@ expression : expression "+" expression { $$ = $1 + $3; }
 
 test('Yacc precedence, associativity and actions execute through serialized native links', () => {
   const grammar = importYacc(arithmetic, lexicalOptions());
-  const links = renderGrammarLinks(grammar);
+  const links = renderFlatGrammarLinks(grammar);
   assert.match(links, /\(precedence 3 right/u);
   assert.match(links, /\(setAttribute value \(add /u);
   assert.doesNotMatch(links, /\$\$|atoi|yylval/u);
@@ -77,7 +77,7 @@ test('Yacc empty productions, numeric aliases and quoted Unicode literals keep t
   assert.equal(parser.parseTree('').ok, true);
   assert.equal(parser.parseTree('♥\n').ok, true);
   assert.equal(parser.parseTree('♥').ok, false);
-  assert.equal(parseGrammarLinks(renderGrammarLinks(grammar)).rule('HEART').expression.value, '♥');
+  assert.equal(parseGrammarLinks(renderFlatGrammarLinks(grammar)).rule('HEART').expression.value, '♥');
 });
 
 test('Yacc action tokenization preserves quoted comment markers and balanced blocks', () => {
@@ -105,7 +105,7 @@ test('foreign actions, unsupported directives and unknown scanner behavior fail 
 
 test('Lex longest matching, trivia and token values preserve complete input bytes', () => {
   const grammar = importLex('%option noyywrap nodefault\n%%\n"if" return IF;\n[a-z]+ { yylval = yytext; return IDENTIFIER; }\n[ \\t]+ ;\n%%\n');
-  const outcome = compileGrammar(parseGrammarLinks(renderGrammarLinks(grammar))).parseTree('if ifx');
+  const outcome = compileGrammar(parseGrammarLinks(renderFlatGrammarLinks(grammar))).parseTree('if ifx');
   assert.equal(outcome.ok, true);
   assert.deepEqual(outcome.tree.children.filter(({ trivia }) => !trivia).map(({ kind }) => kind), ['IF', 'IDENTIFIER']);
   assert.equal(outcome.tree.children.find(({ kind }) => kind === 'IDENTIFIER').attributes.value, 'ifx');
@@ -135,13 +135,13 @@ test('a Yacc display alias names the supplied token and never invents a lexer', 
   const grammar = importYacc(source, { tokenRules: [...lexer.rules.values()].filter(({ kind }) => kind === 'token') });
   assert.equal(compileGrammar(grammar).parseTree('hello').ok, true);
   assert.equal(compileGrammar(grammar).parseTree('7').ok, false);
-  const restored = parseGrammarLinks(renderGrammarLinks(grammar));
+  const restored = parseGrammarLinks(renderFlatGrammarLinks(grammar));
   assert.deepEqual(restored.rule('LABEL').sourceNames.find(({ source }) => source === 'Yacc token alias'), { source: 'Yacc token alias', name: 'word' });
 });
 
 test('Lex exclusive modes change through returned tokens and survive native Links serialization', () => {
   const source = '%option nodefault\n%x STRING\n%%\n"\\\"" { BEGIN(STRING); return OPEN; }\n<STRING>[a-z]+ { yylval = yytext; return TEXT; }\n<STRING>"\\\"" { BEGIN(INITIAL); return CLOSE; }\n%%\n';
-  const parser = compileGrammar(parseGrammarLinks(renderGrammarLinks(importLex(source))));
+  const parser = compileGrammar(parseGrammarLinks(renderFlatGrammarLinks(importLex(source))));
   const result = parser.parseTree('"abc"');
   assert.equal(result.ok, true);
   assert.deepEqual(result.tree.children.map(({ kind }) => kind), ['OPEN', 'TEXT', 'CLOSE']);

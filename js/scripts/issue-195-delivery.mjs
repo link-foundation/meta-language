@@ -78,9 +78,12 @@ export function deliveryAssertions(report, sides, expected, context) {
   ]));
 }
 
-/** Verifies the native HTML observations for the exact published 1.0.0 release. */
-export function publishedNativeHtmlAssertions(report, expected, context, { metadata, commit, ref, fixtureSha256 }) {
-  const version = '1.0.0';
+export function publishedNativeHtmlAssertions(report, expected, context, provenance) {
+  return publishedGrammarAssertions(report, expected, context, provenance, '1.0.0');
+}
+
+/** A later release cannot stand in for the original 1.0.0 obligation. */
+export function publishedGrammarAssertions(report, expected, context, { metadata, commit, ref, fixtureSha256 }, version = context.version) {
   const result = { samePublishedRelease: false, installedNativeHtmlTreeAndSpans: false };
   if (context.version !== version || metadata?.version !== version || ref !== `refs/tags/v${version}` || !report?.npm) {
     return result;

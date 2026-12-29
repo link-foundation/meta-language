@@ -11,6 +11,11 @@ use meta_language::{
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+mod projection;
+
+use super::issue_195_native_grammar_rows::oracle_rows;
+use projection::{document_root, embedded_roots, public_rows, syntax_rows};
+
 fn parity_json(name: &str) -> Value {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../parity")
@@ -97,11 +102,11 @@ fn the_catalog_native_grammars_are_the_shipped_grammar_files() {
 fn a_native_default_grammar_builds_the_trees_of_its_pinned_tree_sitter_oracle() {
     let oracle = parity_json("fixtures/default-cst-expected.json");
     let native = parity_json("fixtures/native-default-cst-expected.json");
+    let inventory = parity_json("language-grammar-inventory.json");
     let native = native["languages"].as_object().expect("native languages");
     assert!(!native.is_empty());
     for (name, want) in native {
         let oracle = &oracle["languages"][name];
-        assert_eq!(want["positive"], oracle["positive"], "{name} positive rows");
         assert_eq!(want["sourceSha256"], oracle["sourceSha256"], "{name}");
         assert_eq!(
             want["recoverySourceSha256"], oracle["recoverySourceSha256"],
@@ -114,23 +119,54 @@ fn a_native_default_grammar_builds_the_trees_of_its_pinned_tree_sitter_oracle() 
             "{name} parses with a native grammar"
         );
         let oracles = oracle_grammar_provenance(name);
+        let baseline = oracles
+            .first()
+            .and_then(|grammar| native_source_oracles::baseline(&grammar.id, &grammar.version));
+        if let Some(baseline) = baseline {
+            let language = inventory["languages"]
+                .as_array()
+                .expect("inventory languages")
+                .iter()
+                .find(|language| language["name"] == name.as_str())
+                .expect("native inventory language");
+            let baseline = baseline.into();
+            let (rows, recovers) =
+                oracle_rows(&baseline, language["source"].as_str().expect("source"));
+            assert!(!recovers, "{name} positive sample");
+            assert_eq!(want["positive"], Value::Array(rows), "{name} positive rows");
+            assert!(
+                oracle_rows(
+                    &baseline,
+                    language["recoverySource"]
+                        .as_str()
+                        .expect("recovery source")
+                )
+                .1,
+                "{name} oracle recovery"
+            );
+        } else {
+            assert_eq!(want["positive"], oracle["positive"], "{name} positive rows");
+        }
         assert_eq!(
             want["oracleGrammars"].as_object().map(serde_json::Map::len),
             Some(oracles.len()),
             "{name}"
         );
         for grammar in oracles {
-            let pinned = &oracle["grammars"][grammar.id.as_str()];
+            let recorded = &want["oracleGrammars"][grammar.id.as_str()];
+            let pinned = if baseline.is_some() {
+                recorded
+            } else {
+                &oracle["grammars"][grammar.id.as_str()]
+            };
             assert_eq!(pinned["version"], grammar.version.as_str(), "{name}");
             assert_eq!(
                 pinned["parserSha256"],
                 grammar.parser_sha256.as_str(),
                 "{name}"
             );
-            assert_eq!(
-                want["oracleGrammars"][grammar.id.as_str()]["version"],
-                pinned["version"]
-            );
+            assert_eq!(recorded["version"], pinned["version"], "{name}");
+            assert_eq!(recorded["parserSha256"], pinned["parserSha256"], "{name}");
         }
         assert!(
             rows_of(&want["recovery"])
@@ -138,158 +174,6 @@ fn a_native_default_grammar_builds_the_trees_of_its_pinned_tree_sitter_oracle() 
                 .any(|row| has_flag(row, "EM")),
             "{name} recovers natively"
         );
-    }
-}
-
-/// Projects the Syntax links of a public network to the grammar rows of
-/// `parity/fixtures/default-cst-expected.json`, walking down from `root`, with
-/// byte offsets relative to `base`.
-fn syntax_rows(network: &LinkNetwork, root: LinkId, base: usize) -> Vec<Value> {
-    let mut children: HashMap<LinkId, Vec<LinkId>> = HashMap::new();
-    let mut fields: HashMap<(LinkId, LinkId), String> = HashMap::new();
-    for link in network.links() {
-        let metadata = link.metadata();
-        match metadata.link_type() {
-            Some(LinkType::Syntax) => {
-                if let [parent] = link.references() {
-                    children.entry(*parent).or_default().push(link.id());
-                }
-            }
-            Some(LinkType::Field) if metadata.term().is_none() => {
-                if let [parent, label, child] = link.references() {
-                    let label = network
-                        .link(*label)
-                        .and_then(|label| label.metadata().term())
-                        .expect("field label term");
-                    fields.insert((*parent, *child), label.to_string());
-                }
-            }
-            _ => {}
-        }
-    }
-    let mut rows = Vec::new();
-    let mut stack = vec![(root, 0_usize, None::<String>)];
-    while let Some((id, depth, field)) = stack.pop() {
-        let metadata = network.link(id).expect("syntax link").metadata();
-        let flags = metadata.flags();
-        let range = metadata.span().map(meta_language::SourceSpan::byte_range);
-        rows.push(json!([
-            depth,
-            field,
-            metadata.term(),
-            i32::from(metadata.is_named()),
-            range.map(|range| range.start() - base),
-            range.map(|range| range.end() - base),
-            format!(
-                "{}{}{}",
-                if flags.is_error() { "E" } else { "" },
-                if flags.is_missing() { "M" } else { "" },
-                if flags.is_extra() { "X" } else { "" },
-            ),
-        ]));
-        for child in children.get(&id).into_iter().flatten().rev() {
-            stack.push((*child, depth + 1, fields.get(&(id, *child)).cloned()));
-        }
-    }
-    rows
-}
-
-fn document_root(network: &LinkNetwork) -> LinkId {
-    let document = network
-        .links()
-        .find(|link| link.metadata().link_type() == Some(LinkType::Document))
-        .expect("document link")
-        .id();
-    network
-        .links()
-        .find(|link| {
-            link.metadata().link_type() == Some(LinkType::Syntax) && link.references() == [document]
-        })
-        .expect("grammar root below the document")
-        .id()
-}
-
-/// Every embedded region as `(language, start, end, grammar root)`, in source
-/// order. A region of the document's own language over the whole document
-/// (the natural-language annotation of a text) embeds nothing.
-fn embedded_roots(
-    network: &LinkNetwork,
-    language: &str,
-    source: &str,
-) -> Vec<(String, usize, usize, LinkId)> {
-    network
-        .links()
-        // Embedded regions reference the document and their Language link;
-        // the self-description `region` type point has no span.
-        .filter(|link| {
-            link.metadata().link_type() == Some(LinkType::Region) && link.references().len() == 2
-        })
-        .filter(|region| {
-            let metadata = region.metadata();
-            let range = metadata.span().map(meta_language::SourceSpan::byte_range);
-            !(metadata.language() == Some(language)
-                && range.is_some_and(|range| range.start() == 0 && range.end() == source.len()))
-        })
-        .map(|region| {
-            let range = region.metadata().span().expect("region span").byte_range();
-            let root = network
-                .links()
-                .find(|link| {
-                    link.metadata().link_type() == Some(LinkType::Syntax)
-                        && link.references() == [region.id()]
-                })
-                .expect("grammar root below the region")
-                .id();
-            (
-                region
-                    .metadata()
-                    .language()
-                    .expect("region language")
-                    .to_string(),
-                range.start(),
-                range.end(),
-                root,
-            )
-        })
-        .collect()
-}
-
-/// Applies the documented public projections of the grammar rows: Lean's
-/// public root `file` wraps the grammar `module`, and every Rocq `ident`
-/// with text exposes it as an `identifier` or `primitive_type` token child; a
-/// repaired, empty `ident` has no text, so no token.
-fn public_rows(language: &str, source: &str, rows: &[Value]) -> Vec<Value> {
-    match language {
-        "Lean" => {
-            let flags = rows.first().map_or_else(|| json!(""), |row| row[6].clone());
-            std::iter::once(json!([0, null, "file", 1, 0, source.len(), flags]))
-                .chain(rows.iter().map(|row| {
-                    let mut row = row.clone();
-                    row[0] = json!(row[0].as_u64().expect("depth") + 1);
-                    row
-                }))
-                .collect()
-        }
-        "Rocq" => rows
-            .iter()
-            .flat_map(|row| {
-                let mut projected = vec![row.clone()];
-                if row[2] == "ident" && row[4] != row[5] {
-                    let start = usize::try_from(row[4].as_u64().expect("start")).expect("usize");
-                    let end = usize::try_from(row[5].as_u64().expect("end")).expect("usize");
-                    let term = match &source[start..end] {
-                        "bool" | "nat" | "Prop" | "Set" | "SProp" | "Type" | "Z" => {
-                            "primitive_type"
-                        }
-                        _ => "identifier",
-                    };
-                    let depth = row[0].as_u64().expect("depth") + 1;
-                    projected.push(json!([depth, null, term, 1, start, end, ""]));
-                }
-                projected
-            })
-            .collect(),
-        _ => rows.to_vec(),
     }
 }
 
@@ -800,6 +684,85 @@ fn every_rust_inventory_language_parses_to_its_complete_lossless_default_cst() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+    record_dependency_grammar_observation("allConcreteSyntaxTreesRoundTrip", POSITIVE_TEST_NAME);
+}
+
+fn record_dependency_grammar_observation(assertion: &str, test_name: &str) {
+    super::issue_195_observations::record(&super::issue_195_observations::Observation {
+        requirement_id: "I195-ISSUE-197-GRAMMARS",
+        suffix: "behavior",
+        fixture_id: "planned:repository-directive:i195-issue-197-grammars",
+        fixture_file: "parity/language-grammar-inventory.lino",
+        assertions: &[assertion],
+        test_name,
+    });
+}
+
+#[test]
+fn tree_sitter_accepts_the_abi_of_every_upgraded_grammar() {
+    let grammars = [
+        ("csharp", tree_sitter_c_sharp::LANGUAGE),
+        ("dart", tree_sitter_dart::LANGUAGE),
+        ("erlang", tree_sitter_erlang::LANGUAGE),
+        ("graphql", tree_sitter_graphql::LANGUAGE),
+        ("json5", tree_sitter_json5_orchard::LANGUAGE),
+        ("lua", tree_sitter_lua::LANGUAGE),
+        ("matlab", tree_sitter_matlab::LANGUAGE),
+        ("perl", ts_parser_perl::LANGUAGE),
+        ("php", tree_sitter_php::LANGUAGE_PHP),
+        ("php_only", tree_sitter_php::LANGUAGE_PHP_ONLY),
+        ("powershell", tree_sitter_powershell::LANGUAGE),
+        ("proto", tree_sitter_proto::LANGUAGE),
+        ("scala", tree_sitter_scala::LANGUAGE),
+        ("scheme", tree_sitter_scheme::LANGUAGE),
+        ("sql", tree_sitter_sequel::LANGUAGE),
+    ];
+    let mut parser = tree_sitter::Parser::new();
+    for (name, grammar) in grammars {
+        parser
+            .set_language(&grammar.into())
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
+    }
+    record_dependency_grammar_observation(
+        "grammarLanguageAbiAccepted",
+        "tree_sitter_accepts_the_abi_of_every_upgraded_grammar",
+    );
+}
+
+#[test]
+fn the_updated_tree_sitter_parsers_match_their_independent_wasm_trees() {
+    let grammars = HashMap::from([
+        ("dart", tree_sitter_dart::LANGUAGE),
+        ("erlang", tree_sitter_erlang::LANGUAGE),
+        ("json5", tree_sitter_json5_orchard::LANGUAGE),
+        ("powershell", tree_sitter_powershell::LANGUAGE),
+        ("proto", tree_sitter_proto::LANGUAGE),
+        ("scheme", tree_sitter_scheme::LANGUAGE),
+        ("sql", tree_sitter_sequel::LANGUAGE),
+    ]);
+    let inventory = parity_json("language-grammar-inventory.json");
+    let expected = parity_json("fixtures/default-cst-expected.json");
+    let mut checked = HashSet::new();
+    for language in inventory["languages"].as_array().expect("languages") {
+        let name = language["name"].as_str().expect("language name");
+        let Some(id) = language["grammars"][0].as_str() else {
+            continue;
+        };
+        let Some(grammar) = grammars.get(id) else {
+            continue;
+        };
+        checked.insert(id);
+        for (input, rows) in [("source", "positive"), ("recoverySource", "recovery")] {
+            let (actual, _) =
+                oracle_rows(&(*grammar).into(), language[input].as_str().expect(input));
+            assert_eq!(
+                actual.as_slice(),
+                rows_of(&expected["languages"][name][rows]),
+                "{name} {rows} tree"
+            );
+        }
+    }
+    assert_eq!(checked.len(), grammars.len());
 }
 
 const EMBEDDED_TEST_NAME: &str =

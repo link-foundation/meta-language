@@ -105,8 +105,7 @@ function ordinaryTypeKey(type) {
 }
 
 export function sameType(left, right) {
-  if (left === null || right === null) return false;
-  return acceptTypeIdentity(typeKey(left), typeKey(right));
+  return left != null && right != null && acceptTypeIdentity(typeKey(left), typeKey(right));
 }
 
 export function isNumeric(type) {

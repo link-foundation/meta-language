@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { emitAntlr } from '../src/grammar-emitters/antlr.js';
 import { importGrammarLossless, emitGrammarLossless, renderGrammarLayoutLinks } from '../src/grammar-lossless.js';
-import { renderGrammarLinks } from '../src/grammar-links.js';
+import { renderFlatGrammarLinks } from '../src/grammar-links.js';
 import { mutateGrammarStartRule } from '../src/grammar-round-trip.js';
 import { renameGrammarRule } from '../src/grammar-rename.js';
 import { normalizeMigrationAntlrLexerDeclarations, refreshAntlrReverseFixtureLexers } from '../scripts/antlr-reverse-fixture-lexers.mjs';
@@ -13,14 +13,14 @@ function historicalFixture() {
   const withoutLexers = (value) => value.split('\n').filter((line) => !line.startsWith('(lexer ')).join('\n');
   const edited = (grammar) => {
     const emitted = emitGrammarLossless(grammar, layout);
-    return { links: withoutLexers(renderGrammarLinks(grammar)), source: emitted.source, lossy: emitted.report.lossy };
+    return { links: withoutLexers(renderFlatGrammarLinks(grammar)), source: emitted.source, lossy: emitted.report.lossy };
   };
   const exported = emitAntlr(grammar).source;
   const renamed = edited(renameGrammarRule(grammar, 'word', 'term').grammar);
   return { schemaVersion: 1, cases: [{ format: 'unchanged', source: 'immutable' }], reverse: [{
     id: 'antlr:authored', format: 'antlr', source, accepts: ['a!'], rejects: ['a', 'aa!'],
-    links: withoutLexers(renderGrammarLinks(grammar)), exported,
-    reimportedLinks: withoutLexers(renderGrammarLinks(grammar)), layout: renderGrammarLayoutLinks(layout),
+    links: withoutLexers(renderFlatGrammarLinks(grammar)), exported,
+    reimportedLinks: withoutLexers(renderFlatGrammarLinks(grammar)), layout: renderGrammarLayoutLinks(layout),
     mutated: edited(mutateGrammarStartRule(grammar)), renamed: { from: 'word', to: 'term', ...renamed },
   }, { id: 'another format', format: 'bnf', source: 'kept without execution', links: 'immutable' }] };
 }

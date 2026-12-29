@@ -519,9 +519,16 @@ fn check_samples(
     grammar: &Grammar,
     round_trip: &GrammarRoundTrip<'_>,
 ) {
-    let parser = GrammarParser::new(grammar.clone());
+    let parser = (grammar.source_format() != Some(GrammarFormat::Lark))
+        .then(|| GrammarParser::new(grammar.clone()));
+    let accepts = |text: &str| {
+        parser.as_ref().map_or_else(
+            || accepts_text(grammar, text),
+            |parser| parser.accepts(text),
+        )
+    };
     for text in round_trip.accepts {
-        if !parser.accepts(text) {
+        if !accepts(text) {
             failures.push(failure(
                 GrammarRoundTripFailureKind::SampleRejected,
                 stage,
@@ -530,7 +537,7 @@ fn check_samples(
         }
     }
     for text in round_trip.rejects {
-        if parser.accepts(text) {
+        if accepts(text) {
             failures.push(failure(
                 GrammarRoundTripFailureKind::SampleAccepted,
                 stage,
@@ -553,5 +560,9 @@ pub fn accepts_text(grammar: &Grammar, text: &str) -> bool {
 }
 
 fn accepts(grammar: &Grammar, text: &str) -> bool {
-    GrammarParser::new(grammar.clone()).accepts(text)
+    if grammar.source_format() == Some(GrammarFormat::Lark) {
+        accepts_text(grammar, text)
+    } else {
+        GrammarParser::new(grammar.clone()).accepts(text)
+    }
 }

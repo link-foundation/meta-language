@@ -1,9 +1,5 @@
 //! Complete expression emission, separated without changing its decisions.
 
-use crate::translation::external_emission_rules::{
-    ml_string::Text, render_java_script_external_call,
-};
-
 use super::{
     Expr, Helper, JavaScriptEmitter, Node, Result, Type, UnaryOp, ctor_object, indent, json_string,
     literal, negate, unsupported,
@@ -112,6 +108,9 @@ impl JavaScriptEmitter<'_> {
             }
             Node::Call { func, args } => {
                 if let Some(external) = self.program.external(func) {
+                    use crate::translation::external_emission_rules::{
+                        ml_string::Text, render_java_script_external_call,
+                    };
                     let kind = match external {
                         crate::translation::surface::External::Function { .. } => "fn",
                         crate::translation::surface::External::Constant { .. } => "const",
@@ -300,7 +299,6 @@ impl JavaScriptEmitter<'_> {
             | Node::Length { .. }
             | Node::OptionalIndex { .. }
             | Node::StringPoints { .. }
-            | Node::CollectionSize { .. }
             | Node::CollectionItems { .. } => self.array_expr(e),
             Node::Math { .. } => self.math(e),
         }

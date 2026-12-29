@@ -35,7 +35,8 @@ pub use feature_links::{render_declaration_links, render_rule_fields};
 pub use json::{deserialize_grammar, serialize_grammar};
 pub use links::{
     parse_grammar_links, parse_links_expression, percent_decode_links_text,
-    percent_encode_links_text, render_grammar_links, render_links_expression, render_rule_link,
+    percent_encode_links_text, render_flat_grammar_links, render_grammar_links,
+    render_links_expression, render_rule_link,
 };
 pub use lossless::{
     GRAMMAR_LOSSLESS_FORMATS, GrammarLayout, GrammarLayoutDefinition, GrammarLayoutImplicit,

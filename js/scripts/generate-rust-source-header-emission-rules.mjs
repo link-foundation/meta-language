@@ -1,3 +1,4 @@
+import { applyReviewedNativeSourceStyle } from './reviewed-native-source-styles.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { readProjectData } from './project-data.mjs';
@@ -95,7 +96,7 @@ if (process.argv.includes('--javascript-only')) {
   const decorated = DecoratorSet.fromLino(readFileSync(style, 'utf8')).decorate('emitter', { format: 'Rust', source: raw }).source;
   const formatted = spawnSync('rustfmt', ['--edition', '2024', '--emit', 'stdout'], { input: decorated, encoding: 'utf8' });
   if (formatted.error || formatted.status !== 0) throw formatted.error ?? new Error(formatted.stderr);
-  const generated = '// Generated through the checked JavaScript translator. Do not edit.\n' + formatted.stdout;
+  const generated = applyReviewedNativeSourceStyle('rust/src/translation/source_header_emission_rules.rs', '// Generated through the checked JavaScript translator. Do not edit.\n' + formatted.stdout);
   if (process.argv.includes('--check')) {
     if (readFileSync(native, 'utf8') !== generated || !readFileSync(copy).equals(readFileSync(policyFile))) throw new Error('native source header emission rules or policy are stale');
   } else { writeFileSync(native, generated); writeFileSync(copy, readFileSync(policyFile)); }

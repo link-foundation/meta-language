@@ -74,6 +74,41 @@ test('the physical policy retains all five original disjoint filters and unchang
   for (const shard of [0, 5, NaN, 1.5]) assert.throws(() => selectPhysicalTests([], shard, 4));
 });
 
+test('fresh merge separates the two slow batches while preserving each original eight-way partition', async () => {
+  const source = readFileSync(new URL('../../parity/fixtures/fresh-merge-deadline-2026-12-27.lino', import.meta.url), 'utf8');
+  assert.equal(sha(source), 'fe36e52dddd4b74fb0cacf1111d3255c82eec72f388fce552df7ce629c6e4a1a');
+  const deadline = readStructuredDataLino(source);
+  assert.equal(deadline.annotations[0].message, 'The job has exceeded the maximum execution time of 20m0s');
+  assert.equal(deadline.count, physicalShardCount(policy, 'fresh-merge', 'all'));
+  const measured = deadline.tests.map(({name}) => ({name, kind: 'test'}));
+  const all = readHarnessInventory(listing([...inventory, ...measured, {name: measured[0].name + '_other', kind: 'test'}]));
+  assert.deepEqual(selectPhysicalTests(measured, 6, 16), measured);
+  const cells = [];
+  for (let shard = 1; shard <= 16; shard++) {
+    for (const [profile, count] of [['fresh-merge', 16], ['test', 16], ['fresh-merge', 8]]) {
+      if (shard > count) continue;
+      const receipt = await executePhysicalHarness({binary: '/project/unit-abcdef01', arguments: [],
+        identity: {profile}, shard, count, invoke: fakeNative(all)});
+      verifyHarnessExecution(receipt);
+      const original = selectPhysicalTests(all, shard, count);
+      if (profile === 'fresh-merge' && count === 16) {
+        cells.push(receipt.selected);
+        if (shard === 6 || shard === 14) {
+          assert.throws(() => verifyHarnessExecution({...receipt, selected: original}), /changed selected inventory/u);
+          continue;
+        }
+      }
+      assert.deepEqual(receipt.selected, original);
+    }
+  }
+  for (let index = 0; index < 8; index++) {
+    const combined = readHarnessInventory(listing([...cells[index], ...cells[index + 8]]));
+    assert.deepEqual(combined, selectPhysicalTests(all, index + 1, 8));
+  }
+  assert.deepEqual(measured.map(test => cells.findIndex(cell => cell.some(row => row.name === test.name)) + 1),
+    [14, 14, 14, 14, 6, 6, 6]);
+});
+
 test('actual native inventories supply exact execution filters and preserve native failures and full diagnostics', async () => {
   const calls = [], filters = policy.suites[0].filters;
   const receipt = await executePhysicalHarness({binary: '/project/unit-abcdef01', arguments: filters,
@@ -309,9 +344,14 @@ test('supplemental physical cells preserve original native oracle, doctest and e
   assert.equal(originalPolicy.freshMergeShards, 8);
   assert.match(jobs.get('fresh-merge').header, /physical_shard: \[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16\]/u);
   const caller = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
-  assert.match(caller, /acceptance:[\s\S]*?needs: \[js, rust,/u);
-  assert.match(caller, /attempts\/\$GITHUB_RUN_ATTEMPT\/jobs\?per_page=100/u);
-  assert.match(caller, /rust-test-shards.mjs --verify/u);
+  const acceptance = parseWorkflow(caller).find(job => job.id === 'acceptance');
+  assert.match(acceptance.header, /needs: \[changes, js, rust,/u);
+  const admission = acceptance.steps.find(step => step.name === 'Identify admitted Rust physical profiles');
+  assert.match(admission.text, /attempts\/\$GITHUB_RUN_ATTEMPT\/jobs\?per_page=100/u);
+  assert.match(admission.text, /inputs\.automated_translation/u);
+  const union = acceptance.steps.find(step => step.name === 'Require the complete authenticated Rust test union');
+  assert.match(union.text, /rust-test-shards\.mjs --verify/u);
+  assert.match(union.text, /inputs\.automated_translation/u);
   const fresh = readFileSync(new URL('../../rust/scripts/simulate-fresh-merge.sh', import.meta.url), 'utf8');
   assert.match(fresh, /if \[ "\$\{META_LANGUAGE_SHARD_INDEX:-1\}" = 1 \]; then[\s\S]*?--doc[\s\S]*?--examples --no-run/u);
   assert.equal([...fresh.matchAll(/--config 'profile\.test\.package\.meta-language\.[^']+'/gu)].length, 3);

@@ -5,7 +5,7 @@ use super::issue_195_native_grammar_rows::{
 use super::issue_195_observations::{Observation, record};
 use meta_language::{
     FeatureParseOptions, LinkNetwork, ParseConfiguration, SyntaxTree, parse_grammar_links,
-    render_grammar_links,
+    render_flat_grammar_links,
 };
 use serde_json::Value;
 
@@ -27,7 +27,7 @@ fn observe(assertions: &[&str], test_name: &str) {
 #[test]
 fn native_zig_grammar_is_canonical_links_notation() {
     let grammar = parse_grammar_links(GRAMMAR).unwrap();
-    assert_eq!(render_grammar_links(&grammar), GRAMMAR);
+    assert_eq!(render_flat_grammar_links(&grammar), GRAMMAR);
     observe(
         &["nativeZigGrammarIsCanonicalLinks"],
         "native_zig_grammar_is_canonical_links_notation",

@@ -15,8 +15,8 @@ export function generateGrammarSelectionCaptureProfile({check=false,seed}={}){
   assert.equal(digest(fixtureBytes),GRAMMAR_SELECTION_HISTORICAL_SHA256);
   const fixture=readProjectData(new URL(GRAMMAR_SELECTION_HISTORICAL_FIXTURE,root));
   assert.equal(retained.historicalRevision,'49d790d56b402d5160bbf756238e28deccabc984');
-  assert.equal(retained.sources.length,4);
-  assert.equal(new Set(retained.sources.map(source=>source.path)).size,4);
+  assert.equal(retained.sources.length,5);
+  assert.equal(new Set(retained.sources.map(source=>source.path)).size,5);
   const forward=[],reverse=[];
   const sources=retained.sources.map((source,index)=>{
     const capture=fixture.captures.find(item=>item.path===source.path);assert.ok(capture);

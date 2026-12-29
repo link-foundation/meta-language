@@ -9,6 +9,8 @@ import {outcomeWirePolicy} from '../wire/wire-policy.mjs';
 import {deriveDiagnosticOrderDecorator,applyDiagnosticOrderDecorator,readJavaScriptDiagnosticOrders,javascriptPath,nativePath} from './generate.mjs';
 import {finalizeOutcomeSourceViews as finalizePredecessorSourceViews,checkOutcomeSourceViews as checkPredecessorSourceViews,applyFrozenOutcomeProducerCorrection} from './source-view.mjs';
 import {outcomeCrateRootPath,restoreOutcomeCrateRootSource,finalizeOutcomeCrateRootSourceView} from './crate-root-source-view.mjs';
+import {nativeCodecPath,restoreStructuredScalarSource,finalizeStructuredScalarSourceView} from './structured-scalar-source-view.mjs';
+import {restoreGrammarSearchSource,finalizeGrammarSearchSourceView} from './grammar-search-source-view.mjs';
 export {applyFrozenOutcomeProducerCorrection};
 
 const pin=value=>({bytes:Buffer.byteLength(value),sha256:createHash('sha256').update(value).digest('hex')});
@@ -33,16 +35,29 @@ function authenticateCurrentContextDecorator(decorator) {
  * original source profile. Every other historical source pin stays exact. */
 export function captureOutcomeSourceViews(root,decorator) {
   const checked=authenticateCurrentContextDecorator(decorator),historical=new Map();
-  const pins=[],currentPins=[],adaptations=[],contextSuccessors=[],crateRootSuccessors=[];
+  const pins=[],currentPins=[],adaptations=[],contextSuccessors=[],crateRootSuccessors=[],grammarSearchSuccessors=[];
+  let structuredScalarSource;
   for(const[file,expected]of Object.entries(outcomeWirePolicy.pins)){
-    const actual=readFileSync(resolve(root,file)),actualPin=pin(actual);let predecessor=actual;
-    if(actualPin.sha256!==expected&&file===outcomeCrateRootPath){
-      const current=restoreOutcomeCrateRootSource(file,actual.toString('utf8'));
+    const actual=readFileSync(resolve(root,file));
+    const search=restoreGrammarSearchSource(file,actual.toString('utf8'));
+    if(search){
+      assert.deepEqual(Buffer.from(search.currentSource),actual,'whole grammar search source is UTF-8');
+      grammarSearchSuccessors.push(search);
+    }
+    const preceding=search?Buffer.from(search.predecessorSource):actual;
+    const precedingPin=pin(preceding);let predecessor=preceding;
+    if(precedingPin.sha256!==expected&&file===outcomeCrateRootPath){
+      const current=restoreOutcomeCrateRootSource(file,preceding.toString('utf8'));
       predecessor=Buffer.from(current.predecessor);
       if(current.changed)crateRootSuccessors.push({file,predecessorSource:current.predecessor,currentSource:current.current,receipt:current.receipt});
     }
-    if(actualPin.sha256!==expected&&[javascriptPath,nativePath].includes(file)){
-      const context=restoreGlobalGrammarContextSource(file,actual.toString('utf8'));
+    if(precedingPin.sha256!==expected&&file===nativeCodecPath){
+      structuredScalarSource=preceding.toString('utf8');
+      assert.deepEqual(Buffer.from(structuredScalarSource),preceding,'whole native codec source is UTF-8');
+      predecessor=Buffer.from(restoreStructuredScalarSource(file,structuredScalarSource));
+    }
+    if(precedingPin.sha256!==expected&&[javascriptPath,nativePath].includes(file)){
+      const context=restoreGlobalGrammarContextSource(file,preceding.toString('utf8'));
       predecessor=Buffer.from(context.predecessor);
       if(context.changed)contextSuccessors.push({file,predecessorSource:context.predecessor,currentSource:context.current,receipt:context.receipt});
     }
@@ -58,7 +73,7 @@ export function captureOutcomeSourceViews(root,decorator) {
     assert.equal(pin(original).sha256,expected,'all thirteen original source pins stay exact');
     historical.set(file,original);pins.push({file,...pin(original)});currentPins.push({file,...pin(predecessor)});
   }
-  return{historical,pins,currentPins,adaptations,contextSuccessors,crateRootSuccessors};
+  return{historical,pins,currentPins,adaptations,contextSuccessors,crateRootSuccessors,structuredScalarSource,grammarSearchSuccessors};
 }
 
 function currentContextOwnerProof(successor,predecessorCapture,inputs,declarations) {
@@ -126,17 +141,40 @@ function checkContextSourceViews(inventory,decorator) {
 
 
 /** The crate-root successor wraps the complete preceding context profile; no original gate is broadened. */
-export function finalizeOutcomeSourceViews(capture,inputs,declarations) {
+function finalizeCrateRootSourceViews(capture,inputs,declarations) {
   const predecessor=finalizeContextSourceViews(capture,inputs,declarations),successors=capture.crateRootSuccessors??[];
   assert.ok(Array.isArray(successors)&&successors.length<=1);
   return successors.length?finalizeOutcomeCrateRootSourceView(predecessor,successors[0]):predecessor;
 }
 
-export function checkOutcomeSourceViews(inventory,decorator) {
+function checkCrateRootSourceViews(inventory,decorator) {
   const view=inventory.sourceViews;
   if(view?.schemaVersion!==3)return checkContextSourceViews(inventory,decorator);
   const predecessor=checkContextSourceViews({...inventory,sourceViews:view.predecessorView},decorator);
   const expected=finalizeOutcomeCrateRootSourceView(predecessor,view.crateRootSuccessor);
   assert.equal(canonical(view),canonical(expected),'complete original context and current crate-root source conservation');
+  return copy(expected);
+}
+
+export function finalizeOutcomeSourceViews(capture,inputs,declarations) {
+  const predecessor=finalizeCrateRootSourceViews(capture,inputs,declarations);
+  const scalarView=capture.structuredScalarSource
+    ?finalizeStructuredScalarSourceView(predecessor,capture.structuredScalarSource):predecessor;
+  return capture.grammarSearchSuccessors?.length
+    ?finalizeGrammarSearchSourceView(scalarView,capture.grammarSearchSuccessors):scalarView;
+}
+
+export function checkOutcomeSourceViews(inventory,decorator) {
+  const view=inventory.sourceViews;
+  if(view?.schemaVersion===5){
+    const expected=finalizeGrammarSearchSourceView(view.predecessorView,view.grammarSearchSuccessors);
+    assert.deepEqual(view,expected,'complete predecessor and current grammar search source conservation');
+    checkOutcomeSourceViews({...inventory,sourceViews:view.predecessorView},decorator);
+    return copy(expected);
+  }
+  if(view?.schemaVersion!==4)return checkCrateRootSourceViews(inventory,decorator);
+  const predecessor=checkCrateRootSourceViews({...inventory,sourceViews:view.predecessorView},decorator);
+  const expected=finalizeStructuredScalarSourceView(predecessor,view.structuredScalarSuccessor.currentSource);
+  assert.deepEqual(view,expected,'complete predecessor and current structured scalar source conservation');
   return copy(expected);
 }

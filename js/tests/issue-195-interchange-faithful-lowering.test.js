@@ -28,7 +28,7 @@ import {
   parseGrammarLinks,
   parseLoweringMetadata,
   reconstructGrammar,
-  renderGrammarLinks,
+  renderFlatGrammarLinks,
   renderLinksExpression,
   renderLoweringMetadata,
 } from '../src/index.js';
@@ -71,7 +71,7 @@ test('issue 195 grammars lower into an executable grammar in every less expressi
     assert.deepEqual(entry.targets.map(({ format }) => format), GRAMMAR_LOWERING_FORMATS, entry.id);
   }
   for (const { entry, grammar, target, label } of targets()) {
-    assert.equal(renderGrammarLinks(grammar), entry.links, label);
+    assert.equal(renderFlatGrammarLinks(grammar), entry.links, label);
     const lowering = lowerGrammar(grammar, target.format);
     assert.equal(lowering.status, target.status, label);
     assert.equal(lowering.executable, target.executable, label);
@@ -131,7 +131,7 @@ test('issue 195 lowering metadata explicitly reconstructs the original grammar',
     // (executable plus metadata) reconstructs every one of them.
     if (metadata.steps.length > 0) assert.notDeepEqual(droppedGrammarFeatures(grammar, executable), [], label);
     const reconstructed = reconstructGrammar(target.executable, target.metadata);
-    assert.equal(renderGrammarLinks(reconstructed), target.reconstructed, label);
+    assert.equal(renderFlatGrammarLinks(reconstructed), target.reconstructed, label);
     assert.deepEqual(droppedGrammarFeatures(grammar, reconstructed), [], label);
     assert.deepEqual(droppedGrammarFeatures(grammar, parseGrammarLinks(target.reconstructed)), [], label);
     if (target.status === 'exact') {

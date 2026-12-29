@@ -629,9 +629,9 @@ fn insert_gap_token(
     if start >= end {
         return;
     }
-    let gap = &context.text[start..end];
-    let content_start = start + (gap.len() - gap.trim_start_matches(is_gap_whitespace).len());
-    let content_end = content_start + gap.trim_matches(is_gap_whitespace).len();
+    let (leading_end, trailing_start) = trim_gap_whitespace(&context.text[start..end]);
+    let content_start = start + leading_end;
+    let content_end = start + trailing_start;
     for (piece_start, piece_end, flags) in [
         (start, content_start, LinkFlags::extra()),
         (content_start, content_end, LinkFlags::clean()),
@@ -660,6 +660,15 @@ fn insert_gap_token(
             );
         }
     }
+}
+
+/// Returns the byte bounds of the gap's hidden-rule text, between the leading
+/// and trailing whitespace trivia. An all-whitespace gap is leading trivia.
+pub fn trim_gap_whitespace(gap: &str) -> (usize, usize) {
+    let content = gap.trim_start_matches(is_gap_whitespace);
+    let start = gap.len() - content.len();
+    let end = start + content.trim_end_matches(is_gap_whitespace).len();
+    (start, end)
 }
 
 /// Whitespace around hidden-rule text: Unicode whitespace and the invisible

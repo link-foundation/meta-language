@@ -349,6 +349,23 @@ fn field_rows(node: &Node, depth: usize, rows: &mut Vec<String>) {
 }
 
 #[test]
+fn valid_pdf_nul_bytes_remain_lossless_while_malformed_syntax_has_a_recovery_node() {
+    let source = "%PDF-1.7\n1 0 obj\n<< /Length 4 >>\nstream\nab\0d\nendstream\nendobj\n%%EOF\n";
+    let network = LinkNetwork::parse(source, "pdf", ParseConfiguration::default());
+    assert_eq!(network.reconstruct_text(), source);
+    assert!(network.verify_full_match(None).is_clean());
+    let malformed = LinkNetwork::parse(
+        &source.replace("endobj\n", ""),
+        "PDF",
+        ParseConfiguration::default(),
+    );
+    assert!(!malformed.verify_full_match(None).is_clean());
+    assert!(malformed.links().any(|link| {
+        link.metadata().term() == Some("endobj") && link.metadata().flags().is_missing()
+    }));
+}
+
+#[test]
 fn pdf_grammar_cst_records_fields_and_keeps_malformed_input_in_error_and_missing_nodes() {
     let network = LinkNetwork::parse(
         "%PDF-1.7\n1 0 obj\n<< /A [1 ) /B >>\n2 0 obj\n<< /Length 2 >>\nstream\nq Q\nendstream\n",
@@ -404,3 +421,6 @@ fn pdf_grammar_cst_records_fields_and_keeps_malformed_input_in_error_and_missing
     );
     assert!(tree.flags.has_error() && !tree.flags.is_error());
 }
+
+#[path = "document_text.rs"]
+mod document_text;

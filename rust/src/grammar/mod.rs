@@ -38,6 +38,7 @@ mod lexical_forms;
 mod links;
 pub mod merge;
 mod metadata;
+mod pest_built_ins;
 pub mod reverse;
 pub mod round_trip;
 pub mod runtime;
@@ -122,10 +123,10 @@ pub use interchange::{
     deserialize_grammar, emit_grammar_lossless, grammar_emitter, grammar_importer,
     import_grammar_lossless, parse_grammar_layout_links, parse_grammar_links,
     parse_links_expression, parse_native_grammar, percent_decode_links_text,
-    percent_encode_links_text, render_declaration_links, render_grammar_layout_links,
-    render_grammar_links, render_links_expression, render_native_expression, render_native_feature,
-    render_native_grammar, render_rule_fields, render_rule_link, run_grammar_command,
-    serialize_grammar, split_grammar_source,
+    percent_encode_links_text, render_declaration_links, render_flat_grammar_links,
+    render_grammar_layout_links, render_grammar_links, render_links_expression,
+    render_native_expression, render_native_feature, render_native_grammar, render_rule_fields,
+    render_rule_link, run_grammar_command, serialize_grammar, split_grammar_source,
 };
 pub use merge::{
     GRAMMAR_MERGE_METHOD, GrammarMergeAlternative, GrammarMergeAlternativeReason,
@@ -864,6 +865,9 @@ impl Grammar {
             .collect::<BTreeSet<_>>();
         self.referenced_nonterminals()
             .difference(&defined)
+            .filter(|name| {
+                self.source_format != Some(GrammarFormat::Peg) || !pest_built_ins::contains(name)
+            })
             .cloned()
             .collect()
     }
