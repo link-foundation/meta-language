@@ -88,7 +88,7 @@ fn pattern_class(body: &str) -> Result<String, String> {
         String::new()
     };
     for &(low, high) in &ranges {
-        for (start, end) in [(32, 33), (35, 91), (93, 0x10ffff)] {
+        for (start, end) in [(32, 33), (35, 91), (93, u32::from(char::MAX))] {
             let a = low.max(start);
             let b = high.min(end);
             if a <= b {
@@ -778,7 +778,7 @@ impl Samples<'_> {
                 return expand(&self.grammar.rule(key).ok_or("missing sample rule")?.expr);
             }
             GrammarExpr::CharRange(a, b) => {
-                values.extend((*a..=*b).take(4097).map(|ch| ch.to_string()))
+                values.extend((*a..=*b).take(4097).map(|ch| ch.to_string()));
             }
             GrammarExpr::CharClass {
                 negated: false,
@@ -788,7 +788,7 @@ impl Samples<'_> {
                     match item {
                         CharClassItem::Char(ch) => values.push(ch.to_string()),
                         CharClassItem::Range(a, b) => {
-                            values.extend((*a..=*b).take(4097).map(|ch| ch.to_string()))
+                            values.extend((*a..=*b).take(4097).map(|ch| ch.to_string()));
                         }
                     }
                     if values.len() > 4096 {

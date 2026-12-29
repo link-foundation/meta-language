@@ -77,7 +77,7 @@ fn equal(left: &Value, right: &Value) -> bool {
     }
 }
 
-fn kind(value: &Value) -> &'static str {
+const fn kind(value: &Value) -> &'static str {
     match value {
         Value::Null => "null",
         Value::Bool(_) => "boolean",
