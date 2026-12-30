@@ -130,6 +130,8 @@ jobs:
           fi
           node js/scripts/generate-dependency-workflow-source-history.mjs
           npm --prefix js run acceptance:issue-195:refresh
+          trap 'node js/scripts/external-grammar-cache.mjs --clean-materialized' EXIT
+          node js/scripts/external-grammar-cache.mjs --asset parity/grammars/links-notation-0.22.0.pegjs --asset parity/grammars/links-notation-0.34.0.pegjs --materialize
           node js/scripts/check-issue-195-acceptance.mjs --scope-baseline HEAD
 
       - name: Open or update the refresh pull request

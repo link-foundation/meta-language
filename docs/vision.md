@@ -3158,7 +3158,9 @@ and repair attempt. When the Rust dependency inputs change, the refresh regenera
 the exact diagnostic dependency profile and certifies the corresponding source
 history before checking acceptance fingerprints. It always regenerates the
 dependency history and acceptance fixture fingerprints and checks the ledger
-against the committed scope before pushing. The PR body and job summary retain
+against the committed scope before pushing. This check materializes both
+checksum-pinned Links Notation grammars for catalog validation and cleans
+them up on exit, including on failure. The PR body and job summary retain
 those findings. Required offline PR and
 delivery gates fail until the applicable dependency problems are repaired. An
 unavailable registry cannot be presented as a current audit.

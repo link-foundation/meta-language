@@ -110,7 +110,9 @@ test('main dependency refresh retains failed live findings and delivers their ou
     const acceptanceCommands = [
       'node js/scripts/generate-dependency-workflow-source-history.mjs',
       'npm --prefix js run acceptance:issue-195:refresh',
+      'node js/scripts/external-grammar-cache.mjs --asset parity/grammars/links-notation-0.22.0.pegjs --asset parity/grammars/links-notation-0.34.0.pegjs --materialize',
       'node js/scripts/check-issue-195-acceptance.mjs --scope-baseline HEAD',
+      'node js/scripts/external-grammar-cache.mjs --clean-materialized',
     ];
     for (const [diffStatus, nativeCommands] of [
       [0, []],
@@ -125,6 +127,12 @@ test('main dependency refresh retains failed live findings and delivers their ou
       assert.equal(regeneration.status, 0, regeneration.stderr);
       assert.deepEqual(regeneration.stdout.trim().split('\n'), [install, ...nativeCommands, ...acceptanceCommands]);
     }
+    const failedScope = spawnSync('bash', ['-e', '-o', 'pipefail', '-c',
+      regenerateCommands + `git() { return 0; }
+      node() { echo "node $*"; if [[ "$*" == *--scope-baseline* ]]; then return 17; fi; }
+      ` + script(regenerate)], { cwd: directory, encoding: 'utf8' });
+    assert.equal(failedScope.status, 17);
+    assert.equal(failedScope.stdout.trim().split('\n').at(-1), acceptanceCommands.at(-1));
     const failure = spawnSync('bash', ['-e', '-o', 'pipefail', '-c',
       "npm() { printf '23 dependency inventory problem(s)\\n' >&2; return 1; }\n" + script(audit)],
     {cwd: directory, encoding: 'utf8'});
