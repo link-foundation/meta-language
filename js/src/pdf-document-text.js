@@ -16,6 +16,11 @@ export function readPdfDocumentText(source, file, decodeStreams) {
   const segments = [];
   const decoded = new Map();
   let decodedBytes = 0;
+  // Charge cached streams on every visit, including repeated Form XObjects.
+  let remainingForms = 10000;
+  let remainingTraversal = maximumDocumentBytes;
+  let remainingOutput = maximumDocumentBytes;
+  let exhausted = false;
   const read = ({ start, end }, plane = source) => plane.slice(start, end);
   const field = (node, name) => node?.children.find((child) => child.field === name);
   const name = (node, plane = source) => node?.term === 'name'
@@ -136,9 +141,14 @@ export function readPdfDocumentText(source, file, decodeStreams) {
   }
 
   function content(value) {
-    if (streams.has(value.node)) return streams.get(value.node);
     const body = streamText(value);
     if (!body) return null;
+    remainingTraversal -= body.content.length;
+    if (remainingTraversal < 0) {
+      exhausted = true;
+      return null;
+    }
+    if (streams.has(value.node)) return streams.get(value.node);
     const tree = body.data.term === 'content_stream' ? body.data : parsePdfContentCst(body.content);
     if (!tree) return null;
     const plane = body.data === tree ? value.plane : body.content;
@@ -151,13 +161,22 @@ export function readPdfDocumentText(source, file, decodeStreams) {
 
   let pending;
   function emit(text, anchor) {
-    if (!text) return;
+    if (!text || exhausted) return;
+    remainingOutput -= Buffer.byteLength(text) + (pending ? 1 : 0);
+    if (remainingOutput < 0) {
+      exhausted = true;
+      return;
+    }
     if (pending && segments.length) segments.push({ ...pending, text: pending.text });
     pending = undefined;
     segments.push({ ...anchor, text });
   }
   function traverseStream(value, resources, state, active) {
-    if (active.has(value.node) || active.size >= 32) return;
+    if (exhausted || active.has(value.node) || active.size >= 32) return;
+    if (active.size && --remainingForms < 0) {
+      exhausted = true;
+      return;
+    }
     const data = content(value);
     if (!data) return;
     active.add(value.node);
@@ -172,15 +191,20 @@ export function readPdfDocumentText(source, file, decodeStreams) {
       }
     }
     for (const operation of tree.children) {
+      if (exhausted) break;
       if (operation.term !== 'operation') continue;
       const operator = field(operation, 'operator');
       if (!operator) continue;
       const word = read(operator, plane);
       const operands = operation.children.filter((child) => child.field === 'operand');
-      if (word === 'Do') {
+      if (word === 'q') {
+        state.savedFonts.push(state.font);
+      } else if (word === 'Q') {
+        if (state.savedFonts.length) state.font = state.savedFonts.pop();
+      } else if (word === 'Do') {
         const form = get(get(resources, 'XObject'), name(operands[0], plane));
         if (form && asName(get(form, 'Subtype')) === 'Form') {
-          traverseStream(form, get(form, 'Resources') ?? resources, { ...state }, active);
+          traverseStream(form, get(form, 'Resources') ?? resources, { ...state, savedFonts: [] }, active);
         }
       } else if (word === 'BT') {
         state.inText = true;
@@ -238,7 +262,7 @@ export function readPdfDocumentText(source, file, decodeStreams) {
   if (pages.length) {
     for (const { value, resources } of pages) {
       const contents = get(value, 'Contents');
-      const state = {};
+      const state = { savedFonts: [] };
       const parts = contents?.node.term === 'array' ? items(contents) : contents ? [contents] : [];
       for (const part of parts) traverseStream(part, resources, state, new Set());
       if (segments.length) pending = { ...segments.at(-1), text: '\n' };
@@ -246,8 +270,8 @@ export function readPdfDocumentText(source, file, decodeStreams) {
   } else {
     for (const value of objects.values()) {
       if (value.node.term !== 'stream' || (get(value, 'Type') && asName(get(value, 'Subtype')) !== 'Form') || get(value, 'Length1')) continue;
-      traverseStream(value, get(value, 'Resources'), {}, new Set());
+      traverseStream(value, get(value, 'Resources'), { savedFonts: [] }, new Set());
     }
   }
-  return { segments, derived };
+  return { segments: exhausted ? [] : segments, derived };
 }

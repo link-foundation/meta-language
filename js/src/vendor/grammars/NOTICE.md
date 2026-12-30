@@ -30,7 +30,7 @@ repository).
 | `php.wasm.gz` | crate `tree-sitter-php` 0.26.0 (`php`) | `d7c13f6f2dbebc9d9b37fb000f63771cb407085f21de67c3ca327d42443e298d` | `28d3f238a9e834a63a6356e249191c812c1bfeb86d1b57e487ce94d1af758c53` | [`php.LICENSE`](php.LICENSE) |
 | `ruby.wasm.gz` | crate `tree-sitter-ruby` 0.23.1 | `4ce468358b6f4e25a35c8cf6bc0eaf60665bc22d602f8c939323c2347255cd15` | `2a06cd2fa165a2913f6598b92c9d3d3132ecfbf3fa7ffa8ca93b31efb2bfb58d` | [`ruby.LICENSE`](ruby.LICENSE) |
 | `scala.wasm.gz` | crate `tree-sitter-scala` 0.26.15 | `8333dbd5d38c94695c44604a06ec9563fd68ea406f00bd561d77eed9fcf3736c` | `25c4c27e5bf60ccfae0b4dc7a986b3f18de59ebfb809259583f9fb7ca348669d` | [`scala.LICENSE`](scala.LICENSE) |
-| `swift.wasm.gz` | crate `tree-sitter-swift` 0.7.4 with [`tree-sitter-swift-wasm.patch`](../../../../js/scripts/grammar-patches/tree-sitter-swift-wasm.patch) | `1d332e60ec28e6b398db36e06bf05414061dfbbd3e981b33ff1edfd5159e3e08` | `5b54286c25842ea5c60a659f4f3276af7419d877f8946ef4b8d26b86849f1708` | [`swift.LICENSE`](swift.LICENSE) |
+| `swift.wasm.gz` | crate `tree-sitter-swift` 0.7.6 | `2e29835536a1a466960a18296ae6051910b9aa2e4aec273971df4a3b39c6fd5e` | `1e80e378d38e24240e2c343b3b86d14b784c5942ecff7e1ce5c9ebea07845c01` | [`swift.LICENSE`](swift.LICENSE) |
 | `yaml.wasm.gz` | crate `tree-sitter-yaml` 0.7.2 | `8a3baaab33fb63cf9a89f97ec61dbb3ab0d4ef69be9f0f229092c79d129617c9` | `f89cf2a8ccd4f29292e502f1c37efb4f1dead281246605e0a890c697d4db88c7` | [`yaml.LICENSE`](yaml.LICENSE) |
 
 Every grammar is distributed under its upstream license (MIT unless the

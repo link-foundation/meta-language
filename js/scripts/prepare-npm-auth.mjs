@@ -177,14 +177,24 @@ function decodeClaims(idToken) {
   }
 }
 
+// Registry failures can reflect a bearer token or contain workflow commands.
+// Only repeat known diagnostics. The HTTP status and stage remain available.
+const knownFailures = new Set([
+  'No trusted publisher configured for this package',
+  'OIDC token exchange error - package not found',
+  'Package not found',
+]);
+
 async function responseMessage(response) {
   const body = await response.text().catch(() => '');
   try {
     const parsed = JSON.parse(body);
-    return String(parsed.message ?? parsed.error ?? body);
+    const message = parsed.message ?? parsed.error;
+    if (knownFailures.has(message)) return message;
   } catch {
-    return body.trim();
+    // Plain text and HTML errors are untrusted too.
   }
+  return 'unrecognized error response withheld';
 }
 
 /**

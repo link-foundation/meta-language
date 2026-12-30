@@ -11,4 +11,4 @@ tree-sitter = "=0.27.3"
 tree-sitter-language = "=0.1.9"
 
 [build-dependencies]
-cc = "=1.15.0"
+cc = "=1.16.0"

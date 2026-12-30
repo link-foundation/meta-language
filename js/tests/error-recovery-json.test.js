@@ -75,3 +75,42 @@ test('JSON recovery closes deeply nested objects within the native rule limit', 
   assert.equal(result.text, input + '}'.repeat(depth));
   assert.equal(result.complete, false);
 });
+
+test('recovery follows local references alongside siblings and through recursive properties', () => {
+  const reference = { $ref: '#/$defs/a~1b%20c' };
+  const schema = {
+    ...reference, required: ['x'],
+    $defs: { 'a/b c': { required: ['x', 'y'], properties: { children: { items: reference } } } },
+  };
+  const result = recoverJson('{"children":[{},{}]}', { schema });
+  assert.equal(result.complete, false);
+  assert.deepEqual(result.issues.map(issue => issue.pointer), [
+    '/x', '/y', '/children/0/x', '/children/0/y', '/children/1/x', '/children/1/y',
+  ]);
+  assert.equal(recoverJson('{"x":1,"y":2}', { schema }).complete, true);
+});
+
+test('recovery refuses unresolved and unguarded references without changing the value', () => {
+  for (const $ref of ['#', '#/$defs/__proto__', 'other.json']) {
+    const result = recoverJson('{}', { schema: { $defs: {}, $ref } });
+    assert.equal(result.complete, false);
+    assert.deepEqual(result.value, {});
+    assert.deepEqual(result.issues, [{ kind: 'unsupportedSchema' }]);
+  }
+});
+
+test('recovery checks scalar references and required fields in additional property schemas', () => {
+  const schema = {
+    properties: { fixed: { type: 'object' } },
+    additionalProperties: { $ref: '#/$defs/entry' },
+    $defs: { entry: { required: ['id'] } },
+  };
+  const result = recoverJson('{"fixed":{},"a/b":{},"__proto__":{}}', { schema });
+  assert.equal(result.complete, false);
+  assert.deepEqual(result.issues.map(issue => issue.pointer), ['/__proto__/id', '/a~1b/id']);
+  for (const value of ['null', '1', '"text"']) {
+    const unresolved = recoverJson(value, { schema: { $ref: '#/missing' } });
+    assert.equal(unresolved.complete, false);
+    assert.deepEqual(unresolved.issues, [{ kind: 'unsupportedSchema' }]);
+  }
+});

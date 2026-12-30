@@ -81,6 +81,9 @@ export function assertModernArrayIdentityTranslation(source,previousMessage){
    {id:'source-qualified reference implementation in 3.5.0',minimum:'3.5.0',maximum:'3.5.1',
     includeMinimum:true,includeMaximum:false,expected:true,
     evidence:'The JSON Schema release retains the checked reference policy and the independent Node owner identity comparison below.'},
+   {id:'source-qualified reference implementation in 3.5.1',minimum:'3.5.1',maximum:'3.5.2',
+    includeMinimum:true,includeMaximum:false,expected:true,
+    evidence:'The language task patch preserves the pinned implementation and the independent Node owner identity comparison below.'},
   ],
  },active);
  assert.equal(selected.expected,true);

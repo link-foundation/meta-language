@@ -1739,6 +1739,9 @@ in a search string, so captures select complete tokens even when their spelling
 uses multiple bytes. Productions search independently. For example, both a
 numeric range and a partial calendar date can cover `5-7`. Each reading adds
 a Semantic link whose term is `value:<kind>`, one space and a JSON value.
+A decimal such as `1.2345` retains its numeric and month-year readings.
+A singular scale word such as `thousand` can stand for one unit of that
+scale. A written zero remains zero and abbreviations require a coefficient.
 Money uses inclusive minimum and maximum amounts and an alphabetic currency
 code. Both value actions accumulate cardinal groups and multiply scaled
 integers with 18 fractional places. Inputs with more than 16 whole digits
@@ -2090,10 +2093,12 @@ or full grammar coverage. Native execution remains a CI obligation.
 Both packages search the network's reconstructed source without changing any
 link. The shared Links rules in `src/data/span-lookup.lino` order optional
 normalizations and define punctuation, word segments and resource bounds.
+Case normalization lowercases individual scalars, unifies Greek sigma forms
+and expands German sharp s to `ss` using the same table in both packages.
 Each projected unit keeps the original grapheme interval that produced it.
 Matches retain the exact spelling and half-open source offsets in UTF-16 code
-units for JavaScript and UTF-8 bytes for Rust. A partial compatibility expansion
-cannot support a match. Empty projected fragments yield no hits.
+units for JavaScript and UTF-8 bytes for Rust. A match must cover a complete
+case or compatibility expansion. Empty projected fragments yield no hits.
 
 Literal lookup is the default. Exact search includes overlapping occurrences
 and every original grapheme interval that projects to the fragment, including
@@ -2140,11 +2145,17 @@ content-stream order, tracking show-text operators and their fonts. A
 differences. An optional decoding step supplies linked content trees for
 Flate, ASCIIHex, ASCII85 and LZW streams. Its links point to the owning
 encoded stream data. Callers can disable the step in the parse configuration.
+The graphics state stack restores fonts across `q` and `Q`. Each form has
+its own stack. The document allows 10,000 nested form visits, 64 MiB of
+visited content including reused streams and 64 MiB of UTF-8 output.
+Exceeding a budget discards the incomplete projection and retains the source.
 
 The DOCX network retains the OPC ZIP file, links its XML parts and records
 their package relationships. It accepts stored and deflated entries and
 projects visible main, header, footer and note text in that order. Unpacked
 WordprocessingML uses the same paragraph, run, text, tab and break rules.
+Direct `w:vanish` run properties suppress text, tabs and breaks unless
+explicitly disabled. This projection does not resolve inherited styles.
 Both container readers bound decoded data at 16 MiB per payload and 64 MiB
 per document. The projection derives text from source markup and operators.
 Visual layout, glyph geometry and image recognition require other analyses.
@@ -2878,7 +2889,9 @@ the shared JSON productions into ordinary grammar rules. The native parser
 and grammar emitters consume those rules. A closed macro retains the provider
 tokens through Links interchange. Reverse conversion checks that rebuilding
 those rules reproduces the grammar, or derives a constant or enumeration
-from a finite grammar of JSON samples.
+from a finite grammar of JSON samples. Import rejects intersections that
+would change the scope of `additionalProperties` or `items` when combining
+a referenced schema or a branch with its siblings.
 
 Validation uses the recovery grammar on the original UTF-8 bytes. It checks
 completed values even when a sibling is unfinished. Each error identifies a
@@ -2901,7 +2914,11 @@ accepted values. For malformed input, the native recovery grammar bounds rule
 nesting at 192 calls in both runtimes.
 
 Closing a truncated value leaves it incomplete. With an optional JSON schema,
-the parsed value is traversed through `properties`, `items` and `prefixItems`.
+the parsed value is traversed through `properties`, schema-valued
+`additionalProperties`, `items`, `prefixItems` and local references. Recovery reports a missing pointer once across references
+and their siblings. An invalid reference or more than 100,000 distinct
+instance and target pairs produces `unsupportedSchema` and leaves the
+result incomplete.
 Missing `required` properties are reported by JSON Pointer and also leave the
 result incomplete. The traversal supplies no values. A separate diagnostic
 reports the longest source run of at least 256 bytes with a period of at most
@@ -3143,7 +3160,9 @@ and repair attempt. When the Rust dependency inputs change, the refresh regenera
 the exact diagnostic dependency profile and certifies the corresponding source
 history before checking acceptance fingerprints. It always regenerates the
 dependency history and acceptance fixture fingerprints and checks the ledger
-against the committed scope before pushing. The PR body and job summary retain
+against the committed scope before pushing. This check materializes both
+checksum-pinned Links Notation grammars for catalog validation and cleans
+them up on exit, including on failure. The PR body and job summary retain
 those findings. Required offline PR and
 delivery gates fail until the applicable dependency problems are repaired. An
 unavailable registry cannot be presented as a current audit.
@@ -4885,7 +4904,11 @@ checks the downloaded crate's registry checksum and embedded Git revision before
 requesting publish credentials. It verifies npm's published Git revision against
 the same release commit and exercises the native HTML parser offline in a clean
 installation of the exact registry tarball. The same installation exercises recursive
-grammar parsing, emission and typed span search. The latest npm version and
+grammar parsing, emission and typed span search. It also checks located JSON
+validation, conservative recovery, typed values, grammar captures, quote
+location and Russian and English language identification and morphology.
+These offline tests use only the public package and Node.js built-ins.
+The latest npm version and
 dependencies must match the tagged manifest, and the installed production
 dependencies must pass npm audit. The release checks that npm and
 crates.io expose the same intended version and verifies its self-translation API

@@ -33,6 +33,12 @@ writeProjectData(new URL('../../parity/fixtures/span-lookup.lino', import.meta.u
     lookup('a', '­', all, []),
     lookup('а', 'a', all, []),
     lookup('A - b', 'a — b', ['case'], []),
+    lookup('🌍 ΠΛΗΡΩΜΗ ΔΟΣΗΣ', 'πληρωμη δοσης', ['case'], [hit('🌍 ', 'ΠΛΗΡΩΜΗ ΔΟΣΗΣ', ['case'])]),
+    lookup('🌿 Straße', 'STRASSE', ['case'], [hit('🌿 ', 'Straße', ['case'])]),
+    lookup('🌿 STRASSE', 'Straße', ['case'], [hit('🌿 ', 'STRASSE', ['case'])]),
+    lookup('ẞ', 'S', ['case'], []),
+    lookup('ẞ', 'ss', ['case'], [hit('', 'ẞ', ['case'])]),
+    lookup('ß', 'ss', [], []),
   ],
   grapheme: [
     lookup('📌a👩‍🔬z', 'a👨‍🚀z', [], [hit('📌', 'a👩‍🔬z', [], [['replace', 1, 1, '👩‍🔬', '👨‍🚀']])], 1),
@@ -60,5 +66,6 @@ writeProjectData(new URL('../../parity/fixtures/span-lookup.lino', import.meta.u
     pair('a a a', 'a a a', 2, [], [['', 'a a', '', 'a a'], ['', 'a a', 'a ', 'a a'],
       ['a ', 'a a', '', 'a a'], ['a ', 'a a', 'a ', 'a a']]),
     pair('cat', 'cat', 2, [], []),
+    pair('🌍 Straße ΔΟΣΗΣ', 'STRASSE δοσης 🌿', 2, ['case'], [['🌍 ', 'Straße ΔΟΣΗΣ', '', 'STRASSE δοσης']]),
   ],
 });

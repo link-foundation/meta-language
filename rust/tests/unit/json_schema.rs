@@ -144,3 +144,53 @@ fn json_schema_grammar_and_document_parity() {
         });
     }
 }
+
+#[test]
+fn decoding_respects_schema_boundaries() {
+    use serde_json::json;
+    let options = FeatureParseOptions::default();
+    for (kind, limit, declarations, text) in [
+        (
+            "object",
+            json!({"additionalProperties":false}),
+            json!({"properties":{"x":true}}),
+            r#"{"x":1}"#,
+        ),
+        (
+            "array",
+            json!({"items":false}),
+            json!({"prefixItems":[true]}),
+            "[1]",
+        ),
+    ] {
+        for (target, sibling) in [(&limit, &declarations), (&declarations, &limit)] {
+            for mut schema in [
+                json!({"$defs":{"target":target},"$ref":"#/$defs/target"}),
+                json!({"anyOf":[target]}),
+                json!({"oneOf":[target]}),
+            ] {
+                schema["type"] = json!(kind);
+                schema
+                    .as_object_mut()
+                    .unwrap()
+                    .extend(sibling.as_object().unwrap().clone());
+                assert!(!validate_json(text, &schema).unwrap().valid);
+                assert!(
+                    import_json_schema(&schema)
+                        .unwrap_err()
+                        .contains("unsupported intersecting")
+                );
+            }
+        }
+        let mut target = limit;
+        target
+            .as_object_mut()
+            .unwrap()
+            .extend(declarations.as_object().unwrap().clone());
+        let schema = json!({"type":kind,"$defs":{"target":target},"$ref":"#/$defs/target"});
+        let grammar = import_json_schema(&schema).unwrap();
+        let parser =
+            compile_feature_grammar(&grammar, None, FeatureParseOptions::default()).unwrap();
+        assert!(parser.parse_tree(text.as_bytes(), &options).unwrap().ok);
+    }
+}

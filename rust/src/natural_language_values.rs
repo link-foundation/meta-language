@@ -86,7 +86,7 @@ fn numeric(surface: &str, language: &str) -> (char, String) {
                 && (1..=12).contains(&integer(month))
                 && year.bytes().all(|b| b.is_ascii_digit()) =>
         {
-            return ('D', calendar(year, integer(month), None));
+            return ('X', surface.to_owned());
         }
         [year, month, day] if surface.contains('-') => {
             return ('D', calendar(year, integer(month), Some(integer(day))));
@@ -182,25 +182,28 @@ fn tokenize(text: &str, language: &str) -> Vec<Token> {
 fn scaled_quantity(tokens: &[Token], unit: u128) -> Option<String> {
     const SCALE: u128 = 1_000_000_000_000_000_000;
     let mut total = 0_u128;
-    let mut group = 0_u128;
+    let mut group: Option<u128> = None;
     for token in tokens {
         match token.kind {
             'A' | 'P' => {}
-            'H' => group = group.checked_mul(token.value.parse().ok()?)?,
-            'S' | 'Q' => {
-                total = total.checked_add(group.checked_mul(token.value.parse().ok()?)?)?;
-                group = 0;
+            'H' => group = Some(group?.checked_mul(token.value.parse().ok()?)?),
+            'S' | 'Q' | 's' | 'q' => {
+                let coefficient = group.take().unwrap_or(SCALE);
+                total = total.checked_add(coefficient.checked_mul(token.value.parse().ok()?)?)?;
             }
             _ => {
                 let (whole, fraction) = token.value.split_once('.').unwrap_or((&token.value, ""));
                 if whole.len() > 16 || fraction.len() > 18 {
                     return None;
                 }
-                group = group.checked_add(format!("{whole}{fraction:0<18}").parse().ok()?)?;
+                let value = format!("{whole}{fraction:0<18}").parse().ok()?;
+                group = Some(group.unwrap_or_default().checked_add(value)?);
             }
         }
     }
-    let amount = total.checked_add(group)?.checked_mul(unit)?;
+    let amount = total
+        .checked_add(group.unwrap_or_default())?
+        .checked_mul(unit)?;
     if amount > 9_007_199_254_740_991 * SCALE {
         return None;
     }
@@ -219,7 +222,10 @@ fn quantity(tokens: &[Token]) -> Option<String> {
 }
 
 fn date(parts: &[Token]) -> Option<String> {
-    let value = if parts.len() == 1 {
+    let value = if parts[0].kind == 'X' {
+        let (month, year) = parts[0].value.split_once('.')?;
+        calendar(year, month.parse().ok()?, None)
+    } else if parts.len() == 1 {
         parts[0].value.clone()
     } else if parts[0].kind == 'Y' {
         if parts[2].value.len() != 2 {

@@ -28,8 +28,8 @@ function calendar(year, month, day) {
 function numeric(surface, language) {
   if (/^[0-9]{4}$/u.test(surface)) return ['Y', surface];
   if (/^[0-9]{1,2}\.\d{4}$/u.test(surface)) {
-    const [month, year] = surface.split('.');
-    if (Number(month) <= 12 && Number(month)) return ['D', calendar(year, Number(month))];
+    const month = Number(surface.split('.')[0]);
+    if (month >= 1 && month <= 12) return ['X', surface];
   }
   if (surface.includes('-') || /^\d{1,2}\.\d{1,2}\.\d{4}$/u.test(surface)) {
     const [year, month, day] = surface.includes('-') ? surface.split('-') : surface.split('.').reverse();
@@ -76,26 +76,30 @@ function tokenize(text, language) {
 const scale = 10n ** 18n;
 function quantity(tokens, unit = '1') {
   let total = 0n;
-  let group = 0n;
+  let group;
   for (const { kind, value } of tokens) {
     if (kind === 'A' || kind === 'P') continue;
     if (kind === 'H') group *= BigInt(value);
-    else if (kind === 'S' || kind === 'Q') {
-      total += group * BigInt(value);
-      group = 0n;
+    else if ('SsQq'.includes(kind)) {
+      total += (group ?? scale) * BigInt(value);
+      group = undefined;
     } else {
       const [whole, fraction = ''] = value.split('.');
       if (whole.length > 16 || fraction.length > 18 || /[^0-9]/u.test(whole + fraction)) return undefined;
-      group += BigInt(whole + fraction.padEnd(18, '0'));
+      group = (group ?? 0n) + BigInt(whole + fraction.padEnd(18, '0'));
     }
   }
-  const amount = (total + group) * BigInt(unit);
+  const amount = (total + (group ?? 0n)) * BigInt(unit);
   if (amount > BigInt(Number.MAX_SAFE_INTEGER) * scale) return undefined;
   const fraction = String(amount % scale).padStart(18, '0').replace(/0+$/u, '');
   return JSON.rawJSON(String(amount / scale) + (fraction ? '.' + fraction : ''));
 }
 
 function date(parts) {
+  if (parts[0].kind === 'X') {
+    const [month, year] = parts[0].value.split('.');
+    return calendar(year, Number(month));
+  }
   if (parts.length === 1) return parts[0].value;
   if (parts[0].kind === 'Y') {
     return /^[0-9]{2}$/u.test(parts[2].value) ? calendar(parts[0].value, Number(parts[2].value)) : '';

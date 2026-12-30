@@ -110,14 +110,17 @@ test('shared JavaScript dependencies accept qualified releases and refuse every 
   verify(thirdMinorRelease);
   verify(thirdMinorPatchRelease);
   verifySharedJavaScriptDependencies(repository);
-  const releaseFiles = version => Object.fromEntries([manifest, lockfile].map(file => {
-    const document = JSON.parse(readFileSync(join(repository, file)));
+  const previous = readRelease('0af35a22498fa1943ed5de5cacfa7c8bd01cc241');
+  const releaseFiles = (version, files) => Object.fromEntries([manifest, lockfile].map(file => {
+    const document = JSON.parse(files?.[file] ?? readFileSync(join(repository, file)));
     document.version = version;
     if (file === lockfile) document.packages[''].version = version;
     return [file, Buffer.from(JSON.stringify(document, null, 2) + '\n')];
   }));
-  for (const version of ['3.3.0', '3.4.0', '3.5.0']) {
-    const nextRelease = releaseFiles(version);
+  for (const [version, files] of [
+    ['3.3.0', previous], ['3.4.0', previous], ['3.5.0', previous], ['3.5.0'], ['3.5.1'],
+  ]) {
+    const nextRelease = releaseFiles(version, files);
     verify(nextRelease);
     const previousManifest = JSON.parse(nextRelease[manifest]);
     previousManifest.dependencies['links-notation'] = '^0.35.0';
@@ -128,7 +131,8 @@ test('shared JavaScript dependencies accept qualified releases and refuse every 
       assert.throws(() => verify({...nextRelease, [file]: altered}), /uncovered JavaScript package version/u);
     }
   }
-  for (const version of ['3.3.1', '3.4.1', '3.5.1']) {
+  assert.throws(() => verify(releaseFiles('3.5.1', previous)), /uncovered JavaScript package version/u);
+  for (const version of ['3.3.1', '3.4.0', '3.4.1', '3.5.2']) {
     assert.throws(() => verify(releaseFiles(version)), /uncovered JavaScript package version/u);
   }
 

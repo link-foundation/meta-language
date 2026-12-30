@@ -440,6 +440,7 @@ pub fn project_wordprocessing_markup(root: &NativeNode, source: &str) -> Vec<Tex
         source,
         result: Vec::new(),
         paragraph: None,
+        hidden_run: false,
     };
     projection.visit(root, &BTreeMap::new(), &WordContext::default());
     projection.result
@@ -449,13 +450,32 @@ struct WordprocessingProjection<'a> {
     source: &'a str,
     result: Vec<TextSegment>,
     paragraph: Option<ByteRange>,
+    hidden_run: bool,
 }
 
 #[derive(Default)]
 struct WordContext {
     paragraph: bool,
     run: bool,
-    text: bool,
+    parent: RunParent,
+}
+
+#[derive(Default)]
+enum RunParent {
+    #[default]
+    Other,
+    Text,
+    Properties,
+}
+
+fn word_namespace(namespace: Option<&str>) -> bool {
+    matches!(
+        namespace,
+        Some(
+            "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                | "http://purl.oclc.org/ooxml/wordprocessingml/main"
+        )
+    )
 }
 
 impl<'source> WordprocessingProjection<'source> {
@@ -481,7 +501,7 @@ impl<'source> WordprocessingProjection<'source> {
                     self.visit(child, namespaces, context);
                 }
             }
-            _ if context.text => {
+            _ if matches!(context.parent, RunParent::Text) => {
                 let raw = read(node, self.source);
                 match node.term.as_str() {
                     "CharData" => self.emit(raw, range(node)),
@@ -542,17 +562,7 @@ impl<'source> WordprocessingProjection<'source> {
         let spelling = read(name, self.source);
         let (prefix, local) = spelling.split_once(':').unwrap_or(("", spelling));
         let namespace = namespaces.get(prefix).copied();
-        let local = if matches!(
-            namespace,
-            Some(
-                "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
-                    | "http://purl.oclc.org/ooxml/wordprocessingml/main"
-            )
-        ) {
-            local
-        } else {
-            ""
-        };
+        let local = if word_namespace(namespace) { local } else { "" };
         if matches!(local, "del" | "moveFrom") {
             return;
         }
@@ -560,7 +570,27 @@ impl<'source> WordprocessingProjection<'source> {
             self.paragraph = Some(range(tag));
         }
         let paragraph = context.paragraph || local == "p";
-        let run = if local == "r" { paragraph } else { context.run };
+        let run = if local == "r" {
+            self.hidden_run = false;
+            paragraph
+        } else {
+            context.run
+        };
+        if matches!(context.parent, RunParent::Properties) && local == "vanish" {
+            let setting = tag.children.iter().find_map(|(attribute, _)| {
+                let key = read(child(attribute, &["Name"])?, self.source);
+                let (prefix, name) = key.split_once(':')?;
+                if name != "val" || !word_namespace(namespaces.get(prefix).copied()) {
+                    return None;
+                }
+                let raw = read(child(attribute, &["AttValue"])?, self.source);
+                raw.get(1..raw.len().saturating_sub(1))
+            });
+            self.hidden_run = !matches!(setting, Some("0" | "false" | "off"));
+        }
+        if run && self.hidden_run {
+            return;
+        }
         if run {
             match local {
                 "tab" => self.emit("\t", range(tag)),
@@ -575,7 +605,11 @@ impl<'source> WordprocessingProjection<'source> {
                 &WordContext {
                     paragraph,
                     run,
-                    text: run && local == "t",
+                    parent: match local {
+                        "t" if run => RunParent::Text,
+                        "rPr" if run => RunParent::Properties,
+                        _ => RunParent::Other,
+                    },
                 },
             );
         }

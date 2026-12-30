@@ -256,6 +256,20 @@ test('a refused exchange reports the registry answer instead of a later ENEEDAUT
   assert.equal(result.claims.repository, 'link-foundation/meta-language');
 });
 
+test('an exchange failure preserves the observed 404 without logging reflected credentials or commands', async () => {
+  const known = 'OIDC token exchange error - package not found';
+  for (const body of [JSON.stringify({ error: known }), JSON.stringify({ message: ID_TOKEN }),
+    JSON.stringify({ token: ID_TOKEN }), 'request-token\n::warning::unexpected']) {
+    const { fetchImpl } = registryDouble(() => new Response(body, { status: 404 }));
+    const result = await verifyTrustedPublishing({ env: OIDC_ENV, packageName: 'meta-language', fetchImpl });
+    assert.equal(result.ok, false);
+    assert.equal(result.status, 404);
+    assert.ok(result.message.endsWith(body.includes(known) ? known : 'unrecognized error response withheld'));
+    assert.equal(JSON.stringify(result).includes(ID_TOKEN), false);
+    assert.doesNotMatch(result.message, /request-token|::warning::/u);
+  }
+});
+
 test('a run without id-token permission is reported before any request', async () => {
   const { requests, fetchImpl } = registryDouble(() => assert.fail('no exchange expected'));
   const result = await verifyTrustedPublishing({ env: {}, packageName: 'meta-language', fetchImpl });

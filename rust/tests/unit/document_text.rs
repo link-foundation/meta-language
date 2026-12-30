@@ -626,3 +626,60 @@ fn markdown_omits_heading_and_quote_markers_only_in_context() {
     assert_eq!(projection.text, "Café\nfirst\nsecond\nC# > C ###");
     coverage(&projection, source.len(), true);
 }
+
+fn pdf_stream(number: usize, resources: &str, content: &str) -> String {
+    let length = content.len();
+    format!(
+        "{number} 0 obj\n<< /Length {length} {resources} >>\nstream\n{content}\nendstream\nendobj\n"
+    )
+}
+
+#[test]
+fn pdf_restores_saved_font_after_changing_encodings() {
+    let resources = "/Resources << /Font << /A << /Encoding << /Differences [65 /B] >> >> /B << /Encoding << /Differences [65 /C] >> >> >> >>";
+    let content = "BT /A 12 Tf ET q BT /B 12 Tf (A) Tj ET Q BT (A) Tj ET";
+    let source = format!("%PDF-1.7\n{}%%EOF\n", pdf_stream(1, resources, content));
+    let network = LinkNetwork::parse(&source, "PDF", ParseConfiguration::default());
+    assert_eq!(
+        network.visible_text(DocumentTextOptions::default()).text,
+        "C\nB"
+    );
+}
+
+#[test]
+fn pdf_counts_repeated_form_visits_and_discards_incomplete_text() {
+    let project = |count| {
+        let resources = "/Resources << /XObject << /F 2 0 R >> >>";
+        let page = format!("BT (start) Tj ET {}", "/F Do ".repeat(count));
+        let form = "/Type /XObject /Subtype /Form /Resources << /XObject << /G 3 0 R >> >>";
+        let source = format!(
+            "%PDF-1.7\n4 0 obj << /Type /Catalog /Pages 5 0 R >> endobj\n\
+             5 0 obj << /Type /Pages /Kids [6 0 R] /Count 1 >> endobj\n\
+             6 0 obj << /Type /Page /Parent 5 0 R /Contents 1 0 R {resources} >> endobj\n\
+             {}{}{}%%EOF\n",
+            pdf_stream(1, "", &page),
+            pdf_stream(2, form, &"/G Do ".repeat(count)),
+            pdf_stream(3, "/Type /XObject /Subtype /Form", "BT (end) Tj ET")
+        );
+        LinkNetwork::parse(&source, "PDF", ParseConfiguration::default())
+            .visible_text(DocumentTextOptions::default())
+            .text
+    };
+    assert_eq!(project(2), "start\nend\nend\nend\nend");
+    assert_eq!(project(100), "");
+}
+
+#[test]
+fn wordprocessing_markup_skips_hidden_runs_including_tabs_and_breaks() {
+    let source = concat!(
+        r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p>"#,
+        "<w:r><w:rPr><w:vanish/></w:rPr><w:t>hidden</w:t><w:tab/><w:br/></w:r>",
+        r#"<w:r><w:rPr><w:vanish w:val="0"/></w:rPr><w:t>shown</w:t></w:r>"#,
+        "<w:r><w:t>!</w:t></w:r></w:p></w:body></w:document>"
+    );
+    let network = LinkNetwork::parse(source, "DOCX", ParseConfiguration::default());
+    assert_eq!(
+        network.visible_text(DocumentTextOptions::default()).text,
+        "shown!"
+    );
+}

@@ -257,7 +257,11 @@ All six repairs are enabled by default. An empty `allow` array gives
 diagnostics without edits. Each edit gives a half-open span in the original
 UTF-8 bytes and includes the removed and inserted text. On unrecovered syntax,
 the report preserves the input, returns a null value and gives its location
-in `issues`.
+in `issues`. Recovery checks missing properties through local references
+and reports each missing pointer once. An unresolved reference leaves
+`complete` false with an `unsupportedSchema` issue. Always run
+`validateJson(result.text, schema)` before using a repaired value. A
+syntactically complete response can still violate an enum or type constraint.
 
 ## Identify a natural language
 

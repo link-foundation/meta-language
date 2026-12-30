@@ -475,7 +475,11 @@ assert_eq!(result.text, r#"{"status":"met"}"#);
 assert!(!result.complete);
 ```
 
-Missing required properties are reported by JSON Pointer. Edit ranges are
+Recovery follows local references and reports each missing required property
+once by JSON Pointer. An unresolved reference produces
+`JsonRecoveryIssue::UnsupportedSchema` and leaves `complete` false.
+Use `validate_json` on the recovered text to check the full schema.
+Edit ranges are
 half-open original UTF-8 byte offsets. `JsonRecoveryOptions::default()` enables
 all six operation kinds.
 

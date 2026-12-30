@@ -231,3 +231,37 @@ test('Markdown omits closing heading and continued quote markers only in context
   assert.equal(projection.text, 'Café\nfirst\nsecond\nC# > C ###');
   assertCoverage(projection, utf8(source).length, true);
 });
+
+function pdfStream(number, resources, content) {
+  return `${number} 0 obj\n<< /Length ${content.length} ${resources} >>\nstream\n${content}\nendstream\nendobj\n`;
+}
+
+test('PDF restores the saved font after changing encodings', () => {
+  const resources = '/Resources << /Font << /A << /Encoding << /Differences [65 /B] >> >> /B << /Encoding << /Differences [65 /C] >> >> >> >>';
+  const content = 'BT /A 12 Tf ET q BT /B 12 Tf (A) Tj ET Q BT (A) Tj ET';
+  const source = `%PDF-1.7\n${pdfStream(1, resources, content)}%%EOF\n`;
+  assert.equal(LinkNetwork.parse(source, 'PDF').visibleText().text, 'C\nB');
+});
+
+test('PDF counts repeated form visits across the document and discards incomplete text', () => {
+  function project(count) {
+    const resources = '/Resources << /XObject << /F 2 0 R >> >>';
+    const source = '%PDF-1.7\n4 0 obj << /Type /Catalog /Pages 5 0 R >> endobj\n'
+      + '5 0 obj << /Type /Pages /Kids [6 0 R] /Count 1 >> endobj\n'
+      + `6 0 obj << /Type /Page /Parent 5 0 R /Contents 1 0 R ${resources} >> endobj\n`
+      + pdfStream(1, '', 'BT (start) Tj ET ' + '/F Do '.repeat(count))
+      + pdfStream(2, '/Type /XObject /Subtype /Form /Resources << /XObject << /G 3 0 R >> >>', '/G Do '.repeat(count))
+      + pdfStream(3, '/Type /XObject /Subtype /Form', 'BT (end) Tj ET') + '%%EOF\n';
+    return LinkNetwork.parse(source, 'PDF').visibleText().text;
+  }
+  assert.equal(project(2), 'start\nend\nend\nend\nend');
+  assert.equal(project(100), '');
+});
+
+test('WordprocessingML skips explicitly hidden runs including tabs and breaks', () => {
+  const source = '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p>'
+    + '<w:r><w:rPr><w:vanish/></w:rPr><w:t>hidden</w:t><w:tab/><w:br/></w:r>'
+    + '<w:r><w:rPr><w:vanish w:val="0"/></w:rPr><w:t>shown</w:t></w:r>'
+    + '<w:r><w:t>!</w:t></w:r></w:p></w:body></w:document>';
+  assert.equal(LinkNetwork.parse(source, 'DOCX').visibleText().text, 'shown!');
+});

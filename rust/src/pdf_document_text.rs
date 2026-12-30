@@ -120,6 +120,10 @@ pub fn read_pdf_document_text(source: &str, root: &GrammarNode, decode: bool) ->
         order,
         decode,
         remaining: MAXIMUM_DOCUMENT_BYTES,
+        remaining_forms: 10_000,
+        remaining_traversal: MAXIMUM_DOCUMENT_BYTES,
+        remaining_output: MAXIMUM_DOCUMENT_BYTES,
+        exhausted: false,
         streams: BTreeMap::new(),
         fonts: BTreeMap::new(),
         content: BTreeMap::new(),
@@ -136,6 +140,9 @@ pub fn read_pdf_document_text(source: &str, root: &GrammarNode, decode: bool) ->
         }
     }
     reader.read_pages(Value::new(root, source));
+    if reader.exhausted {
+        reader.text.segments.clear();
+    }
     reader.text
 }
 
@@ -144,6 +151,10 @@ struct PdfReader<'a> {
     order: Vec<ObjectId>,
     decode: bool,
     remaining: usize,
+    remaining_forms: usize,
+    remaining_traversal: usize,
+    remaining_output: usize,
+    exhausted: bool,
     streams: BTreeMap<NodeId, Option<Rc<Stream<'a>>>>,
     fonts: BTreeMap<Option<NodeId>, Rc<FontDecoder>>,
     content: BTreeMap<NodeId, Rc<GrammarNode>>,
@@ -468,12 +479,26 @@ impl<'a> PdfReader<'a> {
         state: &mut TextState<'a>,
         active: &mut BTreeSet<NodeId>,
     ) {
-        if active.len() >= 32 || active.contains(&value.id()) {
+        if self.exhausted || active.len() >= 32 || active.contains(&value.id()) {
             return;
+        }
+        // Count cached streams on every visit, including repeated Form XObjects.
+        if !active.is_empty() {
+            if self.remaining_forms == 0 {
+                self.exhausted = true;
+                return;
+            }
+            self.remaining_forms -= 1;
         }
         let Some(stream) = self.stream(value) else {
             return;
         };
+        let size = stream.text().chars().count();
+        if size > self.remaining_traversal {
+            self.exhausted = true;
+            return;
+        }
+        self.remaining_traversal -= size;
         let tree;
         let (root, source, shift) = if stream.data.node.term == "content_stream" {
             (stream.data.node, stream.data.source, 0)
@@ -528,6 +553,9 @@ impl<'a> PdfReader<'a> {
             .children()
             .filter(|child| child.node.term == "operation")
         {
+            if self.exhausted {
+                break;
+            }
             let Some(operator) = operation.field("operator") else {
                 continue;
             };
@@ -544,13 +572,22 @@ impl<'a> PdfReader<'a> {
             };
             let first_name = first.and_then(Value::name);
             match operator.read() {
+                "q" => state.saved_fonts.push(state.font),
+                "Q" => {
+                    if let Some(font) = state.saved_fonts.pop() {
+                        state.font = font;
+                    }
+                }
                 "Do" => {
                     let form = first_name
                         .as_deref()
                         .and_then(|name| self.get(self.get(resources, "XObject"), name));
                     if let Some(form) = form.filter(|form| self.has_name(*form, "Subtype", "Form"))
                     {
-                        let mut form_state = *state;
+                        let mut form_state = TextState {
+                            saved_fonts: Vec::new(),
+                            ..*state
+                        };
                         self.traverse(
                             form,
                             self.get(Some(form), "Resources").or(resources),
@@ -621,6 +658,9 @@ impl<'a> PdfReader<'a> {
         font: Option<Value<'a>>,
         anchor: &impl Fn(Value<'_>, String) -> TextSegment,
     ) {
+        if self.exhausted {
+            return;
+        }
         let Some(token) =
             token.filter(|token| matches!(token.node.term, "literal_string" | "hex_string"))
         else {
@@ -628,6 +668,12 @@ impl<'a> PdfReader<'a> {
         };
         let text = self.font(font).decode(&read_pdf_string(token.read()));
         if !text.is_empty() {
+            let size = text.len() + usize::from(self.pending.is_some());
+            if size > self.remaining_output {
+                self.exhausted = true;
+                return;
+            }
+            self.remaining_output -= size;
             let pending = self.pending.take();
             if !self.text.segments.is_empty() {
                 self.text.segments.extend(pending);
@@ -637,9 +683,10 @@ impl<'a> PdfReader<'a> {
     }
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Default)]
 struct TextState<'a> {
     in_text: bool,
     font: Option<Value<'a>>,
     baseline: Option<f64>,
+    saved_fonts: Vec<Option<Value<'a>>>,
 }

@@ -22,7 +22,7 @@ pub enum SpanNormalization {
     Dashes,
     /// Treat Russian ё as е, preserving case.
     Yo,
-    /// Lowercase individual scalars and unify Greek sigma forms.
+    /// Lowercase individual scalars and fold Greek sigma and German sharp s.
     Case,
     /// Ignore discretionary hyphens.
     SoftHyphen,
@@ -109,6 +109,7 @@ struct Rules {
     quotes: HashMap<char, String>,
     dashes: HashMap<char, String>,
     yo: HashMap<char, String>,
+    case: HashMap<char, String>,
     words: String,
     cells: usize,
     results: usize,
@@ -142,12 +143,8 @@ fn fold(segment: &str, names: &[SpanNormalization]) -> String {
                 continue;
             }
             Case => {
-                text = text
-                    .chars()
-                    .flat_map(char::to_lowercase)
-                    .map(|c| if c == 'ς' { 'σ' } else { c })
-                    .collect();
-                continue;
+                text = text.chars().flat_map(char::to_lowercase).collect();
+                &RULES.case
             }
             Whitespace => {
                 text = text

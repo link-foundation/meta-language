@@ -1,5 +1,6 @@
 //! Conservative JSON recovery over the native grammar's concrete syntax tree.
 
+use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
@@ -97,6 +98,8 @@ pub enum JsonRecoveryIssue {
         /// Original bytes occupied by the selected run.
         span: JsonRecoverySpan,
     },
+    /// A schema reference could not be safely followed.
+    UnsupportedSchema,
     /// The schema calls for a property absent from the parsed object.
     MissingRequiredProperty {
         /// JSON Pointer of the absent property.
@@ -232,7 +235,30 @@ fn pointer_part(key: &str) -> String {
 
 fn missing_required_properties(value: &Value, schema: &Value, issues: &mut Vec<JsonRecoveryIssue>) {
     let mut pending = vec![(value, schema, String::new())];
+    let mut reported = BTreeSet::new();
+    let mut visited = BTreeSet::new();
+    let prepared = std::cell::OnceCell::new();
     while let Some((item, rule, pointer)) = pending.pop() {
+        if rule.get("$ref").is_some() {
+            let resolver = prepared.get_or_init(|| super::json_schema::Schema::new(schema).ok());
+            let Some(target) = resolver
+                .as_ref()
+                .and_then(|resolver| resolver.resolve(rule["$ref"].as_str()?).ok())
+            else {
+                issues.push(JsonRecoveryIssue::UnsupportedSchema);
+                return;
+            };
+            if !item.is_array() && !item.is_object() {
+                continue;
+            }
+            if visited.insert((std::ptr::from_ref(item), std::ptr::from_ref(target))) {
+                if visited.len() > 100_000 {
+                    issues.push(JsonRecoveryIssue::UnsupportedSchema);
+                    return;
+                }
+                pending.push((item, target, pointer.clone()));
+            }
+        }
         match item {
             Value::Array(items) => {
                 let prefixes = rule["prefixItems"].as_array();
@@ -247,20 +273,27 @@ fn missing_required_properties(value: &Value, schema: &Value, issues: &mut Vec<J
             }
             Value::Object(object) => {
                 if let Some(required) = rule["required"].as_array() {
-                    let mut reported = std::collections::BTreeSet::new();
                     for key in required.iter().filter_map(Value::as_str) {
-                        if !object.contains_key(key) && reported.insert(key) {
+                        let path = format!("{pointer}/{}", pointer_part(key));
+                        if !object.contains_key(key) && reported.insert(path.clone()) {
                             issues.push(JsonRecoveryIssue::MissingRequiredProperty {
-                                pointer: format!("{pointer}/{}", pointer_part(key)),
+                                pointer: path,
                                 property: key.to_owned(),
                             });
                         }
                     }
                 }
-                if let Some(properties) = rule["properties"].as_object() {
-                    let mut applicable: Vec<_> = properties
+                let properties = rule["properties"].as_object();
+                let additional = &rule["additionalProperties"];
+                if properties.is_some() || additional.is_object() {
+                    let mut applicable: Vec<_> = object
                         .iter()
-                        .filter_map(|(key, child)| object.get(key).map(|item| (key, item, child)))
+                        .filter_map(|(key, item)| {
+                            let child = properties
+                                .and_then(|fields| fields.get(key))
+                                .unwrap_or(additional);
+                            child.is_object().then_some((key, item, child))
+                        })
                         .collect();
                     applicable.sort_unstable_by_key(|(key, _, _)| std::cmp::Reverse(*key));
                     for (key, item, child) in applicable {

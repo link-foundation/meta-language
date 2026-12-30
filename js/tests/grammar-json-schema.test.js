@@ -93,3 +93,22 @@ test('JSON Schema uses the same vocabulary and keyword decorators in both packag
       readFileSync(new URL('../../rust/src/data/' + file, import.meta.url)));
   }
 });
+
+test('decoding cannot move property or prefix declarations across schema boundaries', () => {
+  for (const [type, limit, declarations, text] of [
+    ['object', { additionalProperties: false }, { properties: { x: true } }, '{"x":1}'],
+    ['array', { items: false }, { prefixItems: [true] }, '[1]'],
+  ]) {
+    for (const [target, sibling] of [[limit, declarations], [declarations, limit]]) {
+      for (const branch of [
+        { $defs: { target }, $ref: '#/$defs/target' }, { anyOf: [target] }, { oneOf: [target] },
+      ]) {
+        const schema = { type, ...branch, ...sibling };
+        assert.equal(validateJson(text, schema).valid, false);
+        assert.throws(() => importJsonSchema(schema), /unsupported.*intersecting/u);
+      }
+    }
+    const schema = { type, $defs: { target: { ...limit, ...declarations } }, $ref: '#/$defs/target' };
+    assert.equal(compileGrammar(importJsonSchema(schema)).parseTree(text).ok, true);
+  }
+});

@@ -47,7 +47,7 @@ check it:
 - The publish job has `permissions: id-token: write` and runs on a
   GitHub-hosted runner.
 - npm 12 is installed before publishing. Trusted publishing needs npm 11.5.1 or
-  later and Node.js 22.14.0 or later; the job uses Node.js 24.
+  later and Node.js 22.14.0 or later. The job uses Node.js 26.15.1.
 - The `repository.url` in `js/package.json` is
   `git+https://github.com/link-foundation/meta-language.git`, the repository that
   provenance names.
@@ -69,8 +69,9 @@ the step:
    `https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/meta-language`,
    which is the exchange `npm publish` performs, and discards the resulting
    token;
-4. fails with the registry's own answer and the settings table above when the
-   registry refuses the exchange.
+4. reports the HTTP status, recognized registry diagnostics and the settings
+   table above if the exchange fails. Unrecognized response bodies are
+   withheld because they can contain credentials or workflow commands.
 
 ## Publishing versions that were missed
 
@@ -106,8 +107,11 @@ commit. It installs the exact registry tarball in a fresh consumer, verifies
 the installed version and integrity, and checks that
 `npm view meta-language@latest version dependencies` matches the tagged
 manifest. The consumer runs `npm audit --omit=dev --audit-level=low`, then
-tests native HTML, recursive grammar parsing, emission and typed span search
-with network access disabled.
+disables network access for the public API tests. These cover native HTML,
+recursive grammar parsing and emission, typed span search, and offline parsing
+of Markdown, YAML, Kotlin and Swift. They also exercise schema validation and
+repair, money extraction, quote lookup and Russian and English language
+identification and morphology.
 
 An already published version runs this verification without requesting a
 publish credential. Registry presence alone does not establish the downstream
