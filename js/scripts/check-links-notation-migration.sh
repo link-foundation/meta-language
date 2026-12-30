@@ -33,15 +33,15 @@ check_release() {
 }
 
 # Exercise every historical implementation and the installed release.
-for previous in 0.33.0 0.34.0 0.35.0; do
+for previous in 0.33.0 0.34.0 0.35.0 0.35.1; do
   npm install --prefix "$scratch" --ignore-scripts --no-audit --no-fund "links-notation@$previous"
   cmp js/node_modules/links-notation/src/grammar.pegjs "$scratch/node_modules/links-notation/src/grammar.pegjs"
   mv js/node_modules/links-notation "$scratch/current"
   ln -s "$scratch/node_modules/links-notation" js/node_modules/links-notation
-  sed -i 's/^links-notation = { version = "0\.35\.1"/links-notation = { version = "='"$previous"'"/' rust/Cargo.toml
+  sed -i 's/^links-notation = { version = "0\.36\.0"/links-notation = { version = "='"$previous"'"/' rust/Cargo.toml
   cargo update --manifest-path rust/Cargo.toml -p links-notation --precise "$previous"
   check_release "$previous"
   restore_inputs
 done
 trap 'rm -rf "$scratch"' EXIT
-check_release 0.35.1
+check_release 0.36.0

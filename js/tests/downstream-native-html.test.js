@@ -155,3 +155,19 @@ test('the installed package identifies Russian and English and analyzes inflecte
   assert.equal(agreeWithNumber('год', 5, 'ru'), 'лет');
   assert.deepEqual(globalThis.__issue195NetworkAttempts ?? [], []);
 });
+
+test('the installed package reports and parses its offline grammar assets', async () => {
+  const { checkLanguageAvailability } = await import('meta-language');
+  for (const [name, source] of [
+    ['Markdown', '# Title\n\n- **item**\n'],
+    ['YAML', 'key: value\n'],
+    ['Kotlin', 'val x = 1\n'],
+    ['Swift', 'let x = "🙂"\n'],
+  ]) {
+    assert.deepEqual(checkLanguageAvailability(name), { name, available: true, unavailableGrammarIds: [] });
+    const network = LinkNetwork.parse(source, name);
+    assert.equal(network.verifyFullMatch().isClean(), true, name);
+    assert.equal(network.reconstructText(), source, name);
+  }
+  assert.deepEqual(globalThis.__issue195NetworkAttempts ?? [], []);
+});

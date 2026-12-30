@@ -154,9 +154,7 @@ export const GRAMMAR_SOURCES = Object.freeze({
   scheme: { crate: 'tree-sitter-scheme', dir: '.', oracle: true },
   solidity: { crate: 'tree-sitter-solidity', dir: '.', oracle: true },
   sql: { crate: 'tree-sitter-sequel', dir: '.', oracle: true },
-  // The 0.7.4 scanner exits through stderr when allocation fails, which a
-  // Wasm parser cannot import; the Wasm build traps instead.
-  swift: { crate: 'tree-sitter-swift', dir: '.', wasmPatch: 'js/scripts/grammar-patches/tree-sitter-swift-wasm.patch' },
+  swift: { crate: 'tree-sitter-swift', dir: '.' },
   toml: { crate: 'tree-sitter-toml-ng', dir: '.', oracle: true },
   tsx: { crate: 'tree-sitter-typescript', dir: 'tsx', oracle: true },
   typescript: { crate: 'tree-sitter-typescript', dir: 'typescript', oracle: true },
