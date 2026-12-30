@@ -85,11 +85,13 @@ function collectMissingRequiredProperties(value, schema, issues) {
   let budget = 100_000;
   while (pending.length) {
     const [item, rule, pointer] = pending.pop();
-    if (item === null || typeof item !== 'object' || !rule || typeof rule !== 'object') continue;
+    if (!rule || typeof rule !== 'object') continue;
+    const container = item !== null && typeof item === 'object';
     if (Object.hasOwn(rule, '$ref')) {
       try {
         resolve ??= prepareJsonSchema(schema).resolve;
         const target = resolve(rule.$ref);
+        if (!container) continue;
         const seen = visited.get(item) ?? new Set();
         if (!seen.has(target)) {
           if (--budget < 0) {
@@ -105,6 +107,7 @@ function collectMissingRequiredProperties(value, schema, issues) {
         return;
       }
     }
+    if (!container) continue;
     if (Array.isArray(item)) {
       for (let index = item.length - 1; index >= 0; index -= 1) {
         const child = Array.isArray(rule.prefixItems) && index < rule.prefixItems.length ? rule.prefixItems[index] : rule.items;
@@ -121,11 +124,13 @@ function collectMissingRequiredProperties(value, schema, issues) {
         issues.push({ kind: 'missingRequiredProperty', pointer: path, property: key });
       }
     }
-    if (rule.properties && typeof rule.properties === 'object') {
-      const keys = Object.keys(rule.properties).map(key => [Buffer.from(key), key]);
+    const additional = rule.additionalProperties;
+    if (rule.properties || (additional && typeof additional === 'object')) {
+      const keys = Object.keys(item).map(key => [Buffer.from(key), key]);
       keys.sort(([left], [right]) => Buffer.compare(right, left));
       for (const [, key] of keys) {
-        if (Object.hasOwn(item, key)) pending.push([item[key], rule.properties[key], `${pointer}/${pointerPart(key)}`]);
+        const child = rule.properties && Object.hasOwn(rule.properties, key) ? rule.properties[key] : additional;
+        if (child && typeof child === 'object') pending.push([item[key], child, `${pointer}/${pointerPart(key)}`]);
       }
     }
   }

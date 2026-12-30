@@ -2654,6 +2654,7 @@ export interface JsonRecoveryEdit {
 }
 
 export type JsonRecoveryIssue =
+  | { kind: 'unsupportedSchema' }
   | { kind: 'unrecoveredSyntax' | 'degenerateRepetition'; span: JsonRecoverySpan }
   | { kind: 'missingRequiredProperty'; pointer: string; property: string };
 

@@ -134,3 +134,33 @@ fn recovery_refuses_unresolved_and_unguarded_references() {
         assert_eq!(result.issues, [JsonRecoveryIssue::UnsupportedSchema]);
     }
 }
+
+#[test]
+fn recovery_checks_scalar_references_and_additional_property_schemas() {
+    let options = JsonRecoveryOptions {
+        schema: Some(serde_json::json!({
+            "properties": {"fixed": {"type": "object"}},
+            "additionalProperties": {"$ref": "#/$defs/entry"},
+            "$defs": {"entry": {"required": ["id"]}}
+        })),
+        ..JsonRecoveryOptions::default()
+    };
+    let result = recover_json(r#"{"fixed":{},"a/b":{},"__proto__":{}}"#, &options);
+    assert!(!result.complete);
+    assert_eq!(
+        result.issues,
+        ["/__proto__/id", "/a~1b/id"].map(|path| JsonRecoveryIssue::MissingRequiredProperty {
+            pointer: path.to_owned(),
+            property: "id".to_owned(),
+        })
+    );
+    let unresolved = JsonRecoveryOptions {
+        schema: Some(serde_json::json!({"$ref": "#/missing"})),
+        ..JsonRecoveryOptions::default()
+    };
+    for source in ["null", "1", r#""text""#] {
+        let report = recover_json(source, &unresolved);
+        assert!(!report.complete);
+        assert_eq!(report.issues, [JsonRecoveryIssue::UnsupportedSchema]);
+    }
+}

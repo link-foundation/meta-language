@@ -2912,8 +2912,8 @@ accepted values. For malformed input, the native recovery grammar bounds rule
 nesting at 192 calls in both runtimes.
 
 Closing a truncated value leaves it incomplete. With an optional JSON schema,
-the parsed value is traversed through `properties`, `items`, `prefixItems` and
-local references. Recovery reports a missing pointer once across references
+the parsed value is traversed through `properties`, schema-valued
+`additionalProperties`, `items`, `prefixItems` and local references. Recovery reports a missing pointer once across references
 and their siblings. An invalid reference or more than 100,000 distinct
 instance and target pairs produces `unsupportedSchema` and leaves the
 result incomplete.

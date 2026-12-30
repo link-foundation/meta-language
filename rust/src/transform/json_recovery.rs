@@ -239,7 +239,7 @@ fn missing_required_properties(value: &Value, schema: &Value, issues: &mut Vec<J
     let mut visited = BTreeSet::new();
     let prepared = std::cell::OnceCell::new();
     while let Some((item, rule, pointer)) = pending.pop() {
-        if (item.is_array() || item.is_object()) && rule.get("$ref").is_some() {
+        if rule.get("$ref").is_some() {
             let resolver = prepared.get_or_init(|| super::json_schema::Schema::new(schema).ok());
             let Some(target) = resolver
                 .as_ref()
@@ -248,6 +248,9 @@ fn missing_required_properties(value: &Value, schema: &Value, issues: &mut Vec<J
                 issues.push(JsonRecoveryIssue::UnsupportedSchema);
                 return;
             };
+            if !item.is_array() && !item.is_object() {
+                continue;
+            }
             if visited.insert((std::ptr::from_ref(item), std::ptr::from_ref(target))) {
                 if visited.len() > 100_000 {
                     issues.push(JsonRecoveryIssue::UnsupportedSchema);
@@ -280,10 +283,17 @@ fn missing_required_properties(value: &Value, schema: &Value, issues: &mut Vec<J
                         }
                     }
                 }
-                if let Some(properties) = rule["properties"].as_object() {
-                    let mut applicable: Vec<_> = properties
+                let properties = rule["properties"].as_object();
+                let additional = &rule["additionalProperties"];
+                if properties.is_some() || additional.is_object() {
+                    let mut applicable: Vec<_> = object
                         .iter()
-                        .filter_map(|(key, child)| object.get(key).map(|item| (key, item, child)))
+                        .filter_map(|(key, item)| {
+                            let child = properties
+                                .and_then(|fields| fields.get(key))
+                                .unwrap_or(additional);
+                            child.is_object().then_some((key, item, child))
+                        })
                         .collect();
                     applicable.sort_unstable_by_key(|(key, _, _)| std::cmp::Reverse(*key));
                     for (key, item, child) in applicable {

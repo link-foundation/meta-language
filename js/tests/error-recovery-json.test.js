@@ -98,3 +98,19 @@ test('recovery refuses unresolved and unguarded references without changing the 
     assert.deepEqual(result.issues, [{ kind: 'unsupportedSchema' }]);
   }
 });
+
+test('recovery checks scalar references and required fields in additional property schemas', () => {
+  const schema = {
+    properties: { fixed: { type: 'object' } },
+    additionalProperties: { $ref: '#/$defs/entry' },
+    $defs: { entry: { required: ['id'] } },
+  };
+  const result = recoverJson('{"fixed":{},"a/b":{},"__proto__":{}}', { schema });
+  assert.equal(result.complete, false);
+  assert.deepEqual(result.issues.map(issue => issue.pointer), ['/__proto__/id', '/a~1b/id']);
+  for (const value of ['null', '1', '"text"']) {
+    const unresolved = recoverJson(value, { schema: { $ref: '#/missing' } });
+    assert.equal(unresolved.complete, false);
+    assert.deepEqual(unresolved.issues, [{ kind: 'unsupportedSchema' }]);
+  }
+});
