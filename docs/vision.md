@@ -4900,7 +4900,11 @@ checks the downloaded crate's registry checksum and embedded Git revision before
 requesting publish credentials. It verifies npm's published Git revision against
 the same release commit and exercises the native HTML parser offline in a clean
 installation of the exact registry tarball. The same installation exercises recursive
-grammar parsing, emission and typed span search. The latest npm version and
+grammar parsing, emission and typed span search. It also checks located JSON
+validation, conservative recovery, typed values, grammar captures, quote
+location and Russian and English language identification and morphology.
+These offline tests use only the public package and Node.js built-ins.
+The latest npm version and
 dependencies must match the tagged manifest, and the installed production
 dependencies must pass npm audit. The release checks that npm and
 crates.io expose the same intended version and verifies its self-translation API

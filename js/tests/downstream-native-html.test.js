@@ -69,3 +69,89 @@ test('the installed grammar API parses, emits and searches recursive syntax offl
     [[token, 2, 7, '((x))']]);
   assert.deepEqual(globalThis.__issue195NetworkAttempts ?? [], []);
 });
+
+test('the installed package locates JSON violations and repairs only permitted syntax', async () => {
+  const { validateJson, recoverJson, createGrammarParser, importJsonSchema, emitGbnf, importGbnf } =
+    await import('meta-language');
+  const schema = {
+    type: 'object', required: ['status', 'evidence'], additionalProperties: false,
+    properties: { status: { enum: ['met', 'not_met', 'unknown'] }, evidence: { type: 'string' } },
+  };
+  const invalid = '{"evidence":"лет","status":"partially","extra":1}';
+  const { valid, network, errors } = validateJson(invalid, schema);
+  assert.equal(valid, false);
+  assert.equal(network.reconstructText(), invalid);
+  assert.deepEqual(errors.map(({ keyword, pointer }) => [keyword, pointer]),
+    [['enum', '/status'], ['additionalProperties', '/extra']]);
+  for (const issue of errors) {
+    assert.deepEqual({ ...network.link(issue.link).metadata().span.byteRange }, issue.span);
+  }
+  const { start, end } = errors[0].span;
+  assert.equal(Buffer.from(invalid).toString('utf8', start, end), '"partially"');
+
+  const malformed = '{"status":"met","evidence":"five years",}';
+  assert.equal(validateJson(malformed, schema).valid, false);
+  assert.equal(recoverJson(malformed, { schema, allow: [] }).complete, false);
+  const repair = recoverJson(malformed, { schema, allow: ['dropTrailingCommas'] });
+  assert.equal(repair.complete, true);
+  assert.deepEqual(repair.edits.map(({ kind, removed }) => [kind, removed]), [['dropTrailingCommas', ',']]);
+  assert.equal(validateJson(repair.text, schema).valid, true);
+  const truncated = recoverJson('{"status":"met"', { schema });
+  assert.equal(truncated.complete, false);
+  assert.ok(truncated.issues.some(issue => issue.pointer === '/evidence'));
+  const parser = createGrammarParser(importGbnf(emitGbnf(importJsonSchema(schema)).source));
+  assert.equal(parser.parseTree(repair.text).ok, true);
+  assert.equal(parser.parseTree(invalid).ok, false);
+  assert.deepEqual(globalThis.__issue195NetworkAttempts ?? [], []);
+});
+
+test('the installed package extracts typed values and captured phrases inside free text', async () => {
+  const { createGrammarParser, importEbnf } = await import('meta-language');
+  const source = '📌 Зарплата от 150 000 до 200 000 руб. в месяц.';
+  const network = LinkNetwork.parse(source, 'Russian');
+  const amount = network.links().map(link => link.metadata()).find(({ linkType, term }) =>
+    linkType === LinkType.Semantic && term === 'value:money {"min":150000,"max":200000,"currency":"RUB"}');
+  const { start, end } = amount.span.byteRange;
+  const price = Buffer.from(source).toString('utf8', start, end);
+  assert.equal(price, 'от 150 000 до 200 000 руб.');
+  const grammar = importEbnf([
+    'price = "от ", amount, " до ", amount, " ", currency ;',
+    'amount = digit, {digit}, " ", digit, digit, digit ;',
+    'currency = "руб." | "₽" ;',
+    'digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;',
+  ].join('\n'));
+  const hits = createGrammarParser(grammar).findAll(source, { wordBoundaries: true, captures: ['amount', 'currency'] });
+  assert.equal(hits.length, 1);
+  assert.equal(source.slice(hits[0].start, hits[0].end), price);
+  assert.deepEqual(hits[0].captures.amount.map(({ text }) => text), ['150 000', '200 000']);
+  assert.equal(hits[0].captures.currency[0].text, 'руб.');
+  assert.deepEqual(globalThis.__issue195NetworkAttempts ?? [], []);
+});
+
+test('the installed package locates a typographic quote and rejects a changed number', async () => {
+  const { locate } = await import('meta-language');
+  const source = '📌 5 лет в «Примере»';
+  const network = new LinkNetwork();
+  network.insertSourceToken('Russian', source);
+  const options = { normalize: ['whitespace', 'quotes'] };
+  const [hit] = locate(network, '5\u00a0лет в "Примере"', options);
+  assert.equal(source.slice(hit.start, hit.end), '5 лет в «Примере»');
+  assert.deepEqual(hit.normalizations, options.normalize);
+  assert.deepEqual(locate(network, '6 лет в "Примере"', options), []);
+  assert.deepEqual(globalThis.__issue195NetworkAttempts ?? [], []);
+});
+
+test('the installed package identifies Russian and English and analyzes inflected nouns', async () => {
+  const { identifyLanguage, analyzeMorphology, agreeWithNumber } = await import('meta-language');
+  for (const [source, language, word, lemma] of [
+    ['Мы разрабатываем новые сервисы для работы с текстом.', 'Russian', 'сервисы', 'сервис'],
+    ['The engineers are working on a new software project.', 'English', 'engineers', 'engineer'],
+  ]) {
+    assert.equal(identifyLanguage(source).language, language);
+    const readings = analyzeMorphology(word, language);
+    assert.ok(readings.some(reading => reading.lemma === lemma && reading.upos === 'NOUN'), word);
+  }
+  assert.equal(identifyLanguage('Да').language, null);
+  assert.equal(agreeWithNumber('год', 5, 'ru'), 'лет');
+  assert.deepEqual(globalThis.__issue195NetworkAttempts ?? [], []);
+});

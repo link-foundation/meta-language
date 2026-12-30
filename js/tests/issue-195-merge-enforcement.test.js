@@ -55,6 +55,10 @@ test('the post-merge report needs an active strict rule and an open pull request
     'I195-DELIVERY-NPM-CURRENT-PUBLISHED',
     'I195-DELIVERY-NPM-NATIVE-HTML-PUBLISHED',
     'I195-DELIVERY-NPM-PUBLISHED',
+    'I195-DELIVERY-NPM-TASK-EXTRACTION-PUBLISHED',
+    'I195-DELIVERY-NPM-TASK-JSON-PUBLISHED',
+    'I195-DELIVERY-NPM-TASK-MORPHOLOGY-PUBLISHED',
+    'I195-DELIVERY-NPM-TASK-QUOTES-PUBLISHED',
     'I195-DELIVERY-RML-PUBLISHED',
     'I195-DOWNSTREAM-FORMAL-AI-PUBLISHED',
     'I195-ISSUE-197-CRATE-PUBLISHED',
@@ -161,7 +165,9 @@ test('a newer push to the default branch is a note, not a failure', () => {
   assert.match(result.notes.join('\n'), /newer push supersedes/);
 });
 
-for (const id of ['I195-DELIVERY-NPM-PUBLISHED', 'I195-DELIVERY-NPM-NATIVE-HTML-PUBLISHED', 'I195-DELIVERY-NPM-CURRENT-PUBLISHED']) {
+for (const id of ['I195-DELIVERY-NPM-PUBLISHED', 'I195-DELIVERY-NPM-NATIVE-HTML-PUBLISHED', 'I195-DELIVERY-NPM-CURRENT-PUBLISHED',
+  'I195-DELIVERY-NPM-TASK-JSON-PUBLISHED', 'I195-DELIVERY-NPM-TASK-EXTRACTION-PUBLISHED',
+  'I195-DELIVERY-NPM-TASK-QUOTES-PUBLISHED', 'I195-DELIVERY-NPM-TASK-MORPHOLOGY-PUBLISHED']) {
   test(`release evidence for ${id} cannot be replaced by pre-merge evidence`, () => {
     const weakened = structuredClone(manifest);
     const row = weakened.atomicRequirements.find((entry) => entry.id === id);

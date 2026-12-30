@@ -741,6 +741,19 @@ async function produceDeliveryEvidence(kind) {
     }
     if (current.installedNativeHtmlTreeAndSpans) {
       observe(currentRelease, 'installedGrammarSurface', 'offline HTML, recursive grammar, emitter and typed span tests');
+      // The checksummed offline test module must finish successfully before any
+      // of its four public consumer scenarios can be counted for this release.
+      if (current.samePublishedRelease) {
+        for (const [task, assertion] of [
+          ['json', 'installedJsonValidationAndRecovery'],
+          ['extraction', 'installedValuesAndGrammarMatches'],
+          ['quotes', 'installedQuoteLocation'],
+          ['morphology', 'installedLanguageAndLemmas'],
+        ]) {
+          observe(`i195-delivery-npm-task-${task}-published-javascript-release-delivery`, assertion,
+            `offline public entry point test for ${task} on the release tarball`);
+        }
+      }
       const succeeded = (label) => local.logs.some((log) => log.label === label && log.exit === 0);
       const latest = local.npm.dependencyUpgrade?.latest;
       if (succeeded('npm-view') && latest?.version === packageMetadata.version &&

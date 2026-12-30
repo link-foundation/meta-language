@@ -25,6 +25,10 @@ export const ISSUE_195_SOURCES = Object.freeze({
   nativeHtmlSpanSearch: 'https://github.com/link-foundation/meta-language/issues/230#issuecomment-7677403114',
   nativeHtmlAudit: 'https://github.com/link-foundation/meta-language/issues/230#issuecomment-7879592082',
   nativeHtmlPeggy: 'https://github.com/link-foundation/meta-language/issues/230#issuecomment-8099621569',
+  deterministicLanguageTasks: 'https://github.com/link-foundation/meta-language/issues/245',
+  languageTaskTranslationPause: 'https://github.com/link-foundation/meta-language/pull/246#issuecomment-7084153784',
+  languageTaskPlatforms: 'https://github.com/link-foundation/meta-language/pull/246#issuecomment-7127833773',
+  languageTaskReleaseReview: 'https://github.com/link-foundation/meta-language/pull/246#issuecomment-8223336151',
   nativeHtmlLatest: 'https://github.com/link-foundation/meta-language/issues/230#issuecomment-8101495128',
   nativeHtmlCiPause: 'https://github.com/link-foundation/meta-language/pull/251#issuecomment-7127800470',
   nativeHtmlDelivery: 'https://github.com/link-foundation/meta-language/pull/251#issuecomment-8170615887',
@@ -995,10 +999,31 @@ function buildNativeHtmlNpmRequirements(fixtureCatalog) {
       assertions: ['samePublishedRelease', 'latestDependenciesMatch', 'auditClean', 'installedGrammarSurface'],
     },
   ];
+  for (const [name, construct, assertion, expectedBehavior] of [
+    ['JSON', 'located validation and conservative JSON repair', 'installedJsonValidationAndRecovery',
+      'Locate schema violations in UTF-8, restrict repairs to permitted edits, reject missing evidence and check the emitted grammar.'],
+    ['EXTRACTION', 'typed value extraction and grammar captures', 'installedValuesAndGrammarMatches',
+      'Read a money range and capture both amounts and the currency inside free text with exact source intervals.'],
+    ['QUOTES', 'typography-tolerant quote location', 'installedQuoteLocation',
+      'Locate the original quote across whitespace and quote styles and reject changed numbers.'],
+    ['MORPHOLOGY', 'Russian and English language identification and lemmas', 'installedLanguageAndLemmas',
+      'Identify Russian and English sentences, analyze inflected nouns, reject ambiguous short input and inflect a counted noun.'],
+  ]) {
+    declarations.push({
+      id: `I195-DELIVERY-NPM-TASK-${name}-PUBLISHED`,
+      source: ISSUE_195_SOURCES.deterministicLanguageTasks,
+      area: 'package-delivery', construct,
+      expectedBehavior: 'Use the published package offline without another NLP dependency. ' + expectedBehavior,
+      entryPoints: ['js/src/index.js', 'js/scripts/run-issue-195-consumer.mjs', 'js/scripts/run-issue-195-evidence.mjs'],
+      suffix: 'release-delivery', checkpoint: 'release-delivery',
+      fixture: 'npm:native-html', assertions: [assertion],
+      aliases: [], extensions: [],
+    });
+  }
   return declarations.map(({ id, source = ISSUE_195_SOURCES.nativeHtmlNpm, area, construct, version = scope.version, expectedBehavior,
-    entryPoints, suffix, assertions, fixture = 'npm:html-readme', checkpoint }) => requirement({
+    entryPoints, suffix, assertions, fixture = 'npm:html-readme', checkpoint, aliases = scope.aliases, extensions = scope.extensions }) => requirement({
     id, source, area,
-    scope: { ...scope, version, construct },
+    scope: { ...scope, version, construct, aliases, extensions },
     expectedBehavior,
     requiredRuntimes: ['javascript'],
     implementationEntryPoints: { javascript: entryPoints },
