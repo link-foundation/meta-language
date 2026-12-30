@@ -2093,10 +2093,12 @@ or full grammar coverage. Native execution remains a CI obligation.
 Both packages search the network's reconstructed source without changing any
 link. The shared Links rules in `src/data/span-lookup.lino` order optional
 normalizations and define punctuation, word segments and resource bounds.
+Case normalization lowercases individual scalars, unifies Greek sigma forms
+and expands German sharp s to `ss` using the same table in both packages.
 Each projected unit keeps the original grapheme interval that produced it.
 Matches retain the exact spelling and half-open source offsets in UTF-16 code
-units for JavaScript and UTF-8 bytes for Rust. A partial compatibility expansion
-cannot support a match. Empty projected fragments yield no hits.
+units for JavaScript and UTF-8 bytes for Rust. A match must cover a complete
+case or compatibility expansion. Empty projected fragments yield no hits.
 
 Literal lookup is the default. Exact search includes overlapping occurrences
 and every original grapheme interval that projects to the fragment, including

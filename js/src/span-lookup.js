@@ -14,9 +14,11 @@ function normalizations(requested = []) {
 function fold(text, names) {
   for (const name of names) {
     if (name === 'nfkc') text = text.normalize('NFKC');
-    else if (name === 'case') text = Array.from(text, c => c.toLowerCase()).join('').replaceAll('ς', 'σ');
     else if (name === 'whitespace') text = text.replace(/\p{White_Space}/gu, ' ');
-    else text = Array.from(text, c => rules[name][c] ?? c).join('');
+    else {
+      if (name === 'case') text = Array.from(text, c => c.toLowerCase()).join('');
+      text = Array.from(text, c => rules[name][c] ?? c).join('');
+    }
   }
   return text;
 }
