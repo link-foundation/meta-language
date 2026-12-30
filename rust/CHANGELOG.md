@@ -85,6 +85,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+
+## [3.5.0] - 2026-12-30
+
+### Added
+
+- Generate native grammars from JSON Schema, recover provider schemas from grammars and validate incomplete JSON with errors on concrete syntax links in JavaScript and Rust.
+
 ## [3.4.0] - 2026-12-29
 
 ### Added
