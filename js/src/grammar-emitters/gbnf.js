@@ -209,7 +209,6 @@ function sanitizeIdentifier(source) {
   }
   output = output.replace(/^-+|-+$/g, '');
   if (output === '') output = 'ml';
-  if (['false', 'null', 'true'].includes(output)) return `value-${output}`;
   return /^[A-Za-z]/.test(output) ? output : `ml-${output}`;
 }
 
@@ -240,12 +239,10 @@ function emitCharRange(start, end) {
 
 function emitCharClass(negated, items) {
   if (items.length === 0) throw unsupportedError(FORMAT, 'empty CharClass');
-  const content = items.map((item, index) => {
-    const next = items[index + 1];
-    const following = next?.kind === 'range' ? next.start : next?.value;
-    if (item.kind !== 'range') return escapeClassChar(item.value, following);
+  const content = items.map((item) => {
+    if (item.kind !== 'range') return escapeClassChar(item.value);
     validateRange('CharClass range', item.start, item.end);
-    return `${escapeClassChar(item.start)}-${escapeClassChar(item.end, following)}`;
+    return `${escapeClassChar(item.start)}-${escapeClassChar(item.end)}`;
   }).join('');
   return `[${negated ? '^' : ''}${content}]`;
 }
@@ -262,33 +259,27 @@ function validateRange(construct, start, end) {
 }
 
 function quoteTerminal(value) {
-  const characters = [...value];
-  const content = characters.map((character, index) => escapeStringChar(character, characters[index + 1]));
-  return `"${content.join('')}"`;
+  return `"${[...value].map(escapeStringChar).join('')}"`;
 }
 
 const COMMON_ESCAPES = { '\\': '\\\\', '\n': '\\n', '\r': '\\r', '\t': '\\t', '\b': '\\b', '\f': '\\f' };
 const STRING_ESCAPES = { ...COMMON_ESCAPES, '"': '\\"' };
-const CLASS_ESCAPES = { ...COMMON_ESCAPES, '[': '\\[', ']': '\\]', '-': '\\-' };
+const CLASS_ESCAPES = { ...COMMON_ESCAPES, '[': '\\[', ']': '\\]', '-': '\\-', '^': '\\^' };
 
-function escapeStringChar(character, following) {
-  return STRING_ESCAPES[character] ?? escapeControl(character, following);
+function escapeStringChar(character) {
+  return STRING_ESCAPES[character] ?? escapeControl(character);
 }
 
-function escapeClassChar(value, following) {
+function escapeClassChar(value) {
   const character = String(value);
-  if (character === '^') return escapeHexadecimal(codePoint(character), following);
-  return CLASS_ESCAPES[character] ?? escapeControl(character, following);
+  return CLASS_ESCAPES[character] ?? escapeControl(character);
 }
 
-function escapeControl(character, following) {
-  return /^\p{Cc}$/u.test(character) ? escapeHexadecimal(codePoint(character), following) : character;
-}
-
-function escapeHexadecimal(point, following) {
+function escapeControl(character) {
+  if (!/^\p{Cc}$/u.test(character)) return character;
+  const point = codePoint(character);
   const hex = point.toString(16).toUpperCase();
-  // XGrammar consumes all following hexadecimal digits after \x.
-  if (point <= 0xff && !/^[0-9A-Fa-f]/u.test(following ?? '')) return `\\x${hex.padStart(2, '0')}`;
+  if (point <= 0xff) return `\\x${hex.padStart(2, '0')}`;
   return point <= 0xffff ? `\\u${hex.padStart(4, '0')}` : `\\U${hex.padStart(8, '0')}`;
 }
 

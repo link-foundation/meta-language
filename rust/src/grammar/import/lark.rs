@@ -1,8 +1,8 @@
 use super::{GrammarImportError, parse_error, unsupported_error};
 use crate::grammar::{Grammar, GrammarExpr, GrammarFormat, GrammarRule, RuleKind};
 
-mod regex;
-pub(crate) use regex::lower_regex;
+mod regular_expression;
+pub use regular_expression::lark_regular_expression_source;
 
 const FORMAT: GrammarFormat = GrammarFormat::Lark;
 
@@ -209,7 +209,7 @@ impl Parser {
             }
             TokenKind::Regex { value, flags } => {
                 self.advance();
-                lower_regex(&value, &flags, token.offset)
+                regular_expression::lower(&value, &flags, token.offset)
             }
             TokenKind::Dot => {
                 self.advance();
@@ -566,12 +566,15 @@ impl<'text> Lexer<'text> {
                 {
                     self.advance_char();
                 }
+                let value = &self.text[content_start..content_end];
+                let flags = &self.text[flag_start..self.cursor];
+                if !flags.contains('x') && value.contains(['\n', '\r']) {
+                    return Err(error_at(start, "multiline regex literal requires flag x"));
+                }
                 return Ok(TokenKind::Regex {
-                    value: self.text[content_start..content_end].to_owned(),
-                    flags: self.text[flag_start..self.cursor].to_owned(),
+                    value: value.to_owned(),
+                    flags: flags.to_owned(),
                 });
-            } else if character == '\n' || character == '\r' {
-                return Err(error_at(start, "unterminated regex literal"));
             }
         }
         Err(error_at(start, "unterminated regex literal"))

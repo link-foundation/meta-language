@@ -12,6 +12,7 @@ import {readNativeNumberControlPublication} from '../../experiments/grammar-outc
 const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const script = fileURLToPath(import.meta.url);
 const policyPath = path.join(repository, 'parity/rust-test-physical-shards.lino');
+const workflowPlatforms = ['ubuntu-latest'];
 const digest = value => createHash('sha256').update(value).digest('hex');
 const requireValue = (condition, message) => {if (!condition) throw new Error(`Rust physical shards: ${message}`);};
 const encoded = value => structuredDataToLino(value);
@@ -45,26 +46,33 @@ export function physicalShardCount(policy, profile, suite, platform = null) {
   return matches[0]?.shards ?? row.shards;
 }
 
-export function nativeTestPlatforms(policy, crossPlatformChecks) {
-  return crossPlatformChecks === 'false'
-    ? policy.platforms.filter(platform => platform === 'ubuntu-latest')
-    : policy.platforms;
+export function nativeTestMatrix(policy, platforms = policy.platforms) {
+  return {include: platforms.flatMap(os => policy.suites.flatMap(suite => {
+    const count = physicalShardCount(policy, 'test', suite.name, os);
+    const filters = suite.filters.join(' ');
+    return Array.from({length: count}, (_, index) => index === 0
+      ? {os, suite: suite.name, filters}
+      : {os, suite: 'physical', logical_suite: suite.name, physical_shard: index + 1, filters});
+  }))};
 }
 
-export function nativeTestMatrix(policy, crossPlatformChecks = 'false') {
-  const include = [];
-  for (const platform of nativeTestPlatforms(policy, crossPlatformChecks)) {
-    for (const row of policy.suites) {
-      const filters = row.filters.join(' ');
-      include.push({os: platform, suite: row.name, filters});
-      const count = physicalShardCount(policy, 'test', row.name, platform);
-      for (let shard = 2; shard <= count; shard++) {
-        include.push({os: platform, suite: 'physical', logical_suite: row.name, physical_shard: shard, filters});
-      }
-    }
-  }
-  requireValue(include.length > 0, 'empty native test matrix');
-  return {include};
+export function verifyWorkflowPlatforms(jobs, policy) {
+  const active = jobs.filter(job => job.conclusion !== 'skipped');
+  const inactivePlatform = /\b(?:macos|windows)(?:-|\b)/iu;
+  requireValue(!active.some(job => inactivePlatform.test(job.name) || job.labels?.some(label => inactivePlatform.test(label))),
+    'Windows or macOS runner work was admitted');
+  const compareJobs = (name, expected) => {
+    const actual = active.filter(job => job.name.startsWith(`${name} (`));
+    requireValue(JSON.stringify(actual.map(job => job.name).sort()) === JSON.stringify(expected.sort()),
+      `missing or extra ${name} jobs (expected ${expected.length}, found ${actual.length})`);
+    requireValue(actual.every(job => job.status === 'completed' && job.conclusion === 'success'),
+      `unsuccessful ${name} jobs`);
+  };
+  compareJobs('Clean Consumer', workflowPlatforms.map(os => `Clean Consumer (${os})`));
+  const validCheck = active.some(job => job.name === 'Rust / Cargo Check' && job.conclusion === 'success');
+  const tests = validCheck ? nativeTestMatrix(policy, workflowPlatforms).include : [];
+  compareJobs('Rust / Test', tests.map(row => `Rust / Test (${row.os}, ${row.logical_suite ?? row.suite})`));
+  return {nativeTests: tests.length, cleanConsumers: workflowPlatforms.length};
 }
 
 export function readHarnessInventory(output) {
@@ -77,10 +85,27 @@ export function readHarnessInventory(output) {
   return names.sort((left, right) => left.name < right.name ? -1 : left.name > right.name ? 1 : 0);
 }
 
-// Identity hashing spreads independently expensive tests across cells without
-// dropping new names or binding scheduling to host-specific binary hashes.
-export function selectPhysicalTests(inventory, shard, count, observationScopes = null) {
+const hashedShard = (name, count) => Number.parseInt(digest(name).slice(0, 8), 16) % count + 1;
+
+// Only siblings of the same original partition can exchange work. Unmeasured
+// names and all other profiles keep their exact hash placement.
+function freshMergeAssignments(count) {
+  const deadline = read(path.join(repository, 'parity/fixtures/fresh-merge-deadline-2026-12-27.lino'));
+  if (count !== deadline.count) return null;
+  const assignments = new Map();
+  const original = readPhysicalShardPolicy().freshMergeShards;
+  for (const {name, assignedShard} of deadline.tests) {
+    requireValue(!assignments.has(name) && hashedShard(name, count) === deadline.shard
+      && Number.isSafeInteger(assignedShard) && assignedShard >= 1 && assignedShard <= count
+      && (assignedShard - deadline.shard) % original === 0, 'invalid fresh merge assignment');
+    assignments.set(name, assignedShard);
+  }
+  return assignments;
+}
+
+export function selectPhysicalTests(inventory, shard, count, observationScopes = null, profile = null) {
   requireValue(Number.isSafeInteger(shard) && Number.isSafeInteger(count) && shard >= 1 && shard <= count, 'invalid physical shard');
+  const assignments = profile === 'fresh-merge' ? freshMergeAssignments(count) : null;
   if (observationScopes !== null) {
     requireValue(Array.isArray(observationScopes) && observationScopes.every(group => Array.isArray(group)
       && group.length >= 2 && group.every(name => typeof name === 'string' && /^[A-Za-z_][A-Za-z_0-9]*$/u.test(name))), 'invalid shared observation scopes');
@@ -91,8 +116,13 @@ export function selectPhysicalTests(inventory, shard, count, observationScopes =
     const module = row.name.split('::')[0];
     const group = observationScopes?.find(group => group.includes(module));
     const identity = observationScopes === null ? row.name : group ? JSON.stringify([...group].sort()) : module;
-    return Number.parseInt(digest(identity).slice(0, 8), 16) % count === shard - 1;
+    return (assignments?.get(identity) ?? hashedShard(identity, count)) === shard;
   });
+}
+
+function selectHarnessTests(inventory, shard, count, profile) {
+  const scopes = profile === 'evidence' ? readPhysicalShardPolicy().evidence.sharedScopes : null;
+  return selectPhysicalTests(inventory, shard, count, scopes, profile);
 }
 
 export function exactHarnessArguments(original, selected) {
@@ -181,8 +211,7 @@ export function nativeTestArguments(arguments_, profile, automatedTranslation, i
 export function verifyHarnessExecution(receipt) {
   requireValue(receipt.allInventoryDigest === digest(JSON.stringify(receipt.allInventory)), 'changed unfiltered inventory');
   requireValue(JSON.stringify(receipt.allInventory.filter(row => matchesLogicalFilters(row.name, receipt.arguments))) === JSON.stringify(receipt.inventory), 'logical inventory differs from the complete native inventory');
-  const selected = selectPhysicalTests(receipt.inventory, receipt.shard, receipt.count,
-    receipt.identity.profile === 'evidence' ? readPhysicalShardPolicy().evidence.sharedScopes : null);
+  const selected = selectHarnessTests(receipt.inventory, receipt.shard, receipt.count, receipt.identity.profile);
   requireValue(JSON.stringify(selected) === JSON.stringify(receipt.selected), 'changed selected inventory');
   requireValue(receipt.inventoryDigest === digest(JSON.stringify(receipt.inventory)), 'changed complete inventory');
   const observed = receipt.outcomes.map(row => row.name).sort();
@@ -207,8 +236,7 @@ export async function executePhysicalHarness({binary, arguments: original, ident
   allListed ??= await listCompleteInventory();
   const allInventory = readHarnessInventory(allListed.stdout);
   requireValue(!inventory.some(row => row.name === '__meta_language_empty_physical_partition__'), 'reserved partition identity');
-  const selected = selectPhysicalTests(inventory, shard, count,
-    identity.profile === 'evidence' ? readPhysicalShardPolicy().evidence.sharedScopes : null);
+  const selected = selectHarnessTests(inventory, shard, count, identity.profile);
   // Empty harnesses remain actual executions, with an explicitly empty cell.
   const actual = await invoke(binary, exactHarnessArguments(filters, selected), false);
   return {schemaVersion: 1, identity, binary: path.basename(binary), arguments: filters,
@@ -387,8 +415,7 @@ function finish() {
   requireValue(process.env.META_LANGUAGE_SHARD_RESULT === 'success', 'physical job failed');
 }
 
-export function readShardAdmission(jobs, policy, crossPlatformChecks) {
-  const testPlatforms = nativeTestPlatforms(policy, crossPlatformChecks);
+export function readShardAdmission(jobs, policy) {
   const definitions = [['test', /^Rust \/ Test \(/u], ['coverage', /^Rust \/ Code Coverage \(/u], ['fresh-merge', /^Rust \/ Fresh Merge Simulation(?: \([1-9][0-9]*\))?$/u],
     ['evidence', /^Evidence Stage \(rust-suite(?: - [1-9][0-9]*\/[1-9][0-9]*)?\)$/u]];
   const profiles = [];
@@ -396,12 +423,12 @@ export function readShardAdmission(jobs, policy, crossPlatformChecks) {
     const active = jobs.filter(job => pattern.test(job.name) && job.conclusion !== 'skipped');
     if (!active.length) continue;
     const expected = ['evidence','fresh-merge'].includes(profile) ? physicalShardCount(policy, profile, 'all')
-      : (profile === 'test' ? testPlatforms : ['ubuntu-latest']).reduce((sum, platform) => sum
+      : (profile === 'test' ? policy.platforms : ['ubuntu-latest']).reduce((sum, platform) => sum
         + policy.suites.reduce((subtotal, row) => subtotal + physicalShardCount(policy, profile, row.name, platform), 0), 0);
     requireValue(active.length === expected, 'missing or duplicate scheduled physical jobs');
     const expectedNames = profile === 'evidence' ? Array.from({length: expected}, (_, index) => `Evidence Stage (rust-suite - ${index + 1}/${expected})`)
       : profile === 'fresh-merge' ? Array(expected).fill('Rust / Fresh Merge Simulation')
-      : (profile === 'test' ? testPlatforms : ['ubuntu-latest']).flatMap(platform => policy.suites.flatMap(row =>
+      : (profile === 'test' ? policy.platforms : ['ubuntu-latest']).flatMap(platform => policy.suites.flatMap(row =>
         Array(physicalShardCount(policy, profile, row.name, platform)).fill(profile === 'test' ? `Rust / Test (${platform}, ${row.name})` : `Rust / Code Coverage (${row.name})`)));
     let actualNames = active.map(job => job.name);
     if (profile === 'fresh-merge' && actualNames.some(name => name !== 'Rust / Fresh Merge Simulation')) {
@@ -416,12 +443,11 @@ export function readShardAdmission(jobs, policy, crossPlatformChecks) {
   return profiles;
 }
 
-export function verifyPhysicalShardUnion(groups, policy, {commit, run, attempt, profiles = ['test', 'coverage', 'fresh-merge'], crossPlatformChecks}) {
-  const testPlatforms = nativeTestPlatforms(policy, crossPlatformChecks);
+export function verifyPhysicalShardUnion(groups, policy, {commit, run, attempt, profiles = ['test', 'coverage', 'fresh-merge']}) {
   requireValue(Array.isArray(profiles) && profiles.every(profile => ['test', 'coverage', 'fresh-merge', 'evidence'].includes(profile))
     && new Set(profiles).size === profiles.length, 'unknown or duplicate admitted execution profiles');
   const expected = [];
-  for (const profile of ['test', 'coverage'].filter(profile => profiles.includes(profile))) for (const platform of profile === 'test' ? testPlatforms : ['ubuntu-latest']) {
+  for (const profile of ['test', 'coverage'].filter(profile => profiles.includes(profile))) for (const platform of profile === 'test' ? policy.platforms : ['ubuntu-latest']) {
     for (const row of policy.suites) for (let shard = 1; shard <= physicalShardCount(policy, profile, row.name, platform); shard++) expected.push([profile, platform, row.name, shard]);
   }
   if (profiles.includes('fresh-merge')) for (let shard = 1; shard <= physicalShardCount(policy,'fresh-merge','all'); shard++) expected.push(['fresh-merge', 'ubuntu-latest', 'all', shard]);
@@ -546,18 +572,32 @@ if (process.argv[1] && path.resolve(process.argv[1]) === script) {
     const [mode, ...arguments_] = process.argv.slice(2);
     if (mode === '--configure') configure(arguments_[0] === '--shell');
     else if (mode === '--finish') finish();
-    else if (mode === '--runner') process.exitCode = await runHarness(arguments_[0], arguments_.slice(1));
-    else if (mode === '--test-matrix') {
-      const matrix = nativeTestMatrix(readPhysicalShardPolicy(), process.env.META_LANGUAGE_CROSS_PLATFORM_CHECKS);
+    else if (mode === '--workflow-matrix') {
+      const [job] = arguments_;
+      requireValue(arguments_.length === 1 && ['test', 'consumer'].includes(job), 'expected a test or consumer workflow matrix');
+      const policy = readPhysicalShardPolicy();
+      // The archived platform definitions remain in policy.platforms. This
+      // scheduling control applies even when automated translation is enabled.
+      requireValue(workflowPlatforms.every(platform => policy.platforms.includes(platform)), 'unknown active platform');
+      const matrix = job === 'test' ? nativeTestMatrix(policy, workflowPlatforms) : {os: workflowPlatforms};
       appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(matrix)}\n`);
+      console.log(`Scheduled ${job} runners on ${workflowPlatforms.join(', ')}.`);
     }
+    else if (mode === '--verify-workflow-platforms') {
+      const [file] = arguments_;
+      requireValue(arguments_.length === 1, 'expected workflow job metadata');
+      const pages = JSON.parse(readFileSync(file, 'utf8'));
+      const verified = verifyWorkflowPlatforms(pages.flatMap(page => page.jobs), readPhysicalShardPolicy());
+      console.log(`Verified ${verified.nativeTests} Linux native test jobs and ${verified.cleanConsumers} Linux clean consumer jobs.`);
+    }
+    else if (mode === '--runner') process.exitCode = await runHarness(arguments_[0], arguments_.slice(1));
     else if (mode === '--admission') {
       const pages = JSON.parse(readFileSync(arguments_[0], 'utf8'));
-      const profiles = readShardAdmission(pages.flatMap(page => page.jobs), readPhysicalShardPolicy(), process.env.META_LANGUAGE_CROSS_PLATFORM_CHECKS);
+      const profiles = readShardAdmission(pages.flatMap(page => page.jobs), readPhysicalShardPolicy());
       appendFileSync(process.env.GITHUB_OUTPUT, `enabled=${profiles.length > 0}\nprofiles=${profiles.join(',')}\n`);
     }
     else if (mode === '--verify') console.log(verifyPhysicalShardDirectory(arguments_[0], {commit: process.env.GITHUB_SHA, run: process.env.GITHUB_RUN_ID,
-      attempt: process.env.GITHUB_RUN_ATTEMPT, crossPlatformChecks: process.env.META_LANGUAGE_CROSS_PLATFORM_CHECKS, profiles: (process.env.META_LANGUAGE_SHARD_EXPECTED_PROFILES ?? '').split(',').filter(Boolean)}));
-    else throw new Error('expected --configure, --runner, --finish, --test-matrix, --admission or --verify');
+      attempt: process.env.GITHUB_RUN_ATTEMPT, profiles: (process.env.META_LANGUAGE_SHARD_EXPECTED_PROFILES ?? '').split(',').filter(Boolean)}));
+    else throw new Error('expected --configure, --runner, --finish, --workflow-matrix, --verify-workflow-platforms, --admission or --verify');
   } catch (error) {console.error(error.stack);process.exitCode = 1;}
 }

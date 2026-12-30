@@ -6,6 +6,7 @@ import {readFileSync} from 'node:fs';
 import {readBootstrapStructuredDataLino} from '../../scripts/lib/structured-data-bootstrap.mjs';
 import {tokenize} from '../src/translation/lexer.js';
 import {verifyGitArtifactCertificate} from './git-object-certificate.mjs';
+import {restoreDependencyWorkflowSource} from './dependency-workflow-source-history.mjs';
 import {readOwnCodebaseTestRegistrationHistory,restoreOwnCodebaseTestRegistrationClassifier} from './own-codebase-test-registration-history.mjs';
 const root=new URL('../../',import.meta.url);
 export const TOOLING_FROZEN_SOURCE_REVISION='7881e1e6f83818e0b25b77e1b3ab15c2d51ca9f3';
@@ -14,7 +15,17 @@ export const CRITICAL_DELIVERY_SOURCE_HISTORY={path:'parity/self-translation/cri
 export const CURRENT_CONVERSATION_SOURCE={path:'js/scripts/issue-195-conversation-requirements.mjs',bytes:72335,
   sha256:'fa1bda21f330724dce2bda4d068fbb7758e0dcb45d4494044171138721e088f2'};
 const policyPath='parity/self-translation/tooling-frozen-source-history.lino';
-const policySha256='509bc3c755cc79cf7a33ba6e6ad5040b892caaa6ae659499574d1689b2cfb043';
+const policySha256='8b602ac07193d0e927cb29ec0314f93af9bab6ec592ee5474f875814e3086790';
+const linkStructureClassifierSha256 = new Set([
+  'c243a77a04525ee7c704d36996df054c185de5169c68046a7cd70be90a589d4c',
+  '171af0595e7d74e9054258f7e50fa730a8848386a5df327fb0a5ca73503aa60a',
+  '0267f0b83750d08d4684ce040f75fb0c472117afcfcee91dda6b0da0d65c3e67',
+  '85bbd0697872288ce7d0fdb7097334918dda01f0556fc3241893f14974547c87',
+  'b8adcba1b1e2c9179edaf301c5054f20e7ec8726775c0c281349c59d5a75a282',
+  'b28e98616b706fb2a32ab3220ae867289b254d18c106b27e46935cad496a5486',
+  'd995510ca10ffabd8be756085e620113e0790b8ecf22277399ecdd6a6a9806a6',
+  'ff67062aa9fc400163049daa0dbfc88f0ddbdd0ca2f497de173712e8de8d697e',
+]);
 export const toolingFrozenSourcePin=value=>({bytes:Buffer.byteLength(value),sha256:createHash('sha256').update(value).digest('hex')});
 const exactKeys=(value,keys)=>{assert.ok(value&&typeof value==='object'&&!Array.isArray(value));assert.deepEqual(Object.keys(value).sort(),keys.slice().sort());};
 
@@ -30,14 +41,10 @@ export const TOOLING_FROZEN_HOSTS=[
       after:"    const registered = historicalRegistration.registrations.find(row => row.file === file);\n    assert.deepEqual(after, ['ci-cancellation-investigation', ...laterAdditions, rocqStem].some(stem => file === `${stem}.test.js`) ? ['tooling'] : registered ? [registered.group] : before, file);\n"},
     {before:"  assert.ok(files.includes(`${rocqStem}.test.js`), 'the new Rocq controls are an actual discovered test file');\n",
       after:"  for (const registration of historicalRegistration.registrations) {\n    assert.ok(files.includes(registration.file), 'each later registered test is an actual discovered file');\n    const actual = partitionTests([registration.file]);\n    assert.deepEqual(actual.unassigned, []);assert.deepEqual(actual.ambiguous, []);\n    assert.deepEqual(actual.groups[registration.group], [registration.file]);\n  }\n  assert.ok(files.includes(`${rocqStem}.test.js`), 'the new Rocq controls are an actual discovered test file');\n"},
-    // Exact provenance changes from 8f2f6c483. The source inverse still
-    // authenticates the old checkout profiles while the test checks each successor.
-    {before:"test('modern array provenance keeps exact checkout bytes with automatic Windows line endings enabled', () => {",
-      after:"test('modern array provenance keeps exact checkout bytes with automatic Windows line endings enabled', async () => {"},
-    {before:"  const sources = [fixture.contract, ...fixture.sourceProfiles,\n",
-      after:"  const {buildModernArrayParityFixture}=await import('../scripts/generate-modern-javascript-array-parity-fixtures.mjs');\n  assert.deepEqual(fixture,buildModernArrayParityFixture({historicalSource:fixture.historicalNative.source}),\n    'the normal source inverse checks every original profile byte and the complete prior fixture');\n  const sources = [fixture.contract, ...fixture.sourceProfiles.map(source=>{\n    const current=fixture.identityCorrection.sourceEpochs.find(row=>row.path===source.path);\n    assert.ok(current,'each original source path retains its complete current checkout profile');return current;\n  }),\n"},
-    {before:"    if (source !== fixture.contract) {\n",
-      after:"    if (source !== fixture.contract && !fixture.identityCorrection.sourceEpochs.includes(source)) {\n"},
+    {before:"test('modern array provenance keeps exact checkout bytes with automatic Windows line endings enabled', () => {\n  const fixture = readProjectData(path.join(root, 'parity/fixtures/modern-javascript-array-parity.lino'));\n  const sources = [fixture.contract, ...fixture.sourceProfiles,\n",
+      after:"test('modern array provenance keeps exact checkout bytes with automatic Windows line endings enabled', async () => {\n  const fixture = readProjectData(path.join(root, 'parity/fixtures/modern-javascript-array-parity.lino'));\n  const {buildModernArrayParityFixture}=await import('../scripts/generate-modern-javascript-array-parity-fixtures.mjs');\n  assert.deepEqual(fixture,buildModernArrayParityFixture({historicalSource:fixture.historicalNative.source}),\n    'the normal source inverse checks every original profile byte and the complete prior fixture');\n  const sources = [fixture.contract, ...fixture.sourceProfiles.map(source=>{\n    const current=fixture.identityCorrection.sourceEpochs.find(row=>row.path===source.path);\n    assert.ok(current,'each original source path retains its complete current checkout profile');return current;\n  }),\n"},
+    {before:"    if (source !== fixture.contract) {\n      const marker = Buffer.from(",
+      after:"    if (source !== fixture.contract && !fixture.identityCorrection.sourceEpochs.includes(source)) {\n      const marker = Buffer.from("},
   ]},
   {path:'experiments/critical-delivery/generate-source-history.mjs',previous:{bytes:2791,sha256:'f327f499381454eeb8180e31f67b55fcfb4f1aa622d9501080ba8152bc8aa68f'},changes:[
     {before:"import {verifyGitArtifactCertificate} from '../../js/scripts/git-object-certificate.mjs';\n",
@@ -88,7 +95,11 @@ export function readFrozenToolingTestGroups(classifier=readFileSync(new URL('js/
     if(tokens[at]?.value===',')at+=1;else assert.equal(tokens[at]?.value,'}');
   }
   assert.ok(groups.tooling instanceof RegExp);
-  return{source,groups,registrations:structuredClone(history.registrations)};
+  const registrations=structuredClone(history.registrations);
+  if(linkStructureClassifierSha256.has(toolingFrozenSourcePin(classifier).sha256)){
+    registrations.push({file:'link-structure.test.js',group:'conformance'});
+  }
+  return{source,groups,registrations};
 }
 
 export function readCriticalDeliveryFrozenSource(){
@@ -143,10 +154,17 @@ export function verifyToolingFrozenSourceHistory(packet){
   return outputs;
 }
 
+// The frozen tooling packet includes the async array provenance check added
+// after the earlier dependency workflow snapshot.
+export function toolingSource(source,file){
+  return restoreDependencyWorkflowSource(source,file,file==='js/tests/ci-workflow-structure.test.js'
+    ? 'ec9f4efb0e9ef936114e09823981352f6db13700' : undefined);
+}
+
 export function readToolingFrozenSourceHistory(){
   const bytes=readFileSync(new URL(policyPath,root));assert.equal(toolingFrozenSourcePin(bytes).sha256,policySha256);
   const packet=readBootstrapStructuredDataLino(bytes.toString('utf8'));
-  for(const row of verifyToolingFrozenSourceHistory(packet))assert.equal(readFileSync(new URL(row.path,root),'utf8'),row.current);
+  for(const row of verifyToolingFrozenSourceHistory(packet))assert.equal(toolingSource(readFileSync(new URL(row.path,root),'utf8'),row.path),row.current);
   return packet;
 }
 
@@ -154,6 +172,7 @@ export function readToolingFrozenSourceHistory(){
  * this packet. A selected unknown successor cannot acquire an older guard view. */
 export function restoreToolingFrozenHostSource(source,file){
   assert.equal(typeof source,'string');assert.equal(typeof file,'string');
+  source=toolingSource(source,file);
   if(!TOOLING_FROZEN_HOSTS.some(row=>row.path===file))return source;
   const packet=readToolingFrozenSourceHistory(),row=packet.hosts.find(candidate=>candidate.path===file);
   assert.ok(row);if(source===row.source)return source;

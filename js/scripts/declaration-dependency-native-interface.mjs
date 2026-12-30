@@ -87,9 +87,10 @@ export function deriveDeclarationDependencyNativeInterface(files,libraryInterfac
       }
     });
     if(name==='read_deferred_binding'){
-      assert.deepEqual(declarations.slice(2,5),['parents: &[f64]','starts: &[f64]','ends: &[f64]']);
-      declarations.splice(2,3,'locations: (&[f64], &[f64], &[f64])');
-      conversion='    let (parents, starts, ends) = locations;\n'+conversion;
+      const start=declarations.indexOf('starts: &[f64]');
+      assert.ok(start>=0);
+      assert.equal(declarations[start+1],'ends: &[f64]');
+      declarations.splice(start,2,'[starts, ends]: [&[f64]; 2]');
     }
     definitions.push('pub(super) fn '+name+'('+declarations.join(', ')+') -> '+result+' {\n'+conversion+'    rules::'+row.target+'('+arguments_.join(', ')+')\n}');
   }

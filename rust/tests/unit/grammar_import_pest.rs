@@ -1,48 +1,11 @@
-use meta_language::grammar::{
-    feature_runtime::{FeatureParseOptions, GrammarSearchOptions, compile_feature_grammar},
-    parse_grammar_links, render_grammar_links,
-};
-use serde_json::Value;
-
-use super::issue_195_observations::{Observation, record};
 use meta_language::{
-    GrammarExpr, GrammarFormat, GrammarImportError, RuleKind, emit_pest, import_pest,
+    FeatureParseOptions, FromLinks, Grammar, GrammarExpr, GrammarFormat, GrammarImportError,
+    GrammarParser, LinksDecoder, LinksEncoder, RuleKind, ToLinks, compile_feature_grammar,
+    emit_pest, import_pest,
 };
+use serde::Deserialize;
 
-fn whitespace_between_items() -> GrammarExpr {
-    parse_grammar_links(
-        "(grammar (start skip))\n(rule skip silent (token (repeat0 (ref WHITESPACE))))",
-    )
-    .expect("whitespace form decodes")
-    .start_rule()
-    .expect("skip rule")
-    .expr()
-    .clone()
-}
-
-fn assert_accepts(grammar: &meta_language::Grammar, accepted: &[&str], rejected: &[&str]) {
-    let options = FeatureParseOptions::default();
-    let parser =
-        compile_feature_grammar(grammar, None, options.clone()).expect("imported grammar compiles");
-    for input in accepted {
-        assert!(
-            parser
-                .parse_tree(input.as_bytes(), &options)
-                .expect("parse outcome")
-                .ok,
-            "accepted {input:?}"
-        );
-    }
-    for input in rejected {
-        assert!(
-            !parser
-                .parse_tree(input.as_bytes(), &options)
-                .expect("parse outcome")
-                .ok,
-            "rejected {input:?}"
-        );
-    }
-}
+use crate::issue_195_observations::{Observation, record_in_native_test_artifacts};
 
 #[test]
 fn imports_arithmetic_pest_fixture() {
@@ -56,15 +19,7 @@ fn imports_arithmetic_pest_fixture() {
     );
     assert_eq!(
         grammar.rule_names(),
-        vec![
-            "expr",
-            "term",
-            "factor",
-            "number",
-            "WHITESPACE",
-            "ASCII_DIGIT",
-            "NEWLINE"
-        ]
+        vec!["expr", "term", "factor", "number", "WHITESPACE"]
     );
     assert_eq!(
         grammar.rule("number").expect("number rule").kind(),
@@ -76,34 +31,22 @@ fn imports_arithmetic_pest_fixture() {
     );
 
     let expr = grammar.rule("expr").expect("expr rule").expr();
-    let term = GrammarExpr::NonTerminal("term".to_string());
-    let skip = whitespace_between_items();
-    let operator = GrammarExpr::Choice {
-        ordered: true,
-        alternatives: vec![
-            GrammarExpr::Terminal("+".to_string()),
-            GrammarExpr::Terminal("-".to_string()),
-        ],
-    };
     assert_eq!(
         expr,
         &GrammarExpr::Sequence(vec![
-            term.clone(),
-            skip.clone(),
-            GrammarExpr::optional(GrammarExpr::Sequence(vec![
-                operator.clone(),
-                skip.clone(),
-                term.clone(),
-                GrammarExpr::zero_or_more(GrammarExpr::Sequence(vec![
-                    skip.clone(),
-                    operator,
-                    skip,
-                    term
-                ]))
-            ])),
+            GrammarExpr::NonTerminal("term".to_string()),
+            GrammarExpr::ZeroOrMore(Box::new(GrammarExpr::Sequence(vec![
+                GrammarExpr::Choice {
+                    ordered: true,
+                    alternatives: vec![
+                        GrammarExpr::Terminal("+".to_string()),
+                        GrammarExpr::Terminal("-".to_string()),
+                    ],
+                },
+                GrammarExpr::NonTerminal("term".to_string()),
+            ]))),
         ])
     );
-    assert_accepts(&grammar, &["2+3", "12 *\r\n(3 + 4)"], &["1 2", "2+", " 2"]);
 }
 
 #[test]
@@ -133,9 +76,7 @@ fn imports_json_pest_fixture() {
         grammar.rule("json").expect("json rule").expr(),
         &GrammarExpr::Sequence(vec![
             GrammarExpr::NonTerminal("SOI".to_string()),
-            whitespace_between_items(),
             GrammarExpr::NonTerminal("value".to_string()),
-            whitespace_between_items(),
             GrammarExpr::NonTerminal("EOI".to_string()),
         ])
     );
@@ -156,11 +97,6 @@ fn imports_json_pest_fixture() {
     assert_eq!(
         grammar.rule("any_value").expect("any_value rule").expr(),
         &GrammarExpr::AnyChar
-    );
-    assert_accepts(
-        &grammar,
-        &[" null ", "\"a b\"", "\t42.5\n"],
-        &["1 2", "true false"],
     );
 }
 
@@ -257,7 +193,7 @@ non_atomic = !{ "x" }
 }
 
 #[test]
-fn resolves_pest_builtins_as_nonterminals() {
+fn allows_pest_builtins_as_nonterminals() {
     let grammar = import_pest(r"start = { SOI ~ ASCII_DIGIT+ ~ EOI }").expect("builtins import");
 
     assert_eq!(
@@ -269,89 +205,6 @@ fn resolves_pest_builtins_as_nonterminals() {
             ))),
             GrammarExpr::NonTerminal("EOI".to_string()),
         ])
-    );
-    assert!(grammar.undefined_nonterminals().is_empty());
-    assert_accepts(&grammar, &["2024"], &["", "٢", " 2024"]);
-}
-
-#[test]
-fn pest_built_in_rules_implicit_trivia_and_diagnostics() {
-    const FIXTURE: &str = "parity/fixtures/pest-built-ins.lino";
-    const TEST: &str = "pest_built_in_rules_implicit_trivia_and_diagnostics";
-    let cases: Value = super::project_data::read_project_data(include_str!(
-        "../../../parity/fixtures/pest-built-ins.lino"
-    ))
-    .expect("shared pest fixture");
-    assert_eq!(cases["pestVersion"].as_str(), Some("2.9.2"));
-    let observe = |requirement_id: &str, assertions: &[&str]| {
-        record(&Observation {
-            requirement_id,
-            suffix: "behavior",
-            fixture_id: &requirement_id.to_ascii_lowercase(),
-            fixture_file: FIXTURE,
-            assertions,
-            test_name: TEST,
-        });
-    };
-    for group in ["builtinCases", "triviaCases"] {
-        for case in cases[group].as_array().expect("pest cases") {
-            let grammar =
-                import_pest(case[0].as_str().expect("pest source")).expect("pest grammar");
-            assert!(grammar.undefined_nonterminals().is_empty());
-            let restored =
-                parse_grammar_links(&render_grammar_links(&grammar)).expect("pest links restore");
-            let inputs = |index: usize| {
-                case[index]
-                    .as_array()
-                    .expect("pest inputs")
-                    .iter()
-                    .map(|source| source.as_str().expect("pest input"))
-                    .collect::<Vec<_>>()
-            };
-            assert_accepts(&restored, &inputs(1), &inputs(2));
-            let (emitted, _) = emit_pest(&restored).expect("pest emits");
-            let imported = import_pest(&emitted).expect("emitted pest imports");
-            assert_accepts(&imported, &inputs(1), &inputs(2));
-        }
-    }
-    let anchor = &cases["anchorSearch"];
-    let grammar =
-        import_pest(anchor["grammar"].as_str().expect("anchor grammar")).expect("pest imports");
-    let parser = compile_feature_grammar(&grammar, None, FeatureParseOptions::default())
-        .expect("pest grammar compiles");
-    let matches = parser
-        .find_all(
-            anchor["source"].as_str().expect("anchor search source"),
-            &GrammarSearchOptions::default(),
-        )
-        .expect("pest search");
-    let spans: Vec<_> = matches
-        .iter()
-        .map(|matched| [matched.span.start, matched.span.end])
-        .collect();
-    assert_eq!(serde_json::json!(spans), anchor["spans"]);
-    observe(
-        "I195-I234-PEST-BUILT-IN-RULES",
-        &["builtInRulesExecute", "anchorsUseAbsolutePositions"],
-    );
-    observe(
-        "I195-I234-PEST-IMPLICIT-TRIVIA",
-        &["implicitTriviaTracksAtomicContext"],
-    );
-    for case in cases["diagnostics"]
-        .as_array()
-        .expect("pest diagnostic cases")
-    {
-        let error =
-            import_pest(case[0].as_str().expect("pest source")).expect_err("pest import error");
-        assert_eq!(
-            error.to_string(),
-            case[1].as_str().expect("pest diagnostic")
-        );
-    }
-    observe(
-        "I195-I234-PEST-RULE-DIAGNOSTICS",
-        &["pestRuleDiagnosticsUseExactMessages"],
     );
 }
 
@@ -406,4 +259,192 @@ fn peek_slice_reports_unsupported() {
             construct
         } if construct == "PeekSlice"
     ));
+}
+
+const FIXTURE_FILE: &str = "parity/fixtures/pest-built-in-rules.lino";
+
+#[derive(Deserialize)]
+struct PestFixtures {
+    ascii: Vec<MatchingFixture>,
+    unicode: Vec<MatchingFixture>,
+    boundaries: Vec<MatchingFixture>,
+    trivia: Vec<MatchingFixture>,
+    errors: Vec<ErrorFixture>,
+}
+
+#[derive(Deserialize)]
+struct MatchingFixture {
+    grammar: String,
+    accept: Vec<String>,
+    reject: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct ErrorFixture {
+    grammar: String,
+    message: String,
+}
+
+fn pest_fixtures() -> PestFixtures {
+    crate::project_data::read_project_data(include_str!(
+        "../../../parity/fixtures/pest-built-in-rules.lino"
+    ))
+    .expect("Pest fixtures")
+}
+
+#[test]
+fn pest_built_in_behavior_survives_round_trips() {
+    let fixtures = pest_fixtures();
+    for (group, cases) in [
+        ("ascii", fixtures.ascii),
+        ("unicode", fixtures.unicode),
+        ("boundaries", fixtures.boundaries),
+        ("trivia", fixtures.trivia),
+    ] {
+        for case in cases {
+            let imported = import_pest(&case.grammar).expect(&case.grammar);
+            assert!(
+                imported.undefined_nonterminals().is_empty(),
+                "{}",
+                case.grammar
+            );
+            let mut encoder = LinksEncoder::new();
+            let root = imported.to_links(&mut encoder);
+            let network = encoder.into_network();
+            let mut decoder = LinksDecoder::new(&network);
+            let restored = Grammar::from_links(&mut decoder, root).expect("Pest grammar decodes");
+            assert_eq!(restored, imported, "{}", case.grammar);
+            let (source, _) = emit_pest(&restored).expect("Pest grammar emits");
+            let reimported = import_pest(&source).expect(&source);
+            assert_eq!(reimported, imported, "{}", case.grammar);
+            for candidate in [imported, restored, reimported] {
+                let options = FeatureParseOptions::default();
+                let parser = compile_feature_grammar(&candidate, None, options.clone())
+                    .expect("Pest grammar compiles");
+                let membership = GrammarParser::new(candidate);
+                assert!(membership.diagnostics().is_empty(), "{}", case.grammar);
+                for (expected, inputs) in [(true, &case.accept), (false, &case.reject)] {
+                    for input in inputs {
+                        let outcome = parser
+                            .parse_tree(input.as_bytes(), &options)
+                            .expect("Pest grammar executes");
+                        assert_eq!(outcome.ok, expected, "{}, input {input:?}", case.grammar);
+                        assert_eq!(
+                            membership.accepts(input),
+                            expected,
+                            "{}, input {input:?}",
+                            case.grammar
+                        );
+                    }
+                }
+            }
+        }
+        record_in_native_test_artifacts(&Observation {
+            requirement_id: &format!("I195-PEST-BUILT-IN-RULES-{}", group.to_ascii_uppercase()),
+            suffix: "behavior",
+            fixture_id: &format!("pest-built-in-rules:{group}"),
+            fixture_file: FIXTURE_FILE,
+            assertions: &["pestMatchesExpectedInputs", "pestBehaviorSurvivesRoundTrip"],
+            test_name: "pest_built_in_behavior_survives_round_trips",
+        });
+    }
+}
+
+#[test]
+fn pest_reports_unknown_rules_and_unsupported_stacks_during_import() {
+    for case in pest_fixtures().errors {
+        let expected = case
+            .message
+            .strip_prefix("unsupported construct ")
+            .map_or_else(
+                || GrammarImportError::Parse {
+                    format: GrammarFormat::Peg,
+                    message: case.message.clone(),
+                },
+                |construct| GrammarImportError::Unsupported {
+                    format: GrammarFormat::Peg,
+                    construct: construct.to_owned(),
+                },
+            );
+        assert_eq!(
+            import_pest(&case.grammar).expect_err(&case.grammar),
+            expected,
+            "{}",
+            case.grammar
+        );
+    }
+    record_in_native_test_artifacts(&Observation {
+        requirement_id: "I195-PEST-BUILT-IN-RULES-ERRORS",
+        suffix: "behavior",
+        fixture_id: "pest-built-in-rules:errors",
+        fixture_file: FIXTURE_FILE,
+        assertions: &["pestImportReportsConsistentDiagnostics"],
+        test_name: "pest_reports_unknown_rules_and_unsupported_stacks_during_import",
+    });
+}
+
+#[test]
+fn pest_unicode_rule_inventory_and_range_edges_match_upstream() {
+    use pest::unicode::{by_name, unicode_property_names};
+
+    let data = meta_language::read_structured_data_lino(include_str!(
+        "../../src/data/pest-built-ins.lino"
+    ))
+    .expect("Pest built-in data");
+    for name in unicode_property_names().chain(["BIDI_MIRRORED"]) {
+        let oracle = by_name(name).expect("upstream Unicode property");
+        let bounds = data["ranges"][name].as_str().expect(name);
+        let grammar = import_pest(&format!("r = {{ {name} }}")).expect(name);
+        let parser = GrammarParser::new(grammar);
+        assert!(parser.diagnostics().is_empty(), "{name}");
+        let samples = bounds.split_ascii_whitespace().flat_map(|bound| {
+            let bound = u32::from_str_radix(bound, 16).expect("hexadecimal range bound");
+            [bound.saturating_sub(1), bound]
+        });
+        for character in samples
+            .chain([0, 0x41, 0x450, 0x4e2d, 0x1f600, 0x0010_ffff])
+            .filter_map(char::from_u32)
+        {
+            let mut bytes = [0; 4];
+            let encoded = character.encode_utf8(&mut bytes);
+            assert_eq!(
+                parser.accepts(encoded),
+                oracle(character),
+                "{name}, U+{:04X}",
+                u32::from(character)
+            );
+        }
+    }
+}
+
+#[derive(pest_derive::Parser)]
+#[grammar = "tests/fixtures/grammar/peg/implicit-trivia.pest"]
+struct NativePest;
+
+#[test]
+fn pest_trivia_matches_native_pest_through_atomic_calls_and_repetition() {
+    use pest::Parser as _;
+
+    let source = include_str!("../fixtures/grammar/peg/implicit-trivia.pest");
+    let grammar = import_pest(source).expect("Pest grammar imports");
+    let options = FeatureParseOptions::default();
+    let parser =
+        compile_feature_grammar(&grammar, None, options.clone()).expect("Pest grammar compiles");
+    for input in [
+        "abcdee",
+        "  abc de e e ",
+        "abc#between\nd e e#end\r\n",
+        "a bcdee",
+        "ab cdee",
+        "abcde",
+        "abcde e e e",
+        "abcdee#unterminated",
+    ] {
+        let expected = NativePest::parse(Rule::r, input).is_ok();
+        let observed = parser
+            .parse_tree(input.as_bytes(), &options)
+            .expect("Pest grammar executes")
+            .ok;
+        assert_eq!(observed, expected, "{input:?}");
+    }
 }

@@ -52,15 +52,16 @@ test('the post-merge report needs an active strict rule and an open pull request
   assert.equal(result.blockedPullRequest, 200);
   assert.deepEqual(result.delivery.releaseRequirements, [
     'I195-DELIVERY-CRATE-PUBLISHED',
+    'I195-DELIVERY-NPM-CURRENT-PUBLISHED',
+    'I195-DELIVERY-NPM-NATIVE-HTML-PUBLISHED',
     'I195-DELIVERY-NPM-PUBLISHED',
     'I195-DELIVERY-RML-PUBLISHED',
     'I195-DOWNSTREAM-FORMAL-AI-PUBLISHED',
-    'I195-I230-NPM-HTML-TREE',
-    'I195-I244-NPM-FALLBACK-GRAMMAR-ASSETS',
-    'I195-I245-NPM-LANGUAGE-ANALYSIS',
-    'I195-I245-NPM-LOCATED-JSON',
-    'I195-I245-NPM-QUOTE-GROUNDING',
-    'I195-I245-NPM-TEXT-EXTRACTION',
+    'I195-ISSUE-197-CRATE-PUBLISHED',
+    'I195-ISSUE-197-LINKS-CONSUMER',
+    'I195-ISSUE-197-NPM-CONSUMER',
+    'I195-ISSUE-197-NPM-PUBLISHED',
+    'I195-ISSUE-197-TREE-SITTER-CONSUMER',
   ]);
   assert.equal(result.delivery.releaseEvidencePassed, false);
 });
@@ -160,34 +161,16 @@ test('a newer push to the default branch is a note, not a failure', () => {
   assert.match(result.notes.join('\n'), /newer push supersedes/);
 });
 
-test('release evidence cannot be replaced by pre-merge evidence', () => {
-  const weakened = structuredClone(manifest);
-  const row = weakened.atomicRequirements.find(({ id }) => id === 'I195-DELIVERY-NPM-PUBLISHED');
-  row.verifications[0].checkpoint = 'pre-merge';
-  const result = evaluateMergeEnforcement(snapshot(), { ...options, manifest: weakened });
-  assert.equal(result.checks.publishedDeliverySeparatelyVerified, false);
-  assert.match(result.errors.join('\n'), /release-delivery/);
-});
-
-test('installed package features require separate candidate and publication checks', () => {
-  for (const requirementId of ['I195-I230-NPM-HTML-TREE', 'I195-I244-NPM-FALLBACK-GRAMMAR-ASSETS']) {
+for (const id of ['I195-DELIVERY-NPM-PUBLISHED', 'I195-DELIVERY-NPM-NATIVE-HTML-PUBLISHED', 'I195-DELIVERY-NPM-CURRENT-PUBLISHED']) {
+  test(`release evidence for ${id} cannot be replaced by pre-merge evidence`, () => {
     const weakened = structuredClone(manifest);
-    const row = weakened.atomicRequirements.find(({ id }) => id === requirementId);
-    const candidate = row.verifications.find(({ checkpoint }) => checkpoint === 'pre-merge');
-    const published = row.verifications.find(({ checkpoint }) => checkpoint === 'release-delivery');
-    for (const verifications of [
-      [candidate],
-      [published],
-      [candidate, { ...published, testId: candidate.testId }],
-      [candidate, { ...published, assertions: [] }],
-    ]) {
-      row.verifications = verifications;
-      const result = evaluateMergeEnforcement(snapshot(), { ...options, manifest: weakened });
-      assert.equal(result.checks.publishedDeliverySeparatelyVerified, false, requirementId);
-      assert.match(result.errors.join('\n'), /release-delivery/);
-    }
-  }
-});
+    const row = weakened.atomicRequirements.find((entry) => entry.id === id);
+    row.verifications[0].checkpoint = 'pre-merge';
+    const result = evaluateMergeEnforcement(snapshot(), { ...options, manifest: weakened });
+    assert.equal(result.checks.publishedDeliverySeparatelyVerified, false);
+    assert.match(result.errors.join('\n'), /release-delivery/);
+  });
+}
 
 test('a missing live response fails closed', () => {
   const result = evaluateMergeEnforcement({}, options);

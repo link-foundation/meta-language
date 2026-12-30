@@ -107,10 +107,10 @@ impl JavaScriptEmitter<'_> {
                 unreachable!("only the Lean and Rocq emitters thread output")
             }
             Node::Call { func, args } => {
-                use crate::translation::external_emission_rules::{
-                    ml_string::Text, render_java_script_external_call,
-                };
                 if let Some(external) = self.program.external(func) {
+                    use crate::translation::external_emission_rules::{
+                        ml_string::Text, render_java_script_external_call,
+                    };
                     let kind = match external {
                         crate::translation::surface::External::Function { .. } => "fn",
                         crate::translation::surface::External::Constant { .. } => "const",

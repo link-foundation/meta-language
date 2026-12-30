@@ -30,7 +30,7 @@ import {
   parseGrammarLinks,
   renameGrammarRule,
   renderGrammarLayoutLinks,
-  renderGrammarLinks,
+  renderFlatGrammarLinks,
   renderGrammarLexicalOwnerComparison,
 } from '../src/index.js';
 import { ISSUE_195_FIXTURE_FILES, recordIssue195Observations } from './support/issue-195-observations.js';
@@ -80,7 +80,7 @@ test('issue 195 grammars export from their native links without the source in ev
     assert.equal(report.exported, fixture.exported, fixture.id);
     // The links alone, with the source out of reach, give the same export.
     const decoded = parseGrammarLinks(fixture.links);
-    assert.equal(renderGrammarLinks(decoded), fixture.links, fixture.id);
+    assert.equal(renderFlatGrammarLinks(decoded), fixture.links, fixture.id);
     assert.equal(emitGrammar(decoded).source, fixture.exported, fixture.id);
     assert.notEqual(fixture.exported, fixture.source, fixture.id);
     // The commented sources carry documentation in the formats that read it.
@@ -99,7 +99,7 @@ test('issue 195 re-imported exports are structurally and semantically equivalent
     const { importGrammar, emitGrammar } = pair(fixture.format);
     const imported = importGrammar(fixture.source);
     const reimported = importGrammar(fixture.exported);
-    assert.equal(renderGrammarLinks(reimported), fixture.reimportedLinks, fixture.id);
+    assert.equal(renderFlatGrammarLinks(reimported), fixture.reimportedLinks, fixture.id);
     assert.deepEqual(definitions(reimported), definitions(imported), fixture.id);
     assert.equal(reimported.startRule()?.name, imported.startRule()?.name, fixture.id);
     for (const text of fixture.accepts) assert.ok(acceptsText(reimported, text), `${fixture.id} accepts ${text}`);
@@ -133,7 +133,7 @@ test('issue 195 lossless mode reconstructs every source exactly from links', () 
   for (const fixture of corpus.reverse) {
     const importGrammar = grammarImporter(fixture.format);
     const { grammar, layout } = importGrammarLossless(fixture.source, fixture.format);
-    assert.equal(renderGrammarLinks(grammar), fixture.links, fixture.id);
+    assert.equal(renderFlatGrammarLinks(grammar), fixture.links, fixture.id);
     assert.equal(renderGrammarLayoutLinks(layout), fixture.layout, fixture.id);
     const decodedLayout = parseGrammarLayoutLinks(fixture.layout);
     assert.deepEqual(decodedLayout, layout, fixture.id);
@@ -146,7 +146,7 @@ test('issue 195 lossless mode reconstructs every source exactly from links', () 
       [mutateGrammarStartRule(decoded), fixture.mutated],
       [renameGrammarRule(decoded, fixture.renamed.from, fixture.renamed.to).grammar, fixture.renamed],
     ]) {
-      assert.equal(renderGrammarLinks(edited), expected.links, fixture.id);
+      assert.equal(renderFlatGrammarLinks(edited), expected.links, fixture.id);
       const emitted = emitGrammarLossless(edited, decodedLayout);
       assert.equal(emitted.source, expected.source, fixture.id);
       assert.deepEqual(emitted.report.lossy, expected.lossy, fixture.id);
@@ -159,11 +159,11 @@ test('issue 195 lossless mode reconstructs every source exactly from links', () 
         for (const owner of originalOwners) {
           assert.ok(edited.declarations.lexers.some(({ expression }) => expression.items.some((entry) =>
             entry.kind === 'lexicalOwner' && entry.name === owner.name && entry.item.name === fixture.renamed.to)), `${fixture.id} retains original owner ${owner.name}`);
-          assert.ok(renderGrammarLinks(edited).includes(`(lexicalOwner ${percentEncodeLinksText(owner.name)} (ref ${percentEncodeLinksText(fixture.renamed.to)}))`), fixture.id);
+          assert.ok(renderFlatGrammarLinks(edited).includes(`(lexicalOwner ${percentEncodeLinksText(owner.name)} (ref ${percentEncodeLinksText(fixture.renamed.to)}))`), fixture.id);
         }
       }
       // Every definition the edit left alone keeps its original text.
-      const lines = renderGrammarLinks(edited).split('\n');
+      const lines = renderFlatGrammarLinks(edited).split('\n');
       const untouched = layout.members.filter((member) => lines.includes(member.fingerprint));
       assert.ok(untouched.length > 0 && untouched.length < layout.members.length, fixture.id);
       for (const member of untouched) assert.ok(emitted.source.includes(member.text), `${fixture.id} keeps ${member.name}`);

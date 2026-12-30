@@ -104,9 +104,58 @@ pub fn percent_decode_links_text(value: &str) -> Result<String, GrammarImportErr
     String::from_utf8(decoded).map_err(|_| links_error(format!("{value} is not UTF-8")))
 }
 
-/// Renders the native links form of `grammar`, one link per line.
+/// Renders a grammar as one indented Links document.
 #[must_use]
 pub fn render_grammar_links(grammar: &Grammar) -> String {
+    let mut document = String::from("grammar-document:\n");
+    for record in grammar_records(grammar) {
+        append_nested_record(&mut document, &record, 2);
+    }
+    document
+}
+
+// Encoded words contain no spaces or parentheses. Move only trailing links
+// below the line, keeping groups before later words in their original order.
+fn append_nested_record(document: &mut String, record: &str, indent: usize) {
+    let body = &record[1..record.len() - 1];
+    let mut prefix = body;
+    let mut children = Vec::new();
+    while prefix.ends_with(')') {
+        let mut depth = 0;
+        let Some(start) = prefix.bytes().enumerate().rev().find_map(|(index, byte)| {
+            match byte {
+                b')' => depth += 1,
+                b'(' => depth -= 1,
+                _ => {}
+            }
+            (depth == 0).then_some(index)
+        }) else {
+            break;
+        };
+        if start == 0 {
+            break;
+        }
+        children.push(&prefix[start..]);
+        prefix = &prefix[..start - 1];
+    }
+    // Preserve singleton links such as (operations).
+    document.extend(std::iter::repeat_n(' ', indent));
+    document.push_str(if body.contains(' ') { prefix } else { record });
+    document.push('\n');
+    for child in children.into_iter().rev() {
+        append_nested_record(document, child, indent + 2);
+    }
+}
+
+/// Renders the legacy grammar records, one link per line.
+#[must_use]
+pub fn render_flat_grammar_links(grammar: &Grammar) -> String {
+    let mut text = grammar_records(grammar).join("\n");
+    text.push('\n');
+    text
+}
+
+fn grammar_records(grammar: &Grammar) -> Vec<String> {
     let mut header = vec!["grammar".to_owned()];
     if let Some(format) = grammar.source_format() {
         header.push(format!("(format {})", format.as_str()));
@@ -134,11 +183,7 @@ pub fn render_grammar_links(grammar: &Grammar) -> String {
         ])
     }));
     lines.extend(grammar.rules().iter().map(render_rule_link));
-    lines.iter().fold(String::new(), |mut text, line| {
-        text.push_str(line);
-        text.push('\n');
-        text
-    })
+    lines
 }
 
 /// Renders the `(rule NAME KIND EXPRESSION [FIELDS...] [(concept ID)]
@@ -483,6 +528,15 @@ fn parse_statements(source: &str) -> Result<Vec<Node>, GrammarImportError> {
 /// rule.
 pub fn parse_grammar_links(source: &str) -> Result<Grammar, GrammarImportError> {
     let statements = parse_statements(source)?;
+    let statements = match statements.as_slice() {
+        [
+            LiNo::Link {
+                id: Some(id),
+                values,
+            },
+        ] if id == "grammar-document" => values.as_slice(),
+        records => records,
+    };
     let Some((header, statements)) = statements.split_first() else {
         return Err(links_error("the links define no grammar"));
     };

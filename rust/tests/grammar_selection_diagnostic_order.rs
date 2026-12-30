@@ -56,14 +56,18 @@ fn grammar_selection_diagnostics_retain_javascript_member_order() {
         Some(maximum.as_str()),
         "only the actual locked patch range is covered"
     );
+    let release = &fixture["packageRelease"];
     for (field, filename) in [("lock", "Cargo.lock"), ("manifest", "Cargo.toml")] {
         let path = format!("{}/{filename}", env!("CARGO_MANIFEST_DIR"));
         let actual = fs::read(path).expect("actual current dependency source");
+        let expected_digest = if release["version"].as_str() == Some(env!("CARGO_PKG_VERSION")) {
+            &release[field]
+        } else {
+            &profile[field]["sha256"]
+        };
         assert_eq!(
             digest(&actual),
-            profile[field]["sha256"]
-                .as_str()
-                .expect("recorded source hash"),
+            expected_digest.as_str().expect("recorded source hash"),
             "uncovered dependency version, lock or manifest profile; revalidate the explicit range before applying order assertions"
         );
         let selected = profile[field]["selected"]["source"]

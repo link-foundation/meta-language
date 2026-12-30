@@ -7,16 +7,11 @@ name: CI
 # Requirements Aggregate reports one gate error naming the failed JavaScript
 # jobs. js.yml and rust.yml keep their release and dispatch triggers, so a
 # release runs them standalone; here a release runs only the acceptance
-# release-delivery checkpoint. Every push and pull request runs, without path
-# filters, because Full Requirements Aggregate is a required check.
+# release-delivery checkpoint. Keep workflow triggers unfiltered so the Full
+# Requirements Aggregate can also report verified placeholder-only updates.
 on:
   workflow_dispatch:
     inputs:
-      cross_platform_checks:
-        description: Run the retained Windows and macOS checks
-        type: boolean
-        required: false
-        default: false
       automated_translation:
         description: Run the full automated translation checks
         type: boolean
@@ -48,16 +43,29 @@ jobs:
     if: ${{ github.event_name != 'release' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
     outputs:
       rust: ${{ steps.paths.outputs.rust }}
       native_test_inputs_changed: ${{ steps.paths.outputs.native_test_inputs_changed }}
+      previous_verification_run: ${{ steps.placeholder.outputs.run }}
+      previous_verification_merge: ${{ steps.placeholder.outputs.merge }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
+      - name: Select verification for a placeholder-only update
+        id: placeholder
+        if: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' && !(inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node js/scripts/select-placeholder-verification.mjs
+
       - name: Detect whether the Rust workflow is needed
         id: paths
+        if: ${{ steps.placeholder.outputs.run == '' }}
         env:
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
@@ -83,8 +91,9 @@ jobs:
 
   js:
     name: JavaScript
+    needs: changes
     # js.yml has its own release trigger; calling it here too would publish twice.
-    if: ${{ github.event_name != 'release' }}
+    if: ${{ github.event_name != 'release' && needs.changes.outputs.previous_verification_run == '' }}
     uses: ./.github/workflows/js.yml
     with:
       external_reports: true
@@ -103,7 +112,6 @@ jobs:
     uses: ./.github/workflows/rust.yml
     with:
       automated_translation: ${{ inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true' }}
-      cross_platform_checks: ${{ (inputs.cross_platform_checks || vars.META_LANGUAGE_CROSS_PLATFORM_CHECKS == 'true') }}
       native_test_inputs_changed: ${{ needs.changes.outputs.native_test_inputs_changed == 'true' }}
     secrets: inherit
     # The release and website jobs run on a push to main and ask for these.
@@ -120,28 +128,18 @@ jobs:
   # size. It runs beside the JavaScript and Rust workflows; acceptance verifies
   # every published module before recording the reporting assertion.
   self-translation-report:
-    name: Self-Translation Report (${{ matrix.shard }}/16)
+    name: Self-Translation Report (${{ matrix.shard }}/8)
     if: ${{ (inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true') && (github.event_name != 'release') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /*
-            !/dev/log/
-            !/experiments/
-            !/parity/naming/
-            !/parity/fixtures/*
-            /parity/fixtures/ci-*workload-costs.lino
-            !/parity/self-translation/*
-            /parity/self-translation/decorators.lino
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -158,7 +156,7 @@ jobs:
         env:
           META_LANGUAGE_REPORT_PROGRESS: '1'
         run: |
-          node scripts/generate-self-translation-report.mjs --shard ${{ matrix.shard }}/16 --out-dir ../self-translation-report > /dev/null
+          node scripts/generate-self-translation-report.mjs --shard ${{ matrix.shard }}/8 --out-dir ../self-translation-report > /dev/null
           cat ../self-translation-report/self-translation-report.md >> "$GITHUB_STEP_SUMMARY"
         working-directory: js
 
@@ -223,7 +221,8 @@ jobs:
   # workflows and holds neither back.
   grammar-bulk-pipeline:
     name: Bulk Grammar Pipeline
-    if: ${{ github.event_name != 'release' }}
+    needs: changes
+    if: ${{ github.event_name != 'release' && needs.changes.outputs.previous_verification_run == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -335,6 +334,8 @@ jobs:
     if: ${{ !cancelled() && (needs.js.result == 'success' || (github.event_name == 'release' && needs.js.result == 'skipped')) && (needs.self-translation-report-validation.result == 'success' || ((!(inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true') || github.event_name == 'release') && needs.self-translation-report-validation.result == 'skipped')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      consumer-matrix: ${{ steps.consumer-matrix.outputs.matrix }}
     concurrency:
       group: issue-195-candidates-${{ github.event_name == 'pull_request' && format('pull-{0}', github.event.pull_request.number) || github.run_id }}
       cancel-in-progress: true
@@ -344,18 +345,22 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@1.99.1
 
       # The evidence runner reads the language catalog, whose native grammar
       # source names are parsed with links-notation.
       - name: Install JavaScript dependencies
         run: npm ci --ignore-scripts
         working-directory: js
+
+      - name: Select active clean consumer platforms
+        id: consumer-matrix
+        run: node js/scripts/rust-test-shards.mjs --workflow-matrix consumer
 
       # The package remains install-script-free and parses offline. Its current
       # compiled fallback grammars are staged from authenticated temporary
@@ -412,15 +417,14 @@ jobs:
       cancel-in-progress: true
     strategy:
       fail-fast: false
-      matrix:
-        os: ${{ fromJSON((inputs.cross_platform_checks || vars.META_LANGUAGE_CROSS_PLATFORM_CHECKS == 'true') && '["ubuntu-latest","macos-latest","windows-latest"]' || '["ubuntu-latest"]') }}
+      matrix: ${{ fromJSON(needs.candidates.outputs.consumer-matrix) }}
     steps:
       - uses: actions/checkout@v7
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
@@ -431,7 +435,7 @@ jobs:
         working-directory: js
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@1.99.1
 
       - name: Setup MSVC environment
         if: runner.os == 'Windows'
@@ -512,14 +516,12 @@ jobs:
         shell: bash
         env:
           META_LANGUAGE_AUTOMATED_TRANSLATION: ${{ inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true' }}
-          ISSUE_195_COMMIT: ${{ github.sha }}
-          ISSUE_195_OBSERVATION_FILE: ${{ matrix.os == 'ubuntu-latest' && format('{0}/issue-195-artifacts/platform/document-observations.lino', github.workspace) || '' }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: >-
           node js/scripts/run-issue-195-consumer.mjs
           --npm-tarball "$(ls .issue-195-work/candidates/*.tgz)"
           --crate "$(ls .issue-195-work/candidates/*.crate)"
           --work-dir "$RUNNER_TEMP/issue-195-consumer"
+          --dependency-upgrade
           --out issue-195-artifacts/platform/report.lino
 
       # The delivery gate: every retained item is current or at its verified
@@ -536,7 +538,7 @@ jobs:
       # Post-merge report: a release published after the audit date is moved to
       # by the scheduled dependency refresh, never by failing a check.
       - name: Compare the delivered dependencies with the live registries
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && github.event_name != 'pull_request' }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         continue-on-error: true
         shell: bash
         env:
@@ -548,9 +550,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: issue-195-platform-${{ matrix.os }}-${{ github.sha }}
-          path: |
-            issue-195-artifacts/platform/report.lino
-            issue-195-artifacts/platform/document-observations.lino
+          path: issue-195-artifacts/platform/report.lino
           if-no-files-found: error
           retention-days: 30
 
@@ -585,7 +585,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
@@ -596,7 +596,7 @@ jobs:
         working-directory: js
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@1.99.1
 
       - uses: actions/download-artifact@v8
         with:
@@ -658,7 +658,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
@@ -669,7 +669,7 @@ jobs:
         working-directory: js
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@1.99.1
 
       # The runner was shut down (signal 15, status 143) without output while cargo built
       # formal-ai's test targets from scratch. The workload runner bounds the
@@ -705,7 +705,7 @@ jobs:
         id: formal-ai-cache-key
         shell: bash
         env:
-          CACHE_CONTEXT: formal-ai-target-v1-${{ runner.os }}-${{ runner.arch }}-rust1.99.0-opt3-debug0-incremental0-${{ hashFiles('parity/fixtures/formal-ai-workloads.lino', 'js/scripts/run-formal-ai-workloads.mjs', 'js/scripts/issue-195-formal-ai-rust-probe.mjs', 'js/scripts/formal-ai-workload-partitions.mjs', 'js/scripts/formal-ai-partition-bundles.mjs') }}
+          CACHE_CONTEXT: formal-ai-target-v1-${{ runner.os }}-${{ runner.arch }}-rust1.99.1-opt3-debug0-incremental0-${{ hashFiles('parity/fixtures/formal-ai-workloads.lino', 'js/scripts/run-formal-ai-workloads.mjs', 'js/scripts/issue-195-formal-ai-rust-probe.mjs', 'js/scripts/formal-ai-workload-partitions.mjs', 'js/scripts/formal-ai-partition-bundles.mjs') }}
         run: |
           set -euo pipefail
           candidate_crates=(.issue-195-work/candidates/*.crate)
@@ -714,7 +714,7 @@ jobs:
           (cd "$(dirname "$candidate_crate")" && sha256sum --check "$(basename "$candidate_crate").sha256")
           candidate_digest="$(sha256sum "$candidate_crate" | cut -d ' ' -f 1)"
           compiler_identity="$(rustc -vV)"
-          printf '%s\n' "$compiler_identity" | grep -Fx 'release: 1.99.0'
+          printf '%s\n' "$compiler_identity" | grep -Fx 'release: 1.99.1'
           compiler_digest="$(printf '%s\n' "$compiler_identity" | sha256sum | cut -d ' ' -f 1)"
           dependency_key="$CACHE_CONTEXT-$compiler_digest"
           printf 'dependency_key=%s\nkey=%s\n' "$dependency_key" "$dependency_key-$candidate_digest" >> "$GITHUB_OUTPUT"
@@ -805,7 +805,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
@@ -900,12 +900,12 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@1.99.1
 
       - name: Install JavaScript dependencies
         run: npm ci --ignore-scripts
@@ -971,12 +971,12 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@1.99.1
 
       - name: Install JavaScript dependencies
         run: npm ci --ignore-scripts
@@ -1036,12 +1036,12 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@1.99.1
 
       - name: Install JavaScript dependencies
         run: npm ci --ignore-scripts
@@ -1111,19 +1111,19 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@1.99.1
 
       - name: Setup Lean
         if: ${{ matrix.target == 'lean' }}
         env:
           ELAN_HOME: ${{ runner.temp }}/elan-home
-          ELAN_VERSION: v4.2.4
-          ELAN_ARCHIVE_SHA256: 42b94d4244e8353142c456ec0e4ca6528fd898a6c604d4059f494e706e431f63
+          ELAN_VERSION: v4.5.0
+          ELAN_ARCHIVE_SHA256: 797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4
         run: |
           archive="${RUNNER_TEMP}/elan-x86_64-unknown-linux-gnu.tar.gz"
           curl --proto '=https' --tlsv1.2 --retry 10 --retry-connrefused --location --silent --show-error --fail \
@@ -1131,7 +1131,7 @@ jobs:
             --output "$archive"
           echo "${ELAN_ARCHIVE_SHA256}  ${archive}" | sha256sum --check --strict
           tar --extract --gzip --file "$archive" --directory "$RUNNER_TEMP"
-          "${RUNNER_TEMP}/elan-init" -y --no-modify-path --default-toolchain leanprover/lean4:v4.34.1
+          "${RUNNER_TEMP}/elan-init" -y --no-modify-path --default-toolchain leanprover/lean4:v4.37.1
           echo "${ELAN_HOME}/bin" >> "$GITHUB_PATH"
           echo "ELAN_HOME=${ELAN_HOME}" >> "$GITHUB_ENV"
           if ! "${ELAN_HOME}/bin/lean" --version; then
@@ -1168,7 +1168,7 @@ jobs:
           ROCQ_TOOLCHAIN_CACHE_HIT: ${{ steps.rocq-toolchain-restore.outputs.cache-hit }}
         run: |
           opam repository add rocq-released https://rocq-prover.org/opam/released
-          opam install --yes 'rocq-core=9.3.0' 'rocq-stdlib=9.2.0' 'rocq-prover=meta.1'
+          opam install --yes 'rocq-core=9.3.1' 'rocq-stdlib=9.2.0' 'rocq-prover=meta.1'
           opam var bin >> "$GITHUB_PATH"
           opam exec -- rocq --version
           node scripts/ci-rocq-toolchain-cache.mjs --verify
@@ -1310,12 +1310,13 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          # Use one exact Node release within the supported assertion range.
+          node-version: 24.24.0
           cache: npm
           cache-dependency-path: js/package-lock.json
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@1.99.1
         with:
           # JavaScript self-translation acceptance checks the emitted Rust.
           components: rustfmt, clippy
@@ -1323,8 +1324,8 @@ jobs:
       - name: Setup Lean
         env:
           ELAN_HOME: ${{ runner.temp }}/elan-home
-          ELAN_VERSION: v4.2.4
-          ELAN_ARCHIVE_SHA256: 42b94d4244e8353142c456ec0e4ca6528fd898a6c604d4059f494e706e431f63
+          ELAN_VERSION: v4.5.0
+          ELAN_ARCHIVE_SHA256: 797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4
         run: |
           archive="${RUNNER_TEMP}/elan-x86_64-unknown-linux-gnu.tar.gz"
           curl --proto '=https' --tlsv1.2 --retry 10 --retry-connrefused --location --silent --show-error --fail \
@@ -1332,7 +1333,7 @@ jobs:
             --output "$archive"
           echo "${ELAN_ARCHIVE_SHA256}  ${archive}" | sha256sum --check --strict
           tar --extract --gzip --file "$archive" --directory "$RUNNER_TEMP"
-          "${RUNNER_TEMP}/elan-init" -y --no-modify-path --default-toolchain leanprover/lean4:v4.34.1
+          "${RUNNER_TEMP}/elan-init" -y --no-modify-path --default-toolchain leanprover/lean4:v4.37.1
           echo "${ELAN_HOME}/bin" >> "$GITHUB_PATH"
           echo "ELAN_HOME=${ELAN_HOME}" >> "$GITHUB_ENV"
           if ! "${ELAN_HOME}/bin/lean" --version; then
@@ -1366,7 +1367,7 @@ jobs:
           ROCQ_TOOLCHAIN_CACHE_HIT: ${{ steps.rocq-toolchain-restore.outputs.cache-hit }}
         run: |
           opam repository add rocq-released https://rocq-prover.org/opam/released
-          opam install --yes 'rocq-core=9.3.0' 'rocq-stdlib=9.2.0' 'rocq-prover=meta.1'
+          opam install --yes 'rocq-core=9.3.1' 'rocq-stdlib=9.2.0' 'rocq-prover=meta.1'
           opam var bin >> "$GITHUB_PATH"
           opam exec -- rocq --version
           node scripts/ci-rocq-toolchain-cache.mjs --verify
@@ -1471,12 +1472,13 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          # Use one exact Node release within the supported assertion range.
+          node-version: 24.24.0
           cache: npm
           cache-dependency-path: js/package-lock.json
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@1.99.1
         with:
           # JavaScript self-translation acceptance checks the emitted Rust.
           components: rustfmt, clippy
@@ -1484,8 +1486,8 @@ jobs:
       - name: Setup Lean
         env:
           ELAN_HOME: ${{ runner.temp }}/elan-home
-          ELAN_VERSION: v4.2.4
-          ELAN_ARCHIVE_SHA256: 42b94d4244e8353142c456ec0e4ca6528fd898a6c604d4059f494e706e431f63
+          ELAN_VERSION: v4.5.0
+          ELAN_ARCHIVE_SHA256: 797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4
         run: |
           archive="${RUNNER_TEMP}/elan-x86_64-unknown-linux-gnu.tar.gz"
           curl --proto '=https' --tlsv1.2 --retry 10 --retry-connrefused --location --silent --show-error --fail \
@@ -1493,7 +1495,7 @@ jobs:
             --output "$archive"
           echo "${ELAN_ARCHIVE_SHA256}  ${archive}" | sha256sum --check --strict
           tar --extract --gzip --file "$archive" --directory "$RUNNER_TEMP"
-          "${RUNNER_TEMP}/elan-init" -y --no-modify-path --default-toolchain leanprover/lean4:v4.34.1
+          "${RUNNER_TEMP}/elan-init" -y --no-modify-path --default-toolchain leanprover/lean4:v4.37.1
           echo "${ELAN_HOME}/bin" >> "$GITHUB_PATH"
           echo "ELAN_HOME=${ELAN_HOME}" >> "$GITHUB_ENV"
           if ! "${ELAN_HOME}/bin/lean" --version; then
@@ -1527,7 +1529,7 @@ jobs:
           ROCQ_TOOLCHAIN_CACHE_HIT: ${{ steps.rocq-toolchain-restore.outputs.cache-hit }}
         run: |
           opam repository add rocq-released https://rocq-prover.org/opam/released
-          opam install --yes 'rocq-core=9.3.0' 'rocq-stdlib=9.2.0' 'rocq-prover=meta.1'
+          opam install --yes 'rocq-core=9.3.1' 'rocq-stdlib=9.2.0' 'rocq-prover=meta.1'
           opam var bin >> "$GITHUB_PATH"
           opam exec -- rocq --version
           node scripts/ci-rocq-toolchain-cache.mjs --verify
@@ -1648,12 +1650,13 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          # Use one exact Node release within the supported assertion range.
+          node-version: 24.24.0
           cache: npm
           cache-dependency-path: js/package-lock.json
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@1.99.1
         with:
           # The self-translation tests check translated Rust with clippy-driver.
           components: rustfmt, clippy
@@ -1661,8 +1664,8 @@ jobs:
       - name: Setup Lean
         env:
           ELAN_HOME: ${{ runner.temp }}/elan-home
-          ELAN_VERSION: v4.2.4
-          ELAN_ARCHIVE_SHA256: 42b94d4244e8353142c456ec0e4ca6528fd898a6c604d4059f494e706e431f63
+          ELAN_VERSION: v4.5.0
+          ELAN_ARCHIVE_SHA256: 797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4
         run: |
           archive="${RUNNER_TEMP}/elan-x86_64-unknown-linux-gnu.tar.gz"
           curl --proto '=https' --tlsv1.2 --retry 10 --retry-connrefused --location --silent --show-error --fail \
@@ -1670,7 +1673,7 @@ jobs:
             --output "$archive"
           echo "${ELAN_ARCHIVE_SHA256}  ${archive}" | sha256sum --check --strict
           tar --extract --gzip --file "$archive" --directory "$RUNNER_TEMP"
-          "${RUNNER_TEMP}/elan-init" -y --no-modify-path --default-toolchain leanprover/lean4:v4.34.1
+          "${RUNNER_TEMP}/elan-init" -y --no-modify-path --default-toolchain leanprover/lean4:v4.37.1
           echo "${ELAN_HOME}/bin" >> "$GITHUB_PATH"
           echo "ELAN_HOME=${ELAN_HOME}" >> "$GITHUB_ENV"
           if ! "${ELAN_HOME}/bin/lean" --version; then
@@ -1704,7 +1707,7 @@ jobs:
           ROCQ_TOOLCHAIN_CACHE_HIT: ${{ steps.rocq-toolchain-restore.outputs.cache-hit }}
         run: |
           opam repository add rocq-released https://rocq-prover.org/opam/released
-          opam install --yes 'rocq-core=9.3.0' 'rocq-stdlib=9.2.0' 'rocq-prover=meta.1'
+          opam install --yes 'rocq-core=9.3.1' 'rocq-stdlib=9.2.0' 'rocq-prover=meta.1'
           opam var bin >> "$GITHUB_PATH"
           opam exec -- rocq --version
           node scripts/ci-rocq-toolchain-cache.mjs --verify
@@ -1826,12 +1829,12 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@1.99.1
 
       - name: Install JavaScript dependencies
         run: npm ci --ignore-scripts
@@ -1901,7 +1904,7 @@ jobs:
   post-merge:
     name: Post-merge Report
     needs: [js, self-translation-report-validation]
-    if: ${{ !cancelled() && github.event_name == 'push' && needs.js.result == 'success' && (!(inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true') || needs.self-translation-report-validation.result == 'success') }}
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.js.result == 'success' && (!(inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true') || needs.self-translation-report-validation.result == 'success') }}
     continue-on-error: true
     permissions:
       contents: read
@@ -1919,7 +1922,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
@@ -1927,8 +1930,11 @@ jobs:
         run: npm ci --ignore-scripts
         working-directory: js
 
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@1.101.0
+
       - name: Materialize the verified Links Notation grammar
-        run: node js/scripts/external-grammar-cache.mjs --asset parity/grammars/links-notation-0.22.0.pegjs --materialize
+        run: node js/scripts/external-grammar-cache.mjs --asset parity/grammars/links-notation-0.22.0.pegjs --asset parity/grammars/links-notation-0.34.0.pegjs --materialize
 
       - name: Inspect the default-branch rules with the workflow token
         env:
@@ -1970,8 +1976,8 @@ jobs:
   acceptance:
     name: Full Requirements Aggregate
     needs: [changes, js, rust, grammar-bulk-pipeline, self-translation-report-validation, candidates, consumers, rml-workloads, formal-ai-workloads, javascript-suite-independent, runtime-parity, native-javascript, native-rust, native-translations, javascript-suite, rust-suite, delivery]
-    # GitHub reports a skipped job as a successful required check. This job
-    # always runs and fails itself when there are no candidates to evaluate.
+    # Keep the required check present. It verifies the previous run selection
+    # for placeholder-only updates and requires candidates on the full path.
     if: ${{ always() }}
     # actions: read lists the failed JavaScript jobs for the gate error.
     permissions:
@@ -1991,9 +1997,20 @@ jobs:
         env:
           CANDIDATES_RESULT: ${{ needs.candidates.result }}
           JAVASCRIPT_RESULT: ${{ needs.js.result }}
+          RUST_RESULT: ${{ needs.rust.result }}
+          GRAMMAR_RESULT: ${{ needs.grammar-bulk-pipeline.result }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          PREVIOUS_RUN: ${{ needs.changes.outputs.previous_verification_run }}
+          PREVIOUS_MERGE: ${{ needs.changes.outputs.previous_verification_merge }}
           REPORTS_RESULT: ${{ needs.self-translation-report-validation.result }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [ -n "$PREVIOUS_RUN" ] && [ -n "$PREVIOUS_MERGE" ] &&
+             [ "$CHANGES_RESULT:$JAVASCRIPT_RESULT:$RUST_RESULT:$GRAMMAR_RESULT:$CANDIDATES_RESULT" = success:skipped:skipped:skipped:skipped ]; then
+            printf 'Only the root `.gitkeep` changed. The previous [full CI run](%s/%s/actions/runs/%s) verified merge commit `%s` with the same base and all other tracked files. No tests ran for this update.\n' \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$PREVIOUS_RUN" "$PREVIOUS_MERGE" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           if [ "$JAVASCRIPT_RESULT" = failure ] || [ "$JAVASCRIPT_RESULT" = cancelled ] || [ "$REPORTS_RESULT" = failure ] || [ "$REPORTS_RESULT" = cancelled ]; then
             if failed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" --paginate \
               --jq '.jobs[] | select(.name | startswith("JavaScript / ")) | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | .name'); then
@@ -2009,29 +2026,35 @@ jobs:
           exit 1
 
       - uses: actions/checkout@v7
+        if: ${{ needs.changes.outputs.previous_verification_run == '' }}
         with:
           fetch-depth: 0
 
       - name: Setup Node.js
+        if: ${{ needs.changes.outputs.previous_verification_run == '' }}
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
       - name: Install JavaScript dependencies
+        if: ${{ needs.changes.outputs.previous_verification_run == '' }}
         run: npm ci --ignore-scripts
         working-directory: js
 
       - name: Provision the authenticated grammar input for manifest validation
-        run: node js/scripts/external-grammar-cache.mjs --asset parity/grammars/links-notation-0.22.0.pegjs --materialize
+        if: ${{ needs.changes.outputs.previous_verification_run == '' }}
+        run: >-
+          node js/scripts/external-grammar-cache.mjs
+          --asset parity/grammars/links-notation-0.22.0.pegjs
+          --asset parity/grammars/links-notation-0.34.0.pegjs --materialize
 
       - name: Identify admitted Rust physical profiles
         id: rust-physical-admission
         if: ${{ !cancelled() && (needs.rust.result != 'skipped' || needs.rust-suite.result != 'skipped') && (inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true') }}
         env:
           GH_TOKEN: ${{ github.token }}
-          META_LANGUAGE_CROSS_PLATFORM_CHECKS: ${{ (inputs.cross_platform_checks || vars.META_LANGUAGE_CROSS_PLATFORM_CHECKS == 'true') }}
         run: |
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" --paginate --slurp > "$RUNNER_TEMP/rust-physical-jobs.json"
           node js/scripts/rust-test-shards.mjs --admission "$RUNNER_TEMP/rust-physical-jobs.json"
@@ -2048,7 +2071,6 @@ jobs:
         env:
           RUST_WORKFLOW_RESULT: ${{ needs.rust.result }}
           RUST_EVIDENCE_RESULT: ${{ needs.rust-suite.result }}
-          META_LANGUAGE_CROSS_PLATFORM_CHECKS: ${{ (inputs.cross_platform_checks || vars.META_LANGUAGE_CROSS_PLATFORM_CHECKS == 'true') }}
           META_LANGUAGE_SHARD_EXPECTED_PROFILES: ${{ steps.rust-physical-admission.outputs.profiles }}
         run: |
           if [ -n "$META_LANGUAGE_SHARD_EXPECTED_PROFILES" ]; then
@@ -2057,11 +2079,8 @@ jobs:
           if [ "$RUST_WORKFLOW_RESULT" != skipped ]; then test "$RUST_WORKFLOW_RESULT" = success; fi
           if [ "$RUST_EVIDENCE_RESULT" != skipped ]; then test "$RUST_EVIDENCE_RESULT" = success; fi
 
-      - name: Report the active platform scope
-        if: ${{ !cancelled() && !(inputs.cross_platform_checks || vars.META_LANGUAGE_CROSS_PLATFORM_CHECKS == 'true') }}
-        run: echo 'Windows and macOS checks are paused. Consumer and native test matrices scheduled Linux only.' >> "$GITHUB_STEP_SUMMARY"
-
       - name: Validate atomic manifest and protected scope baseline
+        if: ${{ needs.changes.outputs.previous_verification_run == '' }}
         env:
           BASELINE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.event.release.target_commitish }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
@@ -2108,8 +2127,23 @@ jobs:
           echo "Automated translation and the full Issue #195 acceptance evaluation are paused." >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
 
+      - name: Verify Linux-only workflow scheduling
+        if: ${{ !cancelled() && needs.candidates.result == 'success' && !(inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jobs_api="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs"
+          jobs_file="$RUNNER_TEMP/workflow-platforms.json"
+          if ! gh api "$jobs_api?per_page=100" --paginate --slurp > "$jobs_file"; then
+            echo 'Retrying the Jobs API with smaller pages.'
+            if ! gh api "$jobs_api?per_page=30" --paginate --slurp > "$jobs_file"; then
+              node js/scripts/read-workflow-jobs.mjs "$jobs_api" > "$jobs_file"
+            fi
+          fi
+          node js/scripts/rust-test-shards.mjs --verify-workflow-platforms "$jobs_file"
+
       - name: Verify paused checkout for PR ${{ github.event.pull_request.number }} at ${{ github.event.pull_request.head.sha }} against ${{ github.event.pull_request.base.sha }}
-        if: ${{ success() && github.event_name == 'pull_request' && !(inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true') }}
+        if: ${{ success() && needs.changes.outputs.previous_verification_run == '' && github.event_name == 'pull_request' && !(inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true') }}
         env:
           PULL_REQUEST_HEAD: ${{ github.event.pull_request.head.sha }}
           PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}

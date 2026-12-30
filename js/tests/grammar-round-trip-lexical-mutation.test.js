@@ -3,7 +3,7 @@ import test from 'node:test';
 import { compileGrammar, Grammar, GrammarBuilder as G } from '../src/grammar.js';
 import { emitAntlr } from '../src/grammar-emitters/antlr.js';
 import { importAntlr } from '../src/grammar-importers/antlr.js';
-import { parseGrammarLinks, renderGrammarLinks } from '../src/grammar-links.js';
+import { parseGrammarLinks, renderFlatGrammarLinks, renderGrammarLinks } from '../src/grammar-links.js';
 import { mutateGrammarStartRule, GRAMMAR_ROUND_TRIP_MARKER, renderGrammarLexicalOwnerComparison } from '../src/grammar-round-trip.js';
 import { renameGrammarRule } from '../src/grammar-rename.js';
 
@@ -65,13 +65,13 @@ test('ANTLR owner comparison proves a public-binding bijection while preserving 
   const original = importAntlr(source);
   const renamed = renameGrammarRule(original, 'word', 'term').grammar;
   const reimported = importAntlr(source.replaceAll('word', 'term'));
-  const actual = renderGrammarLinks(renamed);
+  const actual = renderFlatGrammarLinks(renamed);
   assert.match(actual, /\(lexicalOwner word \(ref term\)\)/u);
   assert.match(actual, /\(lexicalObligation word action effect/u);
-  assert.notEqual(actual, renderGrammarLinks(reimported));
+  assert.notEqual(actual, renderFlatGrammarLinks(reimported));
   const expected = renderGrammarLexicalOwnerComparison(renamed);
   assert.equal(expected, renderGrammarLexicalOwnerComparison(reimported));
-  assert.equal(renderGrammarLinks(renamed), actual);
+  assert.equal(renderFlatGrammarLinks(renamed), actual);
   const change = (mutate) => {
     const copy = parseGrammarLinks(actual);
     mutate(copy.declarations.lexers[0].expression.items);

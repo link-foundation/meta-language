@@ -2,7 +2,8 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {Grammar} from '../src/grammar.js';
-import {renderGrammarLinks} from '../src/grammar-links.js';
+// This fixture pins the one-record-per-line representation.
+import {renderFlatGrammarLinks as renderGrammarLinks} from '../src/grammar-links.js';
 import {grammarAttributeOrderCases,grammarAttributeIntegerNameCases} from '../tests/support/grammar-attribute-order-cases.js';
 import {checkProjectData,writeProjectData} from './project-data.mjs';
 
@@ -18,9 +19,9 @@ export function generateGrammarAttributeOrderFixtures({check=false}={}) {
   const fixture={schemaVersion:1,source,sourceSha256:createHash('sha256').update(readFileSync(new URL(source,root))).digest('hex'),
     boundary:'Exact ordinary own-key ordering, overwrite positions and compact UTF-16 attribute rendering on authored grammar actions. This does not establish complete CST graph transport or native execution.',
     nativeOrdering:{id:'grammar-attribute-map-order',subject:'indexmap',comparison:{kind:'release',precision:3},
-      expectations:[{id:'indexmap-2.14.2-insertion-order',minimum:'2.14.2',maximum:'2.14.2',includeMinimum:true,includeMaximum:true,
+      expectations:['2.14.2','2.15.0'].map(version=>({id:`indexmap-${version}-insertion-order`,minimum:version,maximum:version,includeMinimum:true,includeMaximum:true,
         expected:'preserve insertion order when collecting attribute entries',
-        evidence:'IndexMap 2.14.2 documents insertion-ordered iteration. The shared grammar cases independently declare observable entry order; native execution remains a CI check. https://docs.rs/indexmap/2.14.2/indexmap/map/struct.IndexMap.html'}]},
+        evidence:`IndexMap ${version} documents insertion-ordered iteration. The shared grammar cases independently declare observable entry order; native execution remains a CI check. https://docs.rs/indexmap/${version}/indexmap/map/struct.IndexMap.html`}))},
     cases,integerNames:grammarAttributeIntegerNameCases()};
   for(const path of ['parity/fixtures/grammar-attribute-order.lino',
     'js/src/data/grammar-attribute-order-fixtures.lino','rust/src/data/grammar-attribute-order-fixtures.lino']){

@@ -2,37 +2,13 @@
 // Actual current names are extracted separately by the unchanged naming policy.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {readBootstrapStructuredDataLino} from '../../scripts/lib/structured-data-bootstrap.mjs';
-import {restoreVerificationPauseSource,verificationPauseSourceRevision} from '../../experiments/issue-245/verification-pause-history.mjs';
 import {verifyGitArtifactCertificate} from './git-object-certificate.mjs';
-
-export const verificationPauseNamingInventories = Object.freeze({
-  'B60 recursive default region source names': Object.freeze([
-    'js/tests/grammar-embedded-region-rules.test.js',
-  ]),
-  'B63 actual source names': Object.freeze([
-    'js/scripts/formal-ai-partition-bundles.mjs',
-    'js/scripts/formal-ai-workload-partitions.mjs',
-    'js/scripts/issue-195-formal-ai-workloads.mjs',
-    'js/tests/issue-195-evidence-formal-ai-partitions.test.js',
-    'js/tests/issue-195-formal-ai-partitions.test.js',
-  ]),
-  'B70 physical field source view names': Object.freeze([
-    'js/scripts/contributor-instruction-coverage.mjs',
-    'js/scripts/dependency-inventory.mjs',
-    'js/scripts/generate-contributor-instruction-coverage.mjs',
-    'js/scripts/rust-test-shards.mjs',
-    'js/tests/issue-195-evidence-contributor-instructions.test.js',
-    'js/tests/issue-195-evidence-formal-ai-partitions.test.js',
-    'js/tests/link-network-binary.test.js',
-    'js/tests/support/platform-test-deadline-history.js',
-    'js/tests/support/verification-concurrency-history.js',
-    'rust/tests/unit/ci-cd/workflow_release.rs',
-  ]),
-});
-
+import { mainNamingSources, ciIntegrationHistoryPath, ciIntegrationNamingSources, ciIntegrationParents, restoreCiIntegrationSource } from './ci-integration-source-history.mjs';
+import { dependencyWorkflowHistoryPath, dependencyWorkflowPredecessors, restoreDependencyWorkflowSource } from './dependency-workflow-source-history.mjs';
+import { nativeLintCaptureSources, nativeRepairNamingSources, restoreAutomatedTranslationPauseSource } from './automated-translation-pause-source-history.mjs';
 const policy={
   "schemaVersion": 1,
   "model": "own codebase baseline historical naming 1",
@@ -113,12 +89,9 @@ export function readOwnCodebaseHistoricalNamingPolicy(){
   assert.equal(new Set(additional.sources.map(row=>row.file+'@'+row.predecessor.revision)).size,additional.sources.length);
   for(const row of additional.sources){
     exactKeys(row,['file','predecessor','current']);exactKeys(row.predecessor,['revision','source','bytes','sha256','certificate']);
-    assert.match(row.file,/^(?:js\/src\/index\.d\.ts|(?:js\/(?:src|scripts|tests)|rust\/(?:src|tests\/unit)|experiments)\/[A-Za-z_0-9./-]+\.(?:js|mjs|rs))$/u);assert.equal(row.file.includes('..'),false);
-    assert.ok([
-      '6ffff3b2dc530a5f24c128dadf877f3fa106932b','8bc0ef9725388c7927acf1854870bf46f5e365be',
-      '231c6610fc93225fccb1682ab2943729e0c0e52e','ec9f4efb0e9ef936114e09823981352f6db13700',
-      '0deae514483822ffd2a42a4fa0f4c88744d0745d',
-    ].includes(row.predecessor.revision));
+    assert.match(row.file,/^(?:js\/(?:src|scripts|tests)|rust\/(?:src|tests\/unit)|experiments)\/[A-Za-z_0-9./-]+\.(?:js|mjs|d\.ts|rs)$/u);assert.equal(row.file.includes('..'),false);
+    assert.ok(['6ffff3b2dc530a5f24c128dadf877f3fa106932b','8bc0ef9725388c7927acf1854870bf46f5e365be',
+      '4080b367e949eacb56de967c2902219cff28abbc'].includes(row.predecessor.revision));
     exactKeys(row.current,['bytes','sha256']);assert.equal(typeof row.predecessor.source,'string');
     assert.deepEqual(pin(row.predecessor.source),{bytes:row.predecessor.bytes,sha256:row.predecessor.sha256});
     verifyGitArtifactCertificate(row.predecessor.certificate,Buffer.from(row.predecessor.source),{revision:row.predecessor.revision,path:row.file});
@@ -171,13 +144,24 @@ export function readOwnCodebaseHistoricalNamingSources(){
   return structuredClone(originalSnapshot.value);
 }
 
-/** Retain previous inventory names after authenticating their current modules. */
+// The inventory spans two source revisions. Accept only the complete
+// authenticated predecessor whose digest the original inventory selected.
+export function restoreNamingSource(checkout, file, expected) {
+  if (digest(checkout) === expected.sha256) return checkout;
+  for (const parent of ['naming', 'grammarSearch']) {
+    const source = restoreCiIntegrationSource(checkout, file, parent);
+    if (digest(source) === expected.sha256) return source;
+  }
+  return restoreAutomatedTranslationPauseSource(checkout, file);
+}
+
+/** Supplement only two original inventories after authenticating current modules. */
 export function extractOwnCodebaseHistoricalNames(root,inventories,history=readOwnCodebaseHistoricalNamingSources()){
   verifyOwnCodebaseHistoricalNamingSources(history);
   assert.deepEqual(pin(readFileSync(resolve(root,policy.driver.file))),policy.driver.current,'the entire naming driver has its reviewed additive source view');
   const names=[];
   for(const view of history.views){
-    assert.deepEqual(pin(readFileSync(resolve(root,view.file))),view.current,'unknown complete current source cannot acquire historical naming authority');
+    assert.deepEqual(pin(restoreDependencyWorkflowSource(readFileSync(resolve(root,view.file),'utf8'),view.file)),view.current,'unknown complete current source cannot acquire historical naming authority');
     const entries=inventories.filter(entry=>entry.inventory===view.inventory&&entry.files.length===1&&entry.files[0]===view.file);
     assert.equal(entries.length,1,'one unchanged actual historical inventory extractor');
     const entry=entries[0],found=[...new Set(entry.extract(view.predecessor.source,view.file))].map(name=>({name,record:entry.recordOf(name)}));
@@ -194,12 +178,12 @@ export function extractOwnCodebaseHistoricalNames(root,inventories,history=readO
     const entries=inventories.filter(entry=>entry.inventory===view.inventory&&entry.files.includes(view.file));
     if(entries.length===0)continue;
     assert.equal(entries.length,1,'the same actual extractor owns the additional historical names');
-    const checkout=readFileSync(resolve(root,view.file));
-    const retained=pin(checkout).sha256===source.current.sha256?checkout:restoreVerificationPauseSource(view.file,checkout);
-    assert.deepEqual(pin(retained),source.current,`the selected root retains every complete actual source byte for ${view.file}`);
+    const checkout=readFileSync(resolve(root,view.file),'utf8');
+    const previous=restoreNamingSource(checkout,view.file,source.current);
+    assert.deepEqual(pin(previous),source.current,'the selected root retains every complete actual source byte');
     const entry=entries[0],found=[...new Set(entry.extract(source.predecessor.source,view.file))]
       .map(name=>({name,record:entry.recordOf(name)}));
-    const current=new Set(entry.extract(checkout.toString('utf8'),view.file));
+    const current=new Set(entry.extract(readFileSync(resolve(root,view.file),'utf8'),view.file));
     for(const row of view.names){
       assert.ok(found.some(candidate=>candidate.name===row.name&&candidate.record===row.record),'an unchanged extractor must derive each original name and identity');
       assert.equal(current.has(row.name),false,'actual current names stay in the separate current inventory');
@@ -209,23 +193,100 @@ export function extractOwnCodebaseHistoricalNames(root,inventories,history=readO
         archive:'parity/naming/array-identity-historical-inventories.lino',boundary:additional.boundary}});
     }
   }
-  for (const [description, files] of Object.entries(verificationPauseNamingInventories)) {
-    for (const file of files) {
-      const inventory = description + ' for ' + file;
-      const entry = inventories.find(candidate => candidate.inventory === inventory && candidate.files.includes(file));
-      if (!entry) continue;
-      const current = readFileSync(resolve(root, file), 'utf8');
-      const previous = restoreVerificationPauseSource(file, current);
-      assert.notEqual(previous, current, `historical verification names require the complete reviewed source transition for ${file}`);
-      const currentNames = new Set(entry.extract(current, file));
-      for (const name of new Set(entry.extract(previous, file))) {
-        if (currentNames.has(name)) continue;
-        names.push({ inventory, file, name, record: entry.recordOf(name), sourceView: {
-          kind: 'complete certified historical source', revision: verificationPauseSourceRevision, path: file,
-          ...pin(previous), archive: 'experiments/issue-245/verification-pause-history.lino',
-          boundary: 'Historical definitions keep their original identities. The current inventory is checked separately.',
-        } });
-      }
+  for(const entry of inventories.filter(inventory=>inventory.inventory.startsWith('B70 physical field source view names for ')
+    ||inventory.inventory==='B61 actual lexical binding source names for js/tests/translation-frontend-rule-styles.test.js'
+    ||inventory.inventory==='B64 authenticated raw emission source names for experiments/original-link-complete-table-projection/raw-native-observations.mjs')){
+    for(const file of entry.files.filter(file=>Object.hasOwn(dependencyWorkflowPredecessors,file))){
+      const current=readFileSync(resolve(root,file),'utf8');
+      const predecessor=restoreDependencyWorkflowSource(current,file);
+      if(current===predecessor)continue;
+      const active=new Set(entry.extract(current,file));
+      const previous=[...new Set(entry.extract(predecessor,file))].filter(name=>!active.has(name));
+      const sourceView={kind:'complete certified historical source',revision:dependencyWorkflowPredecessors[file],path:file,
+        ...pin(predecessor),archive:dependencyWorkflowHistoryPath,
+        boundary:'Retain the original naming evidence for exact reviewed dependency source successors.'};
+      names.push(...previous.map(name=>({inventory:entry.inventory,file,name,record:entry.recordOf(name),sourceView:{...sourceView}})));
+    }
+  }
+  const baseline = 'ec9f4efb0e9ef936114e09823981352f6db13700';
+  const nativeInventories = {
+    'rust/src/translation/grammar_lexer_rules/part_4.rs': 'B59 parser token exclusion source names',
+    'rust/tests/unit/grammar_included_range_archive.rs': 'B69 included range archive names',
+    'rust/tests/unit/grammar_recursive_selection.rs': 'B63 actual source names',
+  };
+  for (const [file, revision, sourceInventory = 'B70 physical field source view names'] of [
+    ['js/scripts/contributor-instruction-coverage.mjs', baseline],
+    ['js/scripts/current-ci-repair-source-history.mjs', baseline],
+    ['js/scripts/generate-contributor-instruction-coverage.mjs', baseline],
+    ['js/scripts/generate-raw-oracle-contract-partitions.mjs', baseline],
+    ['js/scripts/grammar-test-partition-history.mjs', baseline],
+    ['js/scripts/own-codebase-baseline-naming-history.mjs', baseline],
+    ['js/scripts/own-codebase-test-registration-history.mjs', baseline],
+    ['js/scripts/raw-oracle-contract-partition-history.mjs', baseline],
+    ['js/scripts/rust-test-shards.mjs', baseline],
+    ['js/scripts/test-groups.mjs', baseline],
+    ['js/scripts/scheduling-source-history.mjs', '15745ffcd322c48bdd537ccb48a5f7c9deb96917'],
+    ['js/scripts/tooling-frozen-source-history.mjs', '269c48e497280025271ade3765f808b2f372d1b6'],
+    ['js/tests/cache-fresh-merge-dependencies.test.js', baseline],
+    ['js/tests/issue-195-evidence-contributor-instructions.test.js', baseline],
+    ['js/tests/issue-195-evidence-formal-ai-partitions.test.js', baseline],
+    ['js/tests/issue-195-evidence-node-dependency.test.js', baseline],
+    ['js/tests/issue-195-evidence-node-test-placement.test.js', baseline],
+    ['js/tests/issue-195-evidence-translation-partition-conservation.test.js', baseline],
+    ['js/tests/test-groups.test.js', baseline],
+    ['js/tests/grammar-embedded-region-rules.test.js', baseline, 'B60 recursive default region source names'],
+    ['js/scripts/formal-ai-partition-bundles.mjs', baseline, 'B63 actual source names'],
+    ['js/scripts/formal-ai-workload-partitions.mjs', baseline, 'B63 actual source names'],
+    ['js/scripts/issue-195-formal-ai-workloads.mjs', baseline, 'B63 actual source names'],
+    ['js/tests/issue-195-evidence-formal-ai-partitions.test.js', baseline, 'B63 actual source names'],
+    ['js/tests/issue-195-formal-ai-partitions.test.js', baseline, 'B63 actual source names'],
+    ['js/tests/link-network-binary.test.js', baseline],
+    ...[...nativeRepairNamingSources, ...nativeLintCaptureSources].map(file => [file, baseline, nativeInventories[file]]),
+    ['js/scripts/generate-modern-javascript-array-parity-fixtures.mjs', '8fd7c884ecf8467fd85b6fd8b7db465b0e9b0a18'],
+    ['js/tests/support/modern-javascript-array-parity.js', '8fd7c884ecf8467fd85b6fd8b7db465b0e9b0a18'],
+  ]) {
+    const inventory = sourceInventory + ' for ' + file;
+    const entry = inventories.find(candidate => candidate.inventory === inventory && candidate.files.includes(file));
+    const input = resolve(root, file);
+    if (!entry || !existsSync(input)) continue;
+    const current = readFileSync(input, 'utf8');
+    const previous = restoreAutomatedTranslationPauseSource(current, file, revision);
+    if (previous === current) continue;
+    const currentNames = new Set(entry.extract(current, file));
+    for (const name of new Set(entry.extract(previous, file))) {
+      if (currentNames.has(name)) continue;
+      names.push({ inventory, file, name, record: entry.recordOf(name), sourceView: {
+        kind: 'complete certified historical source', revision, path: file,
+        ...pin(previous), archive: 'parity/self-translation/automated-translation-pause-source-history.lino',
+        boundary: 'The pre-pause definition retains its own identity and the current inventory is checked separately.',
+      } });
+    }
+  }
+  const views = Object.entries(ciIntegrationNamingSources).map(([file, label]) => [file, label + ' for ' + file, 'dependencies']);
+  for (const file of mainNamingSources) {
+    for (const entry of inventories.filter(item => item.inventory.endsWith(' for ' + file) && item.recordOf)) {
+      views.push([file, entry.inventory, 'translationPause']);
+    }
+  }
+  for (const [file, inventory, parent] of views) {
+    const entry = inventories.find(candidate => candidate.inventory === inventory && candidate.files.includes(file));
+    const input = resolve(root, file);
+    if (!entry || !existsSync(input)) continue;
+    const current = readFileSync(input, 'utf8');
+    const previous = restoreCiIntegrationSource(current, file, parent);
+    if (previous === current) continue;
+    const retained = new Set([
+      ...entry.extract(current, file),
+      ...names.filter(row => row.file === file && row.inventory === inventory).map(row => row.name),
+    ]);
+    const sourceView = {
+      kind: 'complete certified historical source', revision: ciIntegrationParents[parent], path: file,
+      ...pin(previous), archive: ciIntegrationHistoryPath,
+      boundary: 'Keep the existing definition from the exact integration parent alongside current definitions.',
+    };
+    for (const name of new Set(entry.extract(previous, file))) {
+      if (retained.has(name)) continue;
+      names.push({ inventory, file, name, record: entry.recordOf(name), sourceView: { ...sourceView } });
     }
   }
   return names;

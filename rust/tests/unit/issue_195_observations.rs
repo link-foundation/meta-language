@@ -10,7 +10,8 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::{Mutex, OnceLock};
 
 use meta_language::structured_data_records::structured_data_record_to_lino;
@@ -110,6 +111,40 @@ pub fn record(observation: &Observation<'_>) {
         return;
     };
     let commit = std::env::var("ISSUE_195_COMMIT").expect("observation commit");
+    write_observation(Path::new(&path), &commit, observation);
+}
+
+/// Also retain selected observations in the regular native test job's artifacts.
+pub fn record_in_native_test_artifacts(observation: &Observation<'_>) {
+    static EXECUTED_COMMIT: OnceLock<String> = OnceLock::new();
+    if std::env::var_os("ISSUE_195_OBSERVATION_FILE").is_some() {
+        record(observation);
+        return;
+    }
+    if std::env::var("GITHUB_ACTIONS").as_deref() != Ok("true")
+        || std::env::var("META_LANGUAGE_SHARD_PROFILE").as_deref() != Ok("test")
+    {
+        return;
+    }
+    let workspace = PathBuf::from(std::env::var_os("GITHUB_WORKSPACE").expect("CI workspace"));
+    let commit = EXECUTED_COMMIT.get_or_init(|| {
+        let output = Command::new("git")
+            .args(["rev-parse", "HEAD"])
+            .current_dir(&workspace)
+            .output()
+            .expect("resolve the executed checkout");
+        assert!(output.status.success(), "resolve the executed checkout");
+        let commit = String::from_utf8(output.stdout).expect("Git commit is UTF-8");
+        let commit = commit.trim();
+        assert_eq!(std::env::var("GITHUB_SHA").as_deref(), Ok(commit));
+        commit.to_owned()
+    });
+    let directory = workspace.join("issue-195-artifacts/source-native-observations");
+    fs::create_dir_all(&directory).expect("create the native observations directory");
+    write_observation(&directory.join("link-structure.lino"), commit, observation);
+}
+
+fn write_observation(path: &Path, commit: &str, observation: &Observation<'_>) {
     let test_id =
         format!("{}-rust-{}", observation.requirement_id, observation.suffix).to_ascii_lowercase();
     let lines = {

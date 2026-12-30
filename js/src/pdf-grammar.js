@@ -32,25 +32,19 @@ import {
  * - Malformed input is kept in `ERROR` nodes, and absent delimiters,
  *   keywords, the header and the `%%EOF` marker as zero-width missing nodes.
  *
- * Offsets are string indices. A `/Length` is counted in UTF-8 bytes for
- * text input and in original bytes for a Latin-1 view of a binary file.
+ * Offsets are string indices; every delimiter is ASCII, and a `/Length` is
+ * counted in UTF-8 bytes, so the Rust port computes the same tree over UTF-8
+ * byte offsets.
  */
-export function parsePdfCst(text, binary = false) {
-  return new PdfGrammarParser(text, binary).file();
+export function parsePdfCst(text, byteString = false) {
+  return new PdfGrammarParser(text, byteString).file();
 }
 
+/** Runs the same operator grammar over decoded stream bytes. */
 export function parsePdfContentCst(text) {
   const parser = new PdfGrammarParser(text);
-  const tree = parser.contentStream(0, text.length);
-  return tree && fillExtras(tree, (start, end) => parser.lexGap(start, end));
-}
-
-function markInvalidSourceCharacters(tree, text) {
-  if (tree.field === 'data') return;
-  if (tree.children.length === 0 && text.slice(tree.start, tree.end).includes('\0')) {
-    tree.isError = true;
-  }
-  for (const child of tree.children) markInvalidSourceCharacters(child, text);
+  const content = parser.contentStream(0, text.length);
+  return content && fillExtras(content, (start, end) => parser.lexGap(start, end));
 }
 
 // Keywords of the COS file structure, kept as anonymous tokens.
@@ -73,9 +67,9 @@ const CONTENT_STREAM_KEYS = new Set([
 const HEADER = /^%PDF-[0-9]+\.[0-9]+$/u;
 
 class PdfGrammarParser {
-  constructor(text, binary = false) {
+  constructor(text, byteString = false) {
     this.text = text;
-    this.binary = binary;
+    this.byteString = byteString;
     this.position = 0;
     this.limit = text.length;
     this.content = false;
@@ -108,10 +102,9 @@ class PdfGrammarParser {
     }
     const last = children.at(-1);
     if (last.term !== 'end_of_file') children.push(missing('end_of_file', true, last.end));
-    const root = fillExtras(node('pdf_file', 0, this.text.length, children), (start, end) => this.lexGap(start, end));
-    if (this.text.includes('\0')) markInvalidSourceCharacters(root, this.text);
+    const root = node('pdf_file', 0, this.text.length, children);
     propagateErrors(root);
-    return root;
+    return fillExtras(root, (start, end) => this.lexGap(start, end));
   }
 
   // indirect_object = integer integer "obj" (object | stream)? "endobj"
@@ -175,13 +168,12 @@ class PdfGrammarParser {
   streamExtent(dictionary, dataStart) {
     const length = directLength(dictionary, this.text);
     if (length !== null) {
-      const binaryLength = dataStart + length;
-      const utf8Length = this.binary ? -1 : advanceUtf8(this.text, dataStart, length);
-      const ends = [utf8Length, binaryLength];
-      for (const end of ends) {
-        if (end < 0 || end > this.text.length) continue;
-        if (end === binaryLength && end !== utf8Length && !this.binary &&
-            /[^\x00-\xff]/u.test(this.text.slice(dataStart, end))) continue;
+      // Older callers also supply Unicode text with UTF-8 byte lengths. The
+      // binary string representation uses exactly one code unit per file byte.
+      const latinEnd = dataStart + length;
+      const utf8End = advanceUtf8(this.text, dataStart, length);
+      for (const end of this.byteString ? [latinEnd] : [utf8End, latinEnd]) {
+        if (end < 0 || end > this.limit) continue;
         let keyword = end;
         while (isWhite(this.char(keyword))) keyword += 1;
         if (this.atKeywordAt(keyword, 'endstream')) return [end, keyword];

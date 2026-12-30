@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { compileGrammar, parseGrammarLinks, renderGrammarLinks } from '../src/index.js';
+import { compileGrammar, parseGrammarLinks, renderFlatGrammarLinks } from '../src/index.js';
 import {
   NATIVE_GRAMMARS,
   buildNativeGrammarFixture,
@@ -43,7 +43,7 @@ function leaves(tree) {
 
 test('the native Scheme grammar is a canonical Links Notation grammar', (context) => {
   const grammar = parseGrammarLinks(links);
-  assert.equal(renderGrammarLinks(grammar), links);
+  assert.equal(renderFlatGrammarLinks(grammar), links);
   assert.equal(grammar.start, 'program');
   for (const rule of [
     'program', 'comment', 'directive', 'block_comment', 'boolean', 'number', 'character', 'string', 'escape_sequence',

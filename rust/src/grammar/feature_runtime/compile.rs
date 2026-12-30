@@ -380,6 +380,7 @@ impl<'a> Compiler<'a> {
                 name: Arc::from(form.text("name").unwrap_or_default()),
                 item: self.item(form, "item", owner)?,
             },
+            crate::grammar::pest_built_ins::INPUT_START_FORM => Expr::InputStart,
             "predicate" => {
                 let item = self.item(form, "item", owner)?;
                 let Some(condition) = form.operation("condition") else {
@@ -739,7 +740,6 @@ impl<'a> Compiler<'a> {
                 Condition::Expected(self.expectations[&key])
             }
             "next" => Condition::Next(self.operation_item(operation, owner)?),
-            "atStart" => Condition::AtStart,
             "atEnd" => Condition::AtEnd,
             "equal" => {
                 let (left, right) = pair(self)?;

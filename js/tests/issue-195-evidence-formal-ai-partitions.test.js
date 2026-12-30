@@ -1,4 +1,3 @@
-import {restoreVerificationPauseSource} from '../../experiments/issue-245/verification-pause-history.mjs';
 // Structural controls for the connected partition producer; no external
 // process, dependency installation or native workload runs in these tests.
 import assert from 'node:assert/strict';
@@ -6,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parseWorkflow } from '../../scripts/check-cache-policy.mjs';
+import { restoreAutomatedTranslationPauseSource } from '../scripts/automated-translation-pause-source-history.mjs';
 
 const read = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
 const needs = (job) => (/^    needs: (.+)$/mu.exec(job?.header ?? '')?.[1] ?? '').replace(/[\[\]]/gu, '').split(',').map((value) => value.trim()).filter(Boolean);
@@ -61,7 +61,7 @@ function partitionWorkflowProblems(workflow, runner, transport) {
   requireValue(transport.includes('readFormalAiNativeInventory(state.nativeInventory, fixture)') &&
     transport.includes('formalAiWorkloadPartitionCommands(state.inventory, partition)'), 'actual full lists control exact execution');
   requireValue(transport.includes('mergeFormalAiWorkloadPartitions(parts, fixture, expected)') &&
-    transport.includes('formalAiPartitionExpectations({ root, tarball, crate, fixture, environment, producerResult'), 'the merger builds its own expected context rather than trusting envelopes');
+    transport.includes('formalAiPartitionExpectations({ root, tarball, crate, fixture, environment, producerResult })'), 'the merger builds its own expected context rather than trusting envelopes');
   requireValue(!/spawn|execFile|node:child_process/u.test(transport), 'bundle transport/merge cannot run native processes');
   return problems;
 }
@@ -91,7 +91,7 @@ test('Formal AI workflow refuses lost producers mixed artifacts overwritten scop
 
 test('Formal AI partition adoption preserves every byte of the existing complete report validator', () => {
   const file = 'js/scripts/issue-195-formal-ai-workloads.mjs';
-  const source = Buffer.from(restoreVerificationPauseSource(file, read(file)));
+  const source = Buffer.from(restoreAutomatedTranslationPauseSource(read(file), file));
   // Exact original source bytes read before this additive export was drafted.
   // This also protects all original private grounding/coverage/probe checks.
   assert.equal(createHash('sha256').update(source.subarray(0, 12317)).digest('hex'),

@@ -3,6 +3,8 @@
 // to the Rust `emit_lark` for the same grammar.
 
 import { importLark } from '../grammar-importers/lark.js';
+import { larkRegularExpressionSource } from '../grammar-importers/lark-regular-expression.js';
+import { renderLinksExpression } from '../grammar-links.js';
 import { codePoint, decorateEmitted, emitReport, finishLines, unsupportedError } from './common.js';
 import {
   NamePlan,
@@ -194,19 +196,7 @@ class LarkEmitter {
         return renderClassText(false, [{ kind: 'range', start, end }]);
       }
       case 'charClass':
-        if (expression.items?.some((item) => item.kind === 'category')) {
-          return ['/' + regexTokenText(expression) + '/', Precedence.ATOM];
-        }
         return this.renderClass(Boolean(expression.negated), classItems(FORMAT, expression));
-      case 'token': {
-        const terminal = '/' + regexTokenText(expression.item) + '/';
-        try {
-          importLark('start: ' + terminal);
-        } catch {
-          throw unsupportedError(FORMAT, 'token without a portable Lark regex');
-        }
-        return [terminal, Precedence.ATOM];
-      }
       case 'any':
         this.note('emitted any character as a regex character class');
         return renderClassText(false, [ANY_CHAR_RANGE]);
@@ -237,6 +227,11 @@ class LarkEmitter {
         return ['', Precedence.SEQUENCE];
       case 'capture':
         return this.renderCapture(expression.label ?? null, expression.item);
+      case 'token': {
+        const source = larkRegularExpressionSource(expression);
+        if (source !== null) return this.renderImportedRegex(source, expression);
+        throw unsupportedError(FORMAT, expression.kind);
+      }
       default:
         throw unsupportedError(FORMAT, expression.kind);
     }
@@ -290,8 +285,8 @@ class LarkEmitter {
 
   renderRegex(pattern) {
     if (pattern === '') {
-      this.note('emitted an empty regex as /(?:)/');
-      return ['/(?:)/', Precedence.ATOM];
+      this.note('emitted an empty regex as an empty alternative');
+      return ['', Precedence.SEQUENCE];
     }
     const body = delimitRegex(pattern);
     if (body !== pattern) this.note(`escaped regex /${pattern}/ as /${body}/`);
@@ -304,6 +299,19 @@ class LarkEmitter {
       this.note(`regex /${body}/ re-imports as a character class`);
     }
     return [`/${body}/`, Precedence.ATOM];
+  }
+
+  renderImportedRegex(source, expression) {
+    try {
+      const probe = importLark(`probe: ${source}\n`);
+      if (probe.rules.size === 1
+        && renderLinksExpression(probe.startRule().expression) === renderLinksExpression(expression)) {
+        return [source, Precedence.ATOM];
+      }
+    } catch {
+      // Unrecognized or stale source provenance cannot stand in for the current tree.
+    }
+    throw unsupportedError(FORMAT, 'regex source does not describe the current terminal');
   }
 
   renderClass(negated, items) {
@@ -392,52 +400,6 @@ function regexLiteralText(value) {
   return output;
 }
 
-function regexTokenText(expression) {
-  switch (expression.kind) {
-    case 'literal':
-      return regexLiteralText(expression.value);
-    case 'seq':
-      return expression.items.map(regexTokenText).join('');
-    case 'charClass': {
-      const items = classItems(FORMAT, expression);
-      if (items.length === 0) throw unsupportedError(FORMAT, 'character class without a portable Lark regex');
-      if (items.length === 1 && items[0].kind === 'category' && items[0].value === 'Nd') {
-        return expression.negated ? '\\D' : '\\d';
-      }
-      let text = '';
-      for (let index = 0; index < items.length; index += 1) {
-        const item = items[index];
-        if (item.kind === 'range' && codePoint(item.start) <= codePoint(item.end)) {
-          text += classChar(item.start) + '-' + classChar(item.end);
-        } else if (item.kind === 'char') {
-          text += classChar(item.value);
-        } else if (item.kind === 'category' && item.value === 'Nd') {
-          text += '\\d';
-        } else if (item.kind === 'category' && item.value === 'L'
-          && items[index + 1]?.kind === 'category' && items[index + 1].value === 'N'
-          && items[index + 2]?.kind === 'char' && items[index + 2].value === '_') {
-          text += '\\w';
-          index += 2;
-          if (items.length === 3 && expression.negated) return '\\W';
-        } else {
-          throw unsupportedError(FORMAT, 'character class without a portable Lark regex');
-        }
-      }
-      return (expression.negated ? '[^' : '[') + text + ']';
-    }
-    case 'repeat0': case 'repeat1': case 'optional': {
-      const { item } = expression;
-      if (item.kind === 'charClass' || (item.kind === 'literal' && Array.from(item.value).length === 1)) {
-        return regexTokenText(item) + { repeat0: '*', repeat1: '+', optional: '?' }[expression.kind];
-      }
-      break;
-    }
-    default:
-      break;
-  }
-  throw unsupportedError(FORMAT, 'token without a portable Lark regex');
-}
-
 /** Renders a regex character class terminal. */
 function renderClassText(negated, items) {
   let output = negated ? '/[^' : '/[';
@@ -453,17 +415,19 @@ function classChar(character) {
 }
 
 /**
- * Escapes line breaks, tabs, controls, and whitespace other than space.
+ * Escapes line breaks, tabs, controls, whitespace other than space, and
+ * characters outside the Basic Multilingual Plane.
  */
 function plainChar(character) {
   if (character === '\n') return '\\n';
   if (character === '\r') return '\\r';
   if (character === '\t') return '\\t';
   const code = codePoint(character);
-  if (isControl(character) || (isWhitespace(character) && character !== ' ')) {
+  if (isControl(character) || (isWhitespace(character) && character !== ' ') || code > 0xffff) {
     const hex = code.toString(16).toUpperCase();
     if (code <= 0xff) return `\\x${hex.padStart(2, '0')}`;
-    return `\\u${hex.padStart(4, '0')}`;
+    if (code <= 0xffff) return `\\u${hex.padStart(4, '0')}`;
+    return `\\U${hex.padStart(8, '0')}`;
   }
   return character;
 }

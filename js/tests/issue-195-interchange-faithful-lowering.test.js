@@ -28,7 +28,7 @@ import {
   parseGrammarLinks,
   parseLoweringMetadata,
   reconstructGrammar,
-  renderGrammarLinks,
+  renderFlatGrammarLinks,
   renderLinksExpression,
   renderLoweringMetadata,
 } from '../src/index.js';
@@ -71,23 +71,14 @@ test('issue 195 grammars lower into an executable grammar in every less expressi
     assert.deepEqual(entry.targets.map(({ format }) => format), GRAMMAR_LOWERING_FORMATS, entry.id);
   }
   for (const { entry, grammar, target, label } of targets()) {
-    assert.equal(renderGrammarLinks(grammar), entry.links, label);
+    assert.equal(renderFlatGrammarLinks(grammar), entry.links, label);
     const lowering = lowerGrammar(grammar, target.format);
     assert.equal(lowering.status, target.status, label);
-    // The Lark decoder also has to work with LLGuidance, which reads the
-    // supplementary endpoint as a literal scalar.
-    const executable = label === 'lookahead:lowering lark'
-      ? target.executable.replace('lowered3: /[\\x00-\\U0010FFFF]/', 'lowered3: /[\\x00-\u{10FFFF}]/')
-      : target.executable;
-    assert.equal(lowering.executable, executable, label);
+    assert.equal(lowering.executable, target.executable, label);
     assert.equal(lowering.metadata, target.metadata, label);
     assert.deepEqual(lowering.report.lossy, [], label);
     // The target's own importer reads the executable back as the lowered grammar.
-    const importTarget = grammarImporter(target.format);
-    const imported = importTarget(lowering.executable);
-    if (executable !== target.executable) {
-      assert.equal(renderGrammarLinks(imported), renderGrammarLinks(importTarget(target.executable)), label);
-    }
+    const imported = grammarImporter(target.format)(target.executable);
     assert.deepEqual(imported.ruleNames(), lowering.grammar.ruleNames(), label);
     assert.equal(imported.startRule()?.name, lowering.grammar.startRule().name, label);
     if (target.status === 'exact') {
@@ -140,7 +131,7 @@ test('issue 195 lowering metadata explicitly reconstructs the original grammar',
     // (executable plus metadata) reconstructs every one of them.
     if (metadata.steps.length > 0) assert.notDeepEqual(droppedGrammarFeatures(grammar, executable), [], label);
     const reconstructed = reconstructGrammar(target.executable, target.metadata);
-    assert.equal(renderGrammarLinks(reconstructed), target.reconstructed, label);
+    assert.equal(renderFlatGrammarLinks(reconstructed), target.reconstructed, label);
     assert.deepEqual(droppedGrammarFeatures(grammar, reconstructed), [], label);
     assert.deepEqual(droppedGrammarFeatures(grammar, parseGrammarLinks(target.reconstructed)), [], label);
     if (target.status === 'exact') {

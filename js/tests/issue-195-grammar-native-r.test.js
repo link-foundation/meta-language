@@ -2,7 +2,7 @@ import { readProjectData, resolveProjectDataPath } from '../scripts/project-data
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { LinkNetwork, compileGrammar, parseGrammarLinks, renderGrammarLinks, renderSyntaxTree } from '../src/index.js';
+import { LinkNetwork, compileGrammar, parseGrammarLinks, renderFlatGrammarLinks, renderSyntaxTree } from '../src/index.js';
 import { R_SCANNERS } from '../experiments/build-r-scanner.mjs';
 import { scannerFamilies } from '../scripts/scanner-families.mjs';
 import { NATIVE_GRAMMARS, buildNativeGrammarCorpusSources, buildNativeGrammarFixture, fixturePath, renderFixture } from '../scripts/generate-native-grammar-fixtures.mjs';
@@ -44,7 +44,7 @@ test('native R and r use the ordinary catalog parser', (context) => {
 });
 
 test('native R grammar and scanners are canonical generated Links Notation', (context) => {
-  assert.equal(renderGrammarLinks(parseGrammarLinks(listing)), listing);
+  assert.equal(renderFlatGrammarLinks(parseGrammarLinks(listing)), listing);
   assert.equal(scannerFamilies(R_SCANNERS), read('parity/grammars/scanners/r.lino'));
   assert.deepEqual(fixture, buildNativeGrammarFixture(entry));
   observe(['nativeRGrammarIsCanonicalLinks'], context.name);

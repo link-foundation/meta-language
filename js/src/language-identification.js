@@ -3,12 +3,13 @@
 // `language-trigrams.js` data, counted in Unicode scalar values so both
 // runtimes reach the same verdict for the same text.
 import { LANGUAGE_TRIGRAMS } from './language-trigrams.js';
-import { minimumLanguageLead, trigramConfidence } from './language-identification-confidence.js';
 
 const MAX_LENGTH = 2048;
 const MAX_DIFFERENCE = 300;
-const MINIMUM_LETTERS = 3;
-const DEFAULT_CONFIDENCE = 0.06;
+const DEFAULT_THRESHOLD = 0.1;
+const MINIMUM_CONFIDENCE_GAP = 0.02;
+const LETTER = /\p{L}/u;
+const MARK = /\p{M}/u;
 
 const SCRIPTS = LANGUAGE_TRIGRAMS.scripts;
 const MODELS = new Map(
@@ -21,9 +22,7 @@ const MODELS = new Map(
   ]),
 );
 const LANGUAGES = new Map(Object.entries(LANGUAGE_TRIGRAMS.languages));
-const CYRILLIC_LANGUAGES = new Map(Object.entries(LANGUAGE_TRIGRAMS.cyrillicLanguages));
-const CYRILLIC_ALPHABETS = new Map(Object.entries(LANGUAGE_TRIGRAMS.cyrillicAlphabets)
-  .map(([code, letters]) => [code, new Set(letters)]));
+const CYRILLIC_CATALOG_ALPHABET = new Set(LANGUAGE_TRIGRAMS.cyrillicCatalogAlphabet);
 
 // ECMAScript `\s`, spelled out so Rust can match it exactly.
 const WHITESPACE = new Set([
@@ -35,98 +34,106 @@ const WHITESPACE = new Set([
 /** Engine term recorded on identification annotations. */
 export const LANGUAGE_IDENTIFIER_TERM = 'identifier:trigram';
 
-/** Ranks language evidence globally and within each continuous script span. */
-export function rankLanguageIdentification(text, { minimumConfidence = DEFAULT_CONFIDENCE } = {}) {
-  if (typeof minimumConfidence !== 'number' || !(minimumConfidence >= 0 && minimumConfidence <= 1)) {
-    throw new RangeError('minimumConfidence must be between zero and one');
+/**
+ * Ranks catalog languages for the text and for each script run. A verdict below
+ * the inclusive threshold is `null`, and its candidates remain visible.
+ * The sample covers the first 2,048 Unicode scalar values.
+ */
+export function identifyLanguage(text, { threshold = DEFAULT_THRESHOLD } = {}) {
+  if (!Number.isFinite(threshold) || threshold < 0 || threshold > 1) {
+    throw new RangeError('Language identification threshold must be between 0 and 1');
   }
 
-  const spans = [];
-  const evidence = new Map();
+  const totals = new Map();
   let letterCount = 0;
-  let byteOffset = 0;
-  let examinedCharacters = 0;
-  let run;
-  for (const character of text) {
-    if (examinedCharacters >= MAX_LENGTH) break;
-    examinedCharacters += 1;
-    const start = byteOffset;
-    const codePoint = character.codePointAt(0);
-    byteOffset += codePoint <= 0x7f ? 1 : codePoint <= 0x7ff ? 2 : codePoint <= 0xffff ? 3 : 4;
-    const script = SCRIPTS.find(({ ranges }) => inRanges(codePoint, ranges))?.name;
-    if (script === undefined) {
-      if (run && run.characters.at(-1) !== ' ') run.characters.push(' ');
-      continue;
-    }
-    if (run?.script !== script) {
-      if (run) record(run);
-      run = { script, start, end: byteOffset, characters: [], letters: 0 };
-    }
-    run.characters.push(character);
-    run.end = byteOffset;
-    run.letters += 1;
-  }
-  if (run) record(run);
-
-  const candidates = rankCandidates([...evidence].map(([language, score]) => ({
-    language, confidence: score / letterCount,
-  })));
-  return { language: selectLanguage(candidates, minimumConfidence), candidates, spans };
-
-  function record({ script, start, end, characters, letters }) {
-    if (characters.at(-1) === ' ') characters.pop();
-    const candidates = rankScript(script, characters, letters);
+  const spans = scriptRuns(text).map((run) => {
+    const candidates = rankRun(run.script, text.slice(run.index, run.limit), run.letterCount);
+    letterCount += run.letterCount;
     for (const { language, confidence } of candidates) {
-      evidence.set(language, (evidence.get(language) ?? 0) + confidence * letters);
+      totals.set(language, (totals.get(language) ?? 0) + confidence * run.letterCount);
     }
-    letterCount += letters;
-    spans.push({ script, start, end, language: selectLanguage(candidates, minimumConfidence), candidates });
+    return { start: run.start, end: run.end, language: selectLanguage(candidates, threshold), candidates };
+  });
+  if (spans.length === 1) {
+    const { language, candidates } = spans[0];
+    return { language, candidates, spans };
   }
+  const candidates = [...totals].map(([language, total]) => ({ language, confidence: total / letterCount }));
+  candidates.sort((left, right) => right.confidence - left.confidence);
+  return { language: selectLanguage(candidates, threshold), candidates, spans };
 }
 
-function rankCandidates(candidates) {
-  return candidates.sort((left, right) => right.confidence - left.confidence);
+function selectLanguage(candidates, threshold) {
+  const [best, second] = candidates;
+  if (!best || best.confidence < threshold) return null;
+  if (second && best.confidence - second.confidence < MINIMUM_CONFIDENCE_GAP) return null;
+  return best.language;
 }
 
-function selectLanguage(candidates, minimumConfidence) {
-  const [first, second] = candidates;
-  if (!first || first.confidence < minimumConfidence) return null;
-  if (second && !minimumLanguageLead(first.confidence, second.confidence)) return null;
-  return first.language;
+function scriptRuns(text) {
+  const runs = [];
+  let run;
+  let index = 0;
+  let byteOffset = 0;
+  let attached = false;
+  let count = 0;
+  for (const character of text) {
+    if (count === MAX_LENGTH) break;
+    count += 1;
+    const codePoint = character.codePointAt(0);
+    const byteLength = codePoint < 0x80 ? 1 : codePoint < 0x800 ? 2 : codePoint < 0x10000 ? 3 : 4;
+    const nextIndex = index + character.length;
+    const nextOffset = byteOffset + byteLength;
+    if (LETTER.test(character)) {
+      const script = SCRIPTS.find(({ ranges }) => inRanges(codePoint, ranges))?.name;
+      if (!run || run.script !== script) {
+        run = { script, start: byteOffset, end: nextOffset, index, limit: nextIndex, letterCount: 0 };
+        runs.push(run);
+      }
+      run.letterCount += 1;
+      attached = true;
+    } else {
+      attached = attached && MARK.test(character);
+    }
+    if (attached) {
+      run.end = nextOffset;
+      run.limit = nextIndex;
+    }
+    index = nextIndex;
+    byteOffset = nextOffset;
+  }
+  return runs;
 }
 
-function rankScript(script, characters, letters) {
-  if (letters < MINIMUM_LETTERS) return [];
+function rankRun(script, text, letterCount) {
   const models = MODELS.get(script);
   if (models === undefined) {
     const language = LANGUAGES.get(script);
     return language ? [{ language, confidence: 1 }] : [];
   }
+  if (letterCount < 3 || models.length === 0) return [];
+
+  const characters = [...text.normalize('NFC')];
+  if (script === 'Cyrillic' && characters.some((character) =>
+    LETTER.test(character) && !CYRILLIC_CATALOG_ALPHABET.has(character.toLowerCase())
+  )) return [];
 
   const trigrams = trigramCounts(characters);
-  const maximumDistance = trigrams.length * MAX_DIFFERENCE;
-  if (maximumDistance === 0) return [];
-  const cyrillicLetters = script === 'Cyrillic'
-    ? [...new Set(cleanCharacters(characters).filter((character) => character !== ' '))]
-    : [];
-  const candidates = [];
-  for (const [code, model] of models) {
-    const alphabet = CYRILLIC_ALPHABETS.get(code);
-    if (alphabet && cyrillicLetters.some((character) => !alphabet.has(character))) continue;
-    const distance = trigramDistance(trigrams, model);
-    if (distance < maximumDistance) {
-      candidates.push({ language: LANGUAGES.get(code) ?? CYRILLIC_LANGUAGES.get(code),
-        confidence: trigramConfidence(distance, maximumDistance, letters) });
-    }
-  }
-  return rankCandidates(candidates);
+  const maximum = trigrams.length * MAX_DIFFERENCE;
+  const ranked = models.map(([code, model]) => ({
+    language: LANGUAGES.get(code),
+    distance: trigramDistance(trigrams, model),
+  }));
+  ranked.sort((left, right) => left.distance - right.distance);
+  // Competing Cyrillic models can reject a Russian verdict, including ties.
+  if (ranked.some(({ language, distance }) => !language && distance === ranked[0].distance)) return [];
+  return ranked
+    .filter(({ language, distance }) => language && distance < maximum)
+    .map(({ language, distance }) => ({ language, confidence: (maximum - distance) / maximum }));
 }
 
-/**
- * Returns the canonical name of the supported natural language the text is
- * written in, or `undefined` when the text carries no usable evidence.
- */
-export function identifyLanguage(text) {
+/** Returns the catalog verdict used by existing parse annotations. */
+export function identifyCatalogLanguage(text) {
   const characters = [...text].slice(0, MAX_LENGTH);
   if (characters.length === 0) return undefined;
 

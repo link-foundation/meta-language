@@ -703,6 +703,5 @@ impl super::Binder<'_, '_> {
     }
 }
 
-#[cfg(test)]
-#[path = "../../../tests/unit/owned_recursive_emission_target.rs"]
-mod tests;
+#[path = "../../../tests/unit/self_translation_recursive_declaration_groups/ownership_metadata.rs"]
+mod ownership_metadata;

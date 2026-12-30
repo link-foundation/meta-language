@@ -16,7 +16,7 @@ use meta_language::{
     GrammarLoweringOptions, GrammarLoweringStatus, GrammarLoweringStep, GrammarParser,
     check_grammar_lowering, dropped_grammar_features, grammar_emitter, grammar_importer,
     lower_grammar, parse_grammar_links, parse_lowering_metadata, reconstruct_grammar,
-    render_grammar_links, render_links_expression, render_lowering_metadata,
+    render_flat_grammar_links, render_links_expression, render_lowering_metadata,
 };
 use serde_json::Value;
 
@@ -80,7 +80,7 @@ fn targets() -> Vec<Case> {
     let mut targets = Vec::new();
     for entry in lowering_entries() {
         let grammar = parse_grammar_links(text(&entry, "links")).expect("fixture links parse");
-        assert_eq!(render_grammar_links(&grammar), text(&entry, "links"));
+        assert_eq!(render_flat_grammar_links(&grammar), text(&entry, "links"));
         for target in entry["targets"].as_array().expect("targets") {
             targets.push(Case {
                 label: format!("{} {}", text(&entry, "id"), text(target, "format")),
@@ -148,30 +148,12 @@ fn issue_195_grammars_lower_into_an_executable_grammar_in_every_less_expressive_
         let lowering = lower_grammar(grammar, format, &GrammarLoweringOptions::default())
             .unwrap_or_else(|error| panic!("{label} lowers: {error}"));
         assert_eq!(lowering.status.as_str(), text(target, "status"), "{label}");
-        let original = text(target, "executable");
-        // LLGuidance reads a supplementary range endpoint as a literal scalar.
-        let executable = if label == "lookahead:lowering lark" {
-            original.replace(
-                r"lowered3: /[\x00-\U0010FFFF]/",
-                "lowered3: /[\\x00-\u{10FFFF}]/",
-            )
-        } else {
-            original.to_owned()
-        };
-        assert_eq!(lowering.executable, executable, "{label}");
+        assert_eq!(lowering.executable, text(target, "executable"), "{label}");
         assert_eq!(lowering.metadata, text(target, "metadata"), "{label}");
         assert_eq!(lowering.report.lossy, Vec::<String>::new(), "{label}");
         // The target's own importer reads the executable back as the lowered grammar.
         let import = grammar_importer(format).expect("importer");
-        let imported = import(&lowering.executable).expect("executable imports");
-        if executable != original {
-            let prior = import(original).expect("historical executable imports");
-            assert_eq!(
-                render_grammar_links(&imported),
-                render_grammar_links(&prior),
-                "{label}"
-            );
-        }
+        let imported = import(text(target, "executable")).expect("executable imports");
         assert_eq!(
             imported.rule_names(),
             lowering.grammar.rule_names(),
@@ -307,7 +289,7 @@ fn issue_195_lowering_metadata_explicitly_reconstructs_the_original_grammar() {
         let reconstructed =
             reconstruct_grammar(text(target, "executable"), source, None).expect("reconstructs");
         assert_eq!(
-            render_grammar_links(&reconstructed),
+            render_flat_grammar_links(&reconstructed),
             text(target, "reconstructed"),
             "{label}"
         );

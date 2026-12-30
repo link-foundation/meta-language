@@ -89,8 +89,43 @@ export function percentDecodeLinksText(value) {
   }
 }
 
-/** Renders the native links form of `grammar`, one link per line. */
-export function renderGrammarLinks(grammar) {
+// Encoded words never contain parentheses or spaces. Only a trailing run of
+// child links can move below the line without moving past a later word.
+function appendNestedRecord(lines, record, indent) {
+  const body = record.slice(1, -1);
+  const children = [];
+  let end = body.length;
+  while (body[end - 1] === ')') {
+    let start = end;
+    let depth = 0;
+    do {
+      const character = body[--start];
+      if (character === ')') depth++;
+      if (character === '(') depth--;
+    } while (depth > 0 && start > 0);
+    if (start === 0) break;
+    children.push(body.slice(start, end));
+    end = start - 1;
+  }
+  // Keep singleton links such as (operations) distinct from bare words.
+  lines.push(indent + (body.includes(' ') ? body.slice(0, end) : record));
+  for (const child of children.reverse()) appendNestedRecord(lines, child, indent + '  ');
+}
+
+/** Renders an indented Links document, or legacy records with { flat: true }. */
+export function renderGrammarLinks(grammar, { flat = false } = {}) {
+  if (flat) return renderFlatGrammarLinks(grammar);
+  const lines = ['grammar-document:'];
+  for (const record of grammarRecords(grammar)) appendNestedRecord(lines, record, '  ');
+  return lines.join('\n') + '\n';
+}
+
+/** Renders the legacy grammar records, one link per line. */
+export function renderFlatGrammarLinks(grammar) {
+  return grammarRecords(grammar).join('\n') + '\n';
+}
+
+function grammarRecords(grammar) {
   const header = ['grammar'];
   if (grammar.sourceFormat) header.push(`(format ${grammar.sourceFormat})`);
   const start = grammar.startRule();
@@ -104,7 +139,7 @@ export function renderGrammarLinks(grammar) {
     lines.push(`(kind ${percentEncodeLinksText(kind.name)} ${renderSourceNames(kind.sourceNames)})`);
   }
   for (const rule of grammar.rules.values()) lines.push(renderRuleLink(grammar, rule));
-  return lines.map((line) => `${line}\n`).join('');
+  return lines;
 }
 
 const LINKS_CODEC = linksCodec((expression) => renderLinksExpression(expression), percentEncodeLinksText);
@@ -436,6 +471,9 @@ export function parseGrammarLinks(source) {
     statements = new Parser({ comments: false }).parse(source);
   } catch (error) {
     throw linksError(error.message);
+  }
+  if (statements.length === 1 && statements[0].id === 'grammar-document') {
+    statements = statements[0].values;
   }
   if (statements.length === 0) throw linksError('the links define no grammar');
   const [headerHead, headerArgs] = parts(statements[0]);

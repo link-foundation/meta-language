@@ -1,3 +1,4 @@
+import { extractNaturalLanguageValues } from './natural-language-values.js';
 import {
   ByteRange,
   LinkFlags,
@@ -6,39 +7,15 @@ import {
   Point,
   SourceSpan,
 } from './primitives.js';
-import { seedStatehoodWorkedExample } from './concept-ontology.js';
-import { LANGUAGE_IDENTIFIER_TERM, identifyLanguage } from './language-identification.js';
-import { analyzeMorphology } from './morphology.js';
-import { naturalLanguageValues } from './natural-language-values.js';
+import { STATEHOOD_PROPOSITION_SYNTAX, seedStatehoodWorkedExample } from './concept-ontology.js';
+import { LANGUAGE_IDENTIFIER_TERM, identifyCatalogLanguage } from './language-identification.js';
+import { canonicalNaturalLanguage } from './natural-language-catalog.js';
+import { analyzeMorphology, morphologyTokens } from './natural-language-morphology.js';
 import { BIDI_RANGES } from './unicode-bidi-classes.js';
 
-const encoder = new TextEncoder();
+export { canonicalNaturalLanguage } from './natural-language-catalog.js';
 
-const CANONICAL_NATURAL_LANGUAGES = new Map([
-  ['english', 'English'],
-  ['en', 'English'],
-  ['mandarin', 'Mandarin Chinese'],
-  ['mandarin chinese', 'Mandarin Chinese'],
-  ['chinese', 'Mandarin Chinese'],
-  ['zh', 'Mandarin Chinese'],
-  ['hindi', 'Hindi'],
-  ['hi', 'Hindi'],
-  ['spanish', 'Spanish'],
-  ['es', 'Spanish'],
-  ['arabic', 'Modern Standard Arabic'],
-  ['modern standard arabic', 'Modern Standard Arabic'],
-  ['ar', 'Modern Standard Arabic'],
-  ['french', 'French'],
-  ['fr', 'French'],
-  ['bengali', 'Bengali'],
-  ['bn', 'Bengali'],
-  ['portuguese', 'Portuguese'],
-  ['pt', 'Portuguese'],
-  ['russian', 'Russian'],
-  ['ru', 'Russian'],
-  ['urdu', 'Urdu'],
-  ['ur', 'Urdu'],
-]);
+const encoder = new TextEncoder();
 
 // BCP 47 locales handed to Intl.Segmenter so dictionary-based word breaking
 // applies where the language needs it (Mandarin has no spaces between words).
@@ -145,11 +122,6 @@ const LEXICON = [
 
 const SENTENCE_PUNCTUATION = new Set(['.', '!', '?', '।', '。', '۔']);
 
-/** Returns the canonical name for a supported natural-language name or alias. */
-export function canonicalNaturalLanguage(language) {
-  return CANONICAL_NATURAL_LANGUAGES.get(String(language).toLowerCase());
-}
-
 /**
  * Adds the natural-language layer under a parsed document: a region with its
  * identified language, word segments, Universal Dependencies morphosyntax,
@@ -161,7 +133,7 @@ export function annotateNaturalLanguage(network, document, text, language) {
 
   const lines = new ByteLineIndex(text);
   const documentSpan = lines.span(0, encoder.encode(text).length);
-  const detectedLanguage = identifyLanguage(text) ?? declaredLanguage;
+  const detectedLanguage = identifyCatalogLanguage(text) ?? declaredLanguage;
 
   const languageLink = network.insertLink(
     [],
@@ -185,31 +157,23 @@ export function annotateNaturalLanguage(network, document, text, language) {
 
   // Segments belong to the declared region; the identifier's verdict lives on
   // the Language link and its annotation.
-  const segments = wordSegments(text, declaredLanguage).map(({ segment, start, end }) => {
-    const span = lines.span(start, end);
-    const token = network.insertLink(
+  const segments = wordSegments(text, declaredLanguage).map(({ segment, start, end }) =>
+    network.insertLink(
       [],
       LinkMetadata.new()
         .withLinkType(LinkType.SourceToken)
         .withNamed(true)
         .withTerm(segment)
         .withLanguage(declaredLanguage)
-        .withSpan(span),
-    );
-    for (const { lemma, upos, features, score, source } of analyzeMorphology(segment, declaredLanguage)) {
-      const properties = [`lemma:${lemma}`, `upos:${upos}`, ...(features.length ? features : ['_']).map(feature => `ufeat:${feature}`)];
-      const children = properties.map(term => insertSyntax(network, term, [], declaredLanguage, span));
-      annotations.push(insertSyntax(network, `morphology:${source}:${score.toFixed(6)}`, [token, ...children], declaredLanguage, span));
-    }
-    return token;
-  });
+        .withSpan(lines.span(start, end)),
+    ));
 
   const sentence = annotateMorphosyntax(network, text, lines, declaredLanguage, documentSpan);
   annotations.push(
     ...unicodeAnnotations(text).map((term) =>
       insertSemanticAnnotation(network, languageLink, term, detectedLanguage, documentSpan)),
   );
-  for (const { start, end, term } of naturalLanguageValues(text, declaredLanguage)) {
+  for (const { start, end, term } of extractNaturalLanguageValues(text, declaredLanguage)) {
     annotations.push(insertSemanticAnnotation(network, languageLink, term, declaredLanguage, lines.span(start, end)));
   }
   const workedExample = insertWorkedExampleAnnotation(network, text, declaredLanguage, documentSpan);
@@ -254,14 +218,8 @@ function insertWorkedExampleAnnotation(network, text, language, span) {
 }
 
 function isStatehoodWorkedExample(text, language) {
-  switch (language) {
-    case 'English':
-      return text.trim() === 'Hawaii is a state.';
-    case 'Russian':
-      return text.trim() === 'Гавайи это штат.';
-    default:
-      return false;
-  }
+  const sentence = text.trim();
+  return STATEHOOD_PROPOSITION_SYNTAX.some(([alias, syntax]) => language === alias && sentence === syntax);
 }
 
 function wordSegments(text, language) {
@@ -290,26 +248,41 @@ function unicodeAnnotations(text) {
 
 /** Adds the sentence, form, UPOS, UFeats and deprel links; returns the sentence. */
 function annotateMorphosyntax(network, text, lines, language, span) {
-  const tokens = grammarTokens(text);
+  const registeredFixture = isRegisteredGrammarFixture(language, text);
+  const tokens = registeredFixture ? grammarTokens(text) : [...morphologyTokens(text, language)];
   if (tokens.length === 0) return undefined;
 
   const accepted = SENTENCE_GRAMMARS.get(language);
   const sentenceIsAccepted = accepted !== undefined &&
     tokens.length === accepted.length &&
     tokens.every((token, index) => token.text === accepted[index]);
-  const shouldReportErrors = isRegisteredGrammarFixture(language, text) && !sentenceIsAccepted;
+  const shouldReportErrors = registeredFixture && !sentenceIsAccepted;
 
   const children = [];
   for (const token of tokens) {
     const tokenSpan = lines.span(token.start, token.end);
-    const analysis = morphologyFor(language, token.text);
+    const analysis = fixtureMorphology(language, token.text);
+    const upos = token.upos ?? (SENTENCE_PUNCTUATION.has(token.text) ? 'PUNCT' : undefined);
     const formChildren = analysis
       ? [
         insertSyntax(network, `upos:${analysis.upos}`, [], language, tokenSpan),
         ...analysis.features.map((feature) =>
           insertSyntax(network, `ufeat:${feature}`, [], language, tokenSpan)),
       ]
-      : [];
+      : upos ? [insertSyntax(network, `upos:${upos}`, [], language, tokenSpan)] : [];
+    if (!upos) {
+      for (const reading of analyzeMorphology(token.text, language)) {
+        const terms = [
+          `lemma:${reading.lemma}`,
+          `upos:${reading.upos}`,
+          ...(reading.features.length ? reading.features : ['_']).map((feature) => `ufeat:${feature}`),
+          `morphology-score:${reading.score}`,
+          `morphology-source:${reading.source}`,
+        ];
+        const fields = terms.map((term) => insertSyntax(network, term, [], language, tokenSpan));
+        formChildren.push(insertSyntax(network, 'morphology reading', fields, language, tokenSpan));
+      }
+    }
     const form = insertSyntax(network, `form:${token.text}`, formChildren, language, tokenSpan);
     children.push(form);
     if (analysis) {
@@ -352,7 +325,7 @@ function insertSyntax(network, term, children, language, span, flags = LinkFlags
   return network.insertSyntaxNode(language, term, children, { span, flags });
 }
 
-function morphologyFor(language, surface) {
+function fixtureMorphology(language, surface) {
   if (SENTENCE_PUNCTUATION.has(surface)) return PUNCT_ANALYSIS;
   return LEXICON.find((entry) => entry.language === language && entry.surface === surface)
     ?.analysis;

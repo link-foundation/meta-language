@@ -236,7 +236,7 @@ pub fn read_source_text_scalar(units: &[f64], index: f64) -> f64 {
     } else {
         {
             let first = (self::ml_array::optional_at(units, self::ml_array::number_index(index)))
-                .unwrap_or_else(|| -1f64);
+                .unwrap_or(-1f64);
             if (!(self::ml_math::is_integer(first)) || (first < 0f64)) || (first > 65_535f64) {
                 -1f64
             } else if (55_296f64..=56_319f64).contains(&first) {
@@ -248,7 +248,7 @@ pub fn read_source_text_scalar(units: &[f64], index: f64) -> f64 {
                             units,
                             self::ml_array::number_index(index + 1f64),
                         ))
-                        .unwrap_or_else(|| -1f64);
+                        .unwrap_or(-1f64);
                         if (!(self::ml_math::is_integer(second)) || (second < 56_320f64))
                             || (second > 57_343f64)
                         {
@@ -588,12 +588,12 @@ pub fn accept_rust_source_header_emission_expression_field(kind: &str, field: &s
         (((((field == "k") || (field == "type")) || (field == "span")) || (field == "name"))
             || (field == "value"))
             || (field == "body")
-    } else if kind == "if" {
-        (((((field == "k") || (field == "type")) || (field == "span")) || (field == "cond"))
-            || (field == "then"))
-            || (field == "else")
     } else {
-        false
+        kind == "if"
+            && ((((((field == "k") || (field == "type")) || (field == "span"))
+                || (field == "cond"))
+                || (field == "then"))
+                || (field == "else"))
     }
 }
 
@@ -811,7 +811,7 @@ pub fn finish_rust_character_literal(
             {
                 let following =
                     (self::ml_array::optional_at(units, self::ml_array::number_index(end)))
-                        .unwrap_or_else(|| -1f64);
+                        .unwrap_or(-1f64);
                 if self::accept_rust_source_header_lifetime_character(following, true) {
                     self::RustCharacterLiteral::UnsupportedSuffix(end, (end + 1f64))
                 } else if (following >= 128f64) && !(self::accept_rust_source_whitespace(following))

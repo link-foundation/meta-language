@@ -2,11 +2,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::concept_records::{ConceptRecord, concept_record, concept_records};
 use crate::grammar::GRAMMAR_CONCEPTS;
+use crate::link_network::vocabulary::FORMER_CONCEPT_IDENTIFIERS;
 use crate::link_network::{Link, LinkId, LinkMetadata, LinkNetwork, LinkType};
 use crate::lino_serialization::LinoSerializationError;
 
 mod semantic_lexicon;
+mod syntax;
 mod views;
+pub use syntax::{ConceptSyntax, resolve_concept_syntax, worked_example_syntax};
 pub use views::{ConceptViews, create_concept_views, read_concept_ontology, read_concept_taxonomy};
 
 use semantic_lexicon::{
@@ -26,21 +29,7 @@ pub const FORMER_CONCEPT_ID_VOCABULARY: &str = "meta-language";
 /// every former identity as a [`FORMER_CONCEPT_ID_VOCABULARY`] alias of its
 /// concept, and [`current_concept_id`] resolves one, so links and grammars
 /// written with a former identity still resolve.
-pub const FORMER_CONCEPT_IDS: &[(&str, &str)] = &[
-    ("grammar.repetition", "grammar.counted-repetition"),
-    ("grammar.zero-or-more", "grammar.zero-or-more-repetition"),
-    ("grammar.one-or-more", "grammar.one-or-more-repetition"),
-    ("grammar.optional", "grammar.optional-expression"),
-    ("grammar.non-terminal", "grammar.nonterminal"),
-    ("grammar.char-class", "grammar.character-class"),
-    ("grammar.char-range", "grammar.character-range"),
-    ("grammar.any-char", "grammar.any-character"),
-    ("grammar.empty", "grammar.empty-expression"),
-    ("grammar.boolean", "grammar.boolean-value"),
-    ("sequence", "sequential-composition"),
-    ("strong", "strong-emphasis"),
-    ("blockquote", "block-quote"),
-];
+pub const FORMER_CONCEPT_IDS: &[(&str, &str)] = FORMER_CONCEPT_IDENTIFIERS;
 
 /// The current identity of a concept: `id` itself, or the identity that replaced it.
 #[must_use]
@@ -198,27 +187,6 @@ pub struct StatehoodConceptIds {
     pub subject: LinkId,
     pub object: LinkId,
 }
-
-const STATEHOOD_PROPOSITION_SYNTAX: &[(&str, &str)] = &[
-    ("English", "Hawaii is a state."),
-    ("en", "Hawaii is a state."),
-    ("Russian", "Гавайи это штат."),
-    ("ru", "Гавайи это штат."),
-];
-
-const HAWAII_ENTITY_SYNTAX: &[(&str, &str)] = &[
-    ("English", "Hawaii"),
-    ("en", "Hawaii"),
-    ("Russian", "Гавайи"),
-    ("ru", "Гавайи"),
-];
-
-const UNITED_STATES_STATE_SYNTAX: &[(&str, &str)] = &[
-    ("English", "state"),
-    ("en", "state"),
-    ("Russian", "штат"),
-    ("ru", "штат"),
-];
 
 const STRUCTURAL_CONCEPTS: &[StructuralConcept] = &[
     StructuralConcept {
@@ -411,14 +379,15 @@ impl LinkNetwork {
             Some("Wikidata Q35657; state of the United States."),
         );
 
-        for (language, syntax) in STATEHOOD_PROPOSITION_SYNTAX {
-            self.insert_concept_syntax_mapping(proposition, "statehood", language, syntax, true);
-        }
-        for (language, syntax) in HAWAII_ENTITY_SYNTAX {
-            self.insert_concept_syntax_mapping(subject, "Q782", language, syntax, true);
-        }
-        for (language, syntax) in UNITED_STATES_STATE_SYNTAX {
-            self.insert_concept_syntax_mapping(object, "Q35657", language, syntax, true);
+        let mappings = worked_example_syntax();
+        for (id, name) in [
+            (proposition, "statehood"),
+            (subject, "Q782"),
+            (object, "Q35657"),
+        ] {
+            for (language, syntax) in &mappings[name] {
+                self.insert_concept_syntax_mapping(id, name, language, syntax, true);
+            }
         }
 
         StatehoodConceptIds {
@@ -493,9 +462,10 @@ impl LinkNetwork {
                 alias_links += 1;
             }
         }
-        syntax_mappings += STATEHOOD_PROPOSITION_SYNTAX.len()
-            + HAWAII_ENTITY_SYNTAX.len()
-            + UNITED_STATES_STATE_SYNTAX.len();
+        syntax_mappings += ["statehood", "Q782", "Q35657"]
+            .iter()
+            .map(|name| worked_example_syntax()[*name].len())
+            .sum::<usize>();
 
         ConceptOntologySeedReport::new(
             lexicon.concept_count,

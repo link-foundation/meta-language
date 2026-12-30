@@ -3,6 +3,7 @@
 // to the Rust `emit_antlr` for the same grammar.
 
 import { importAntlr } from '../grammar-importers/antlr.js';
+import { larkRegularExpressionSource } from '../grammar-importers/lark-regular-expression.js';
 import { readLexerDeclaration } from '../grammar-runtime/lexer-election.js';
 import { renderLinksExpression } from '../grammar-links.js';
 import { acceptGrammarParserTokenNegation, readGrammarLexerCommandEmission, readGrammarLexerCommandPlan, readGrammarLexerEmissionIssue, readGrammarLexerEmissionDisposition } from '../translation/grammar-lexer-rules.js';
@@ -240,9 +241,11 @@ class AntlrEmitter {
       case 'capture':
         return this.renderCapture(expression.label ?? null, expression.item);
       case 'token':
-        if (this.grammar.sourceFormat !== 'lark') throw unsupportedError(FORMAT, expression.kind);
-        this.note('dropped the Lark regex token boundary');
-        return this.render(expression.item);
+        if (larkRegularExpressionSource(expression) !== null) {
+          this.note('emitted a Lark regex body without its greedy token boundary');
+          return this.render(expression.item.item);
+        }
+        throw unsupportedError(FORMAT, expression.kind);
       default:
         throw unsupportedError(FORMAT, expression.kind);
     }

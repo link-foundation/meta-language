@@ -12,6 +12,7 @@ use crate::structured_data_link_rules::{accept_structured_data_shape, read_struc
 use crate::{LinkFlags, LinkId, LinkMetadata, LinkNetwork, LinkType};
 
 const LANGUAGE: &str = "meta-language structured data";
+const BINARY_DIGIT: &str = "binary digit";
 
 /// Lossless structured data, including ordered keys and unpaired code units.
 #[derive(Clone, Debug, PartialEq)]
@@ -155,6 +156,7 @@ fn read_number(text: &str) -> Result<f64, String> {
 
 struct Encoder {
     network: LinkNetwork,
+    structural_scalars: bool,
     limits: StructuredDataLinksLimits,
     bytes: usize,
     scalars: HashMap<(String, Option<String>), LinkId>,
@@ -181,7 +183,7 @@ impl Encoder {
         }
         let id = self.network.insert_link([], metadata(term, definition));
         self.network.set_references(id, references);
-        if !self.container_aliases.is_empty() {
+        if self.structural_scalars || !self.container_aliases.is_empty() {
             self.heights.insert(id, self.reference_height(references));
         }
         Ok(id)
@@ -226,16 +228,57 @@ impl Encoder {
         Ok(id)
     }
 
+    fn structural_scalar(
+        &mut self,
+        term: &str,
+        value: u64,
+        width: u32,
+        depth: usize,
+    ) -> Result<LinkId, String> {
+        let mut references = Vec::with_capacity(width as usize);
+        let zero = self.structural_scalar_link(BINARY_DIGIT, 0, &[], depth + 1)?;
+        for shift in (0..width).rev() {
+            let bit = if value >> shift & 1 == 0 {
+                zero
+            } else {
+                self.structural_scalar_link(BINARY_DIGIT, 1, &[zero], depth + 1)?
+            };
+            references.push(bit);
+        }
+        self.structural_scalar_link(term, value, &references, depth)
+    }
+
+    fn structural_scalar_link(
+        &mut self,
+        term: &str,
+        value: u64,
+        references: &[LinkId],
+        depth: usize,
+    ) -> Result<LinkId, String> {
+        if depth.saturating_add(self.reference_height(references)) > self.limits.depth_limit {
+            return Err(fail("the value exceeds its structural resource limit"));
+        }
+        let key = (term.to_owned(), Some(value.to_string()));
+        if let Some(id) = self.scalars.get(&key) {
+            return Ok(*id);
+        }
+        let id = self.node(term, None, references, depth)?;
+        self.scalars.insert(key, id);
+        Ok(id)
+    }
+
     fn string(&mut self, text: &[u16], depth: usize) -> Result<LinkId, String> {
         if depth > self.limits.depth_limit {
             return Err(fail("the value exceeds its structural resource limit"));
         }
-        if let Ok(scalar) = String::from_utf16(text) {
-            self.scalar("string value", Some(&scalar), depth)
-        } else {
-            // The code-unit representation has a child level even when this
-            // string already has an interned identity at a shallower position.
-            if depth >= self.limits.depth_limit {
+        if !self.structural_scalars
+            && let Ok(scalar) = String::from_utf16(text)
+        {
+            return self.scalar("string value", Some(&scalar), depth);
+        }
+        {
+            // A nonempty string has a child level even when it is already interned.
+            if !text.is_empty() && depth == self.limits.depth_limit {
                 return Err(fail("the value exceeds its structural resource limit"));
             }
             let key = (
@@ -243,11 +286,20 @@ impl Encoder {
                 Some(format!("{text:?}")),
             );
             if let Some(id) = self.scalars.get(&key) {
+                if self.structural_scalars && depth + self.heights[id] > self.limits.depth_limit {
+                    return Err(fail("the value exceeds its structural resource limit"));
+                }
                 return Ok(*id);
             }
             let units = text
                 .iter()
-                .map(|unit| self.scalar("Unicode code unit", Some(&unit.to_string()), depth + 1))
+                .map(|unit| {
+                    if self.structural_scalars {
+                        self.structural_scalar("Unicode code unit", u64::from(*unit), 16, depth + 1)
+                    } else {
+                        self.scalar("Unicode code unit", Some(&unit.to_string()), depth + 1)
+                    }
+                })
                 .collect::<Result<Vec<_>, _>>()?;
             let id = self.node("Unicode code unit string", None, &units, depth)?;
             self.scalars.insert(key, id);
@@ -272,6 +324,15 @@ impl Encoder {
         }
         match value {
             StructuredDataValue::Null => self.scalar("null value", None, depth),
+            StructuredDataValue::Boolean(value) if self.structural_scalars => {
+                self.structural_scalar("boolean value", u64::from(*value), 1, depth)
+            }
+            StructuredDataValue::Number(value) if self.structural_scalars => {
+                if !value.is_finite() {
+                    return Err(fail("a number must be finite binary64"));
+                }
+                self.structural_scalar("number value", value.to_bits(), 64, depth)
+            }
             StructuredDataValue::Boolean(value) => self.scalar(
                 "boolean value",
                 Some(if *value { "true" } else { "false" }),
@@ -322,6 +383,21 @@ pub(crate) fn encode_structured_data_links_ordered_with_container_aliases(
     value: &StructuredDataValue,
     aliases: &[(&StructuredDataValue, &StructuredDataValue)],
 ) -> Result<StructuredDataLinks, String> {
+    encode_ordered(value, aliases, false)
+}
+
+/// Encode Unicode code units, finite binary64 values and booleans as references.
+pub fn encode_structured_data_links_ordered_with_structural_scalars(
+    value: &StructuredDataValue,
+) -> Result<StructuredDataLinks, String> {
+    encode_ordered(value, &[], true)
+}
+
+fn encode_ordered(
+    value: &StructuredDataValue,
+    aliases: &[(&StructuredDataValue, &StructuredDataValue)],
+    structural_scalars: bool,
+) -> Result<StructuredDataLinks, String> {
     let mut container_aliases = HashMap::new();
     for (alias, target) in aliases {
         if !matches!(
@@ -351,6 +427,7 @@ pub(crate) fn encode_structured_data_links_ordered_with_container_aliases(
     }
     let mut encoder = Encoder {
         network: LinkNetwork::new(),
+        structural_scalars,
         limits: StructuredDataLinksLimits::default(),
         bytes: 0,
         scalars: HashMap::new(),
@@ -363,7 +440,12 @@ pub(crate) fn encode_structured_data_links_ordered_with_container_aliases(
     if encoder.consumed_aliases.len() != aliases.len() {
         return Err(fail("a container alias is outside the encoded value"));
     }
-    let root = encoder.node("structured data", Some("1"), &[body], 0)?;
+    let root = encoder.node(
+        "structured data",
+        (!structural_scalars).then_some("1"),
+        &[body],
+        0,
+    )?;
     Ok(StructuredDataLinks {
         network: encoder.network,
         root,
@@ -372,6 +454,7 @@ pub(crate) fn encode_structured_data_links_ordered_with_container_aliases(
 
 struct Decoder<'a> {
     network: &'a LinkNetwork,
+    structural_scalars: bool,
     limits: StructuredDataLinksLimits,
     visits: usize,
     bytes: usize,
@@ -408,7 +491,12 @@ impl Decoder<'_> {
         {
             return Err(fail("a node has foreign or malformed metadata"));
         }
-        let kind = read_structured_data_kind(metadata.term().unwrap_or_default());
+        let term = metadata.term().unwrap_or_default();
+        let kind = if self.structural_scalars && term == BINARY_DIGIT {
+            "bit".to_owned()
+        } else {
+            read_structured_data_kind(term)
+        };
         let definition = metadata.definition().map(str::to_owned);
         let references = link.references().to_vec();
         self.seen.insert(id);
@@ -418,11 +506,45 @@ impl Decoder<'_> {
         if self.bytes > self.limits.byte_limit {
             return Err(fail("the value exceeds its scalar byte resource limit"));
         }
-        if !accept_structured_data_shape(&kind, &references.len().to_string(), definition.is_some())
-        {
+        let arity = references.len();
+        let valid_shape = if self.structural_scalars {
+            definition.is_none()
+                && match kind.as_str() {
+                    "bit" => arity <= 1,
+                    "boolean" | "root" => arity == 1,
+                    "number" => arity == 64,
+                    "unit" => arity == 16,
+                    "string" => false,
+                    _ => accept_structured_data_shape(&kind, &arity.to_string(), false),
+                }
+        } else {
+            accept_structured_data_shape(&kind, &arity.to_string(), definition.is_some())
+        };
+        if !valid_shape {
             return Err(fail("a node has an unknown kind or invalid shape"));
         }
         Ok((kind, definition, references))
+    }
+
+    fn bits(&mut self, references: &[LinkId], depth: usize) -> Result<u64, String> {
+        let mut value = 0;
+        for &reference in references {
+            let (kind, _, digits) = self.enter(reference, depth)?;
+            if kind != "bit" {
+                return Err(fail("a structural scalar contains a foreign role"));
+            }
+            value <<= 1;
+            if let Some(&zero) = digits.first() {
+                let (kind, _, zero_digits) = self.enter(zero, depth + 1)?;
+                if kind != "bit" || !zero_digits.is_empty() {
+                    return Err(fail("a one digit must reference zero"));
+                }
+                self.active.remove(&zero);
+                value |= 1;
+            }
+            self.active.remove(&reference);
+        }
+        Ok(value)
     }
 
     fn string(&mut self, id: LinkId, depth: usize) -> Result<Vec<u16>, String> {
@@ -453,6 +575,16 @@ impl Decoder<'_> {
         let (kind, definition, references) = self.enter(id, depth)?;
         let value = match kind.as_str() {
             "null" => StructuredDataValue::Null,
+            "boolean" if self.structural_scalars => {
+                StructuredDataValue::Boolean(self.bits(&references, depth + 1)? != 0)
+            }
+            "number" if self.structural_scalars => {
+                let number = f64::from_bits(self.bits(&references, depth + 1)?);
+                if !number.is_finite() {
+                    return Err(fail("a number must be finite binary64"));
+                }
+                StructuredDataValue::Number(number)
+            }
             "boolean" => StructuredDataValue::Boolean(match definition.as_deref() {
                 Some("true") => true,
                 Some("false") => false,
@@ -467,9 +599,16 @@ impl Decoder<'_> {
             "units" => {
                 let mut units = Vec::with_capacity(references.len());
                 for unit in references {
-                    let (kind, definition, _) = self.enter(unit, depth + 1)?;
+                    let (kind, definition, digits) = self.enter(unit, depth + 1)?;
                     if kind != "unit" {
                         return Err(fail("a code unit string contains a foreign node"));
+                    }
+                    if self.structural_scalars {
+                        let value = u16::try_from(self.bits(&digits, depth + 2)?)
+                            .map_err(|_| fail("a code unit is invalid"))?;
+                        units.push(value);
+                        self.active.remove(&unit);
+                        continue;
                     }
                     let text = definition.ok_or_else(|| fail("a code unit lacks a definition"))?;
                     let value = text
@@ -538,6 +677,9 @@ pub fn decode_structured_data_links_ordered_with_limits(
     }
     let mut decoder = Decoder {
         network,
+        structural_scalars: network
+            .link(root)
+            .is_some_and(|link| link.metadata().definition().is_none()),
         limits,
         visits: 0,
         bytes: 0,
@@ -545,7 +687,7 @@ pub fn decode_structured_data_links_ordered_with_limits(
         seen: HashSet::new(),
     };
     let (kind, definition, references) = decoder.enter(root, 0)?;
-    if kind != "root" || definition.as_deref() != Some("1") {
+    if kind != "root" || (!decoder.structural_scalars && definition.as_deref() != Some("1")) {
         return Err(fail("the root has an unsupported schema"));
     }
     let value = decoder.value(references[0], 1)?;

@@ -1,12 +1,8 @@
 import { Grammar, GrammarBuilder } from '../grammar.js';
 import { parseError, unsupportedError } from './common.js';
-import {
-  FORMAT,
-  errorAt,
-  tokenizeLark,
-} from './lark-lexer.js';
+import { FORMAT, errorAt, tokenizeLark } from './lark-lexer.js';
+import { lowerLarkRegularExpression } from './lark-regular-expression.js';
 import { decorateGrammar } from '../grammar-decorators.js';
-import { lowerLarkRegex } from './lark-regex.js';
 
 const SEQUENCE_ENDS = new Set(['newline', 'comment', 'pipe', 'rparen', 'rbracket']);
 
@@ -161,7 +157,7 @@ class LarkParser {
         return GrammarBuilder.literal(token.value);
       case 'regex':
         this.advance();
-        return lowerLarkRegex(token.value, token.flags, token.offset);
+        return lowerLarkRegularExpression(token.value, token.flags, token.offset);
       case 'dot':
         this.advance();
         return GrammarBuilder.any();

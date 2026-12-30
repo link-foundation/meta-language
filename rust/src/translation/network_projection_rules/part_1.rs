@@ -17,10 +17,9 @@ pub fn accept_network_projection_link(projection: &str, link_type: &str) -> bool
         link_type != "Semantic"
     } else if projection == "AbstractSyntax" {
         (link_type != "SourceToken") && (link_type != "Trivia")
-    } else if projection == "Semantic" {
-        (((link_type == "Semantic") || (link_type == "Concept")) || (link_type == "Type"))
-            || (link_type == "Language")
     } else {
-        false
+        projection == "Semantic"
+            && ((((link_type == "Semantic") || (link_type == "Concept")) || (link_type == "Type"))
+                || (link_type == "Language"))
     }
 }

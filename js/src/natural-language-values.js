@@ -1,279 +1,150 @@
-import { readFileSync } from 'node:fs';
-import { compileGrammar } from './grammar.js';
-import { GrammarParseError } from './grammar-runtime.js';
-import { parseGrammarLinks } from './grammar-links.js';
-import { calendarMonthDays, preferredGroupingDelimiter } from './natural-language-value-policy.js';
-import { sourceBoundaries } from './source-boundaries.js';
+import { readProjectData } from './project-data-files.js';
 
-const parsers = new Map();
-const data = new URL('./data/natural-language-values/', import.meta.url);
-let vocabulary;
-let currencyCodes;
-let currencySymbolAlternatives;
-let decimalDigits;
-
-function loadDecimalDigits() {
-  const source = readFileSync(new URL('decimal-digits.lino', data), 'utf8');
-  const result = new Map();
-  for (const zero of source.trim().slice(1, -1).split(' ').slice(3)) {
-    const start = Number.parseInt(zero, 16);
-    for (let digit = 0; digit < 10; digit += 1) result.set(String.fromCodePoint(start + digit), String(digit));
+let grammar;
+function valueGrammar() {
+  if (!grammar) {
+    const data = readProjectData(new URL('./data/natural-language-values.lino', import.meta.url));
+    grammar = {
+      ...data,
+      words: new Map(Object.entries(data.words).map(([name, entries]) => [name, new Map(Object.entries(entries))])),
+      phrases: new Map(Object.entries(data.phrases)),
+      tokenizer: new RegExp(data.tokenizer, 'gu'),
+      currencies: new Set(data.currencies),
+      rules: Object.entries(data.rules).map(([name, rule]) => [name, new RegExp(rule, 'gd')]),
+    };
   }
-  return result;
+  return grammar;
 }
 
-function valueProfile(language) {
-  const name = language.toLowerCase();
-  const locale = name === 'russian' || name === 'ru' ? 'ru' : name === 'english' || name === 'en' ? 'en' : 'common';
-  if (!vocabulary) {
-    const source = readFileSync(new URL('lexicon.lino', data), 'utf8');
-    vocabulary = source.trim().split('\n').map(line => line.slice(1, -1).split(' '));
-    const codes = readFileSync(new URL('currencies.lino', data), 'utf8');
-    currencyCodes = new Set(codes.trim().slice(1, -1).split(' ').slice(2));
-    const symbols = readFileSync(new URL('currency-symbol-alternatives.lino', data), 'utf8');
-    currencySymbolAlternatives = new Map(symbols.trim().split('\n').slice(1).map(line => {
-      const [, symbol, ...alternatives] = line.slice(1, -1).split(' ');
-      return [symbol.toLowerCase(), alternatives];
-    }));
-    decimalDigits = loadDecimalDigits();
+const pad = (part) => String(part).padStart(2, '0');
+
+function calendar(year, month, day) {
+  const leap = year === '-' || (year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0));
+  const limit = [0, 31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month];
+  if (!limit || (day !== undefined && !(day >= 1 && day <= limit))) return '';
+  return year + '-' + pad(month) + (day === undefined ? '' : '-' + pad(day));
+}
+
+function numeric(surface, language) {
+  if (/^[0-9]{4}$/u.test(surface)) return ['Y', surface];
+  if (/^[0-9]{1,2}\.\d{4}$/u.test(surface)) {
+    const [month, year] = surface.split('.');
+    if (Number(month) <= 12 && Number(month)) return ['D', calendar(year, Number(month))];
   }
-  let profile = parsers.get(locale);
-  if (!profile) {
-    const words = new Map();
-    for (const [kind, owner, value, ...spellings] of vocabulary) {
-      if (owner !== 'common' && owner !== locale) continue;
-      if (!words.has(kind)) words.set(kind, new Map());
-      for (const spelling of spellings) words.get(kind).set(spelling.toLowerCase(), value);
-    }
-    const grammar = parseGrammarLinks(readFileSync(new URL(`${locale}.lino`, data), 'utf8'));
-    profile = { locale, words, parser: compileGrammar(grammar) };
-    parsers.set(locale, profile);
+  if (surface.includes('-') || /^\d{1,2}\.\d{1,2}\.\d{4}$/u.test(surface)) {
+    const [year, month, day] = surface.includes('-') ? surface.split('-') : surface.split('.').reverse();
+    return ['D', calendar(year, Number(month), Number(day))];
   }
-  return profile;
+  const compact = surface.replace(/[   ]/gu, '');
+  const parts = compact.split(/[.,]/u);
+  const separator = compact.at(parts[0].length);
+  const grouped = parts.length > 1 && parts[0].length <= 3 && parts[0] !== '0'
+    && parts[1].length === 3 && (parts.length > 2 || separator !== (valueGrammar().commaDecimal.includes(language) ? ',' : '.'));
+  if (!grouped) return parts.length <= 2 ? ['N', parts.join('.')] : ['?', ''];
+  const decimal = compact.lastIndexOf(separator === ',' ? '.' : ',');
+  const whole = decimal < 0 ? compact : compact.slice(0, decimal);
+  if (decimal >= 0 && !/^[0-9]+$/u.test(compact.slice(decimal + 1))) return ['?', ''];
+  if (whole.split(separator).slice(1).some(part => part.length !== 3)) return ['?', ''];
+  return ['N', whole.replaceAll(separator, '') + (decimal < 0 ? '' : '.' + compact.slice(decimal + 1))];
 }
 
-function exactDecimal(spelling) {
-  const [whole, fraction = ''] = spelling.split('.');
-  return { coefficient: BigInt(whole + fraction), scale: fraction.length };
-}
-
-function decimalText({ coefficient, scale }) {
-  const sign = coefficient < 0n ? '-' : '';
-  const digits = (coefficient < 0n ? -coefficient : coefficient).toString().padStart(scale + 1, '0');
-  if (scale === 0) return sign + digits;
-  const fraction = digits.slice(-scale).replace(/0+$/u, '');
-  return sign + digits.slice(0, -scale) + (fraction ? `.${fraction}` : '');
-}
-
-function addDecimals(left, right) {
-  const scale = Math.max(left.scale, right.scale);
-  return { coefficient: left.coefficient * 10n ** BigInt(scale - left.scale)
-    + right.coefficient * 10n ** BigInt(scale - right.scale), scale };
-}
-
-function scaleDecimal(decimal, factor) {
-  return { coefficient: decimal.coefficient * BigInt(factor), scale: decimal.scale };
-}
-
-function normalizeDecimalDigits(text) {
-  let normalized = '';
-  for (const character of text) normalized += decimalDigits.get(character) ?? character;
-  return normalized;
-}
-
-function numericSpellings(text, locale) {
-  const normalized = normalizeDecimalDigits(text).replace('−', '-');
-  const signed = normalized.replaceAll(/[ \u00a0\u202f٬]/gu, '');
-  if (signed.includes('٫')) return [signed.replace('٫', '.')];
-  const comma = signed.lastIndexOf(',');
-  const period = signed.lastIndexOf('.');
-  if (comma >= 0 && period >= 0) {
-    return [comma > period ? signed.replaceAll('.', '').replace(',', '.') : signed.replaceAll(',', '')];
+function tokenize(text, language) {
+  const { tokenizer, words, currencies, phrases } = valueGrammar();
+  const tokens = [];
+  let end = 0;
+  let byte = 0;
+  for (const match of text.matchAll(tokenizer)) {
+    const surface = match[0];
+    const word = surface.toLowerCase();
+    const previous = tokens.at(-1);
+    const phrase = phrases.get(previous?.word + ' ' + word);
+    byte += Buffer.byteLength(text.slice(end, match.index));
+    const start = phrase ? tokens.pop().start : byte;
+    byte += Buffer.byteLength(surface);
+    end = match.index + surface.length;
+    const [kind, value] = phrase || phrases.has(word) ? [phrase || phrases.get(word), '']
+      : /^[0-9]/u.test(surface) ? numeric(surface, language)
+      : currencies.has(surface) ? ['C', surface]
+      : words.get(language)?.get(word) ?? words.get('*').get(word) ?? ['?', ''];
+    tokens.push({ kind, value, word, start, end: byte });
   }
-  const delimiter = comma >= 0 ? ',' : '.';
-  const sections = signed.split(delimiter);
-  if (sections.length === 1) return [signed];
-  if (sections.length > 2) return [sections.join('')];
-  const decimal = sections.join('.');
-  if (normalized !== signed || sections[1].length !== 3 || !/^[+-]?[1-9][0-9]{0,2}$/u.test(sections[0])) return [decimal];
-  const grouped = sections.join('');
-  return preferredGroupingDelimiter(locale, delimiter) ? [grouped, decimal] : [decimal, grouped];
+  return tokens;
 }
 
-const numberWordRules = ['small_number_word', 'ones_number_word', 'tens_number_word', 'hundreds_number_word',
-  'large_number_word_1', 'large_number_word_2', 'large_number_word_3'];
-const captureNames = ['amount', 'numeral', 'scale', 'word_scale', ...numberWordRules,
-  'first_amount', 'last_amount', 'currency', 'first_money', 'last_money', 'money_amount',
-  'duration_amount', 'duration_unit', 'duration_comparison', 'first_date', 'last_date',
-  'calendar_year', 'calendar_month', 'calendar_day', 'month_name', 'open_date'];
-
-const inside = (outer, inner) => inner.start >= outer.start && inner.end <= outer.end;
-const capturesInside = (match, range, name) => match.captures[name].filter(item => inside(range, item));
-const wordValue = (profile, kind, value) => profile.words.get(kind)?.get(value?.toLowerCase());
-
-function readScale(match, range, profile) {
-  const abbreviated = capturesInside(match, range, 'scale')[0];
-  const written = capturesInside(match, range, 'word_scale')[0];
-  return wordValue(profile, 'scale', abbreviated?.text) ?? wordValue(profile, 'number', written?.text);
-}
-
-function readAmounts(match, range, profile) {
-  const numeral = capturesInside(match, range, 'numeral')[0];
-  if (numeral) {
-    const scale = readScale(match, range, profile) ?? 1;
-    return numericSpellings(numeral.text, profile.locale).map(spelling => scaleDecimal(exactDecimal(spelling), scale));
-  }
-  const words = numberWordRules.flatMap(rule => capturesInside(match, range, rule)).sort((left, right) => left.start - right.start);
-  let total = exactDecimal('0');
-  let chunk;
-  for (const { text } of words) {
-    const number = wordValue(profile, 'number', text);
-    const integer = Number(number);
-    if (integer >= 1000) {
-      total = addDecimals(total, scaleDecimal(chunk ?? exactDecimal('1'), number));
-      chunk = undefined;
-    } else if (integer === 100 && profile.locale === 'en') {
-      chunk = scaleDecimal(chunk ?? exactDecimal('1'), number);
-    } else chunk = addDecimals(chunk ?? exactDecimal('0'), exactDecimal(number));
-  }
-  return [chunk === undefined ? total : addDecimals(total, chunk)];
-}
-
-function readCurrencyCodes(match, profile) {
-  let candidates;
-  for (const { text } of match.captures.currency) {
-    let codes = currencySymbolAlternatives.get(text.toLowerCase());
-    if (!codes) {
-      const code = wordValue(profile, 'currency', text) ?? (currencyCodes.has(text) ? text : undefined);
-      if (!code) return [];
-      codes = [code];
-    }
-    candidates = candidates ? candidates.filter(code => codes.includes(code)) : codes;
-    if (candidates.length === 0) break;
-  }
-  return candidates ?? [];
-}
-
-function readDate(match, range, profile) {
-  const part = name => capturesInside(match, range, name)[0]?.text;
-  const calendarPart = name => {
-    const value = part(name);
-    return value && normalizeDecimalDigits(value);
-  };
-  if (part('open_date')) return 'open';
-  const year = calendarPart('calendar_year');
-  const month = calendarPart('calendar_month') ?? wordValue(profile, 'month', part('month_name'));
-  const day = calendarPart('calendar_day');
-  if (year === '0000' || (month && (Number(month) < 1 || Number(month) > 12))) return undefined;
-  if (!month) return year;
-  const paddedMonth = month.padStart(2, '0');
-  if (!day) return `${year}-${paddedMonth}`;
-  const yearNumber = Number(year ?? '2000');
-  if (Number(day) < 1 || Number(day) > calendarMonthDays(yearNumber, Number(month))) return undefined;
-  return `${year ?? '-'}-${paddedMonth}-${day.padStart(2, '0')}`;
-}
-
-function readDurations(match, profile) {
-  let readings = [exactDecimal('0')];
-  for (const [index, amount] of match.captures.duration_amount.entries()) {
-    const unit = wordValue(profile, 'unit', match.captures.duration_unit[index].text);
-    const additions = readAmounts(match, amount, profile).map(value => scaleDecimal(value, unit));
-    readings = readings.flatMap(months => additions.map(addition => addDecimals(months, addition)));
-  }
-  const comparison = match.captures.duration_comparison[0]?.text.toLowerCase();
-  const property = !comparison ? 'months' : /^(less|under|меньше|менее)/u.test(comparison) ? 'lessThanMonths' : 'moreThanMonths';
-  return readings.map(months => `value:duration {"${property}":${decimalText(months)}}`);
-}
-
-function rangeLimits(match, profile, money) {
-  const first = match.captures[money ? 'first_money' : 'first_amount'][0];
-  const last = match.captures[money ? 'last_money' : 'last_amount'][0];
-  let firstAmounts = readAmounts(match, first, profile);
-  const lastAmounts = readAmounts(match, last, profile);
-  const trailingScale = readScale(match, last, profile);
-  if (trailingScale && capturesInside(match, first, 'numeral').length && readScale(match, first, profile) === undefined) {
-    firstAmounts = firstAmounts.map(amount => scaleDecimal(amount, trailingScale));
-  }
-  return firstAmounts.flatMap(left => lastAmounts.map(right => {
-    const comparison = addDecimals(left, scaleDecimal(right, -1)).coefficient;
-    const [minimum, maximum] = comparison <= 0n ? [left, right] : [right, left];
-    return `"min":${decimalText(minimum)},"max":${decimalText(maximum)}`;
-  }));
-}
-
-function termsFor(rule, match, profile) {
-  switch (rule) {
-    case 'amount': return readAmounts(match, match, profile).map(amount => `value:number ${decimalText(amount)}`);
-    case 'number_range': return rangeLimits(match, profile, false).map(limits => `value:number-range {${limits}}`);
-    case 'money_range': {
-      const currencies = readCurrencyCodes(match, profile);
-      if (currencies.length === 0) return [];
-      return rangeLimits(match, profile, true).flatMap(limits =>
-        currencies.map(currency => `value:money {${limits},"currency":"${currency}"}`));
-    }
-    case 'money_amount': {
-      const currencies = readCurrencyCodes(match, profile);
-      if (currencies.length === 0) return [];
-      return readAmounts(match, match, profile).flatMap(amount =>
-        currencies.map(currency => `value:money {"amount":${decimalText(amount)},"currency":"${currency}"}`));
-    }
-    case 'duration': return readDurations(match, profile);
-    case 'date_range': {
-      const from = readDate(match, match.captures.first_date[0], profile);
-      const to = readDate(match, match.captures.last_date[0], profile);
-      return from && to ? [`value:date-range {"from":"${from}","to":"${to}"}`] : [];
-    }
-    default: {
-      const date = readDate(match, match, profile);
-      return date ? [`value:date ${date}`] : [];
+// Keep up to 18 fractional places through unit conversion. Only digit strings
+// produced by the tokenizer and the shipped vocabulary reach the JSON writer.
+const scale = 10n ** 18n;
+function quantity(tokens, unit = '1') {
+  let total = 0n;
+  let group = 0n;
+  for (const { kind, value } of tokens) {
+    if (kind === 'A' || kind === 'P') continue;
+    if (kind === 'H') group *= BigInt(value);
+    else if (kind === 'S' || kind === 'Q') {
+      total += group * BigInt(value);
+      group = 0n;
+    } else {
+      const [whole, fraction = ''] = value.split('.');
+      if (whole.length > 16 || fraction.length > 18 || /[^0-9]/u.test(whole + fraction)) return undefined;
+      group += BigInt(whole + fraction.padEnd(18, '0'));
     }
   }
+  const amount = (total + group) * BigInt(unit);
+  if (amount > BigInt(Number.MAX_SAFE_INTEGER) * scale) return undefined;
+  const fraction = String(amount % scale).padStart(18, '0').replace(/0+$/u, '');
+  return JSON.rawJSON(String(amount / scale) + (fraction ? '.' + fraction : ''));
 }
 
-function containsDecimalDigit(text) {
-  for (const character of text) if (decimalDigits.has(character)) return true;
-  return false;
+function date(parts) {
+  if (parts.length === 1) return parts[0].value;
+  if (parts[0].kind === 'Y') {
+    return /^[0-9]{2}$/u.test(parts[2].value) ? calendar(parts[0].value, Number(parts[2].value)) : '';
+  }
+  const month = parts.find(token => token.kind === 'M').value;
+  const day = parts.find(token => token.kind === 'N')?.value;
+  if (day !== undefined && !/^[0-9]{1,2}$/u.test(day)) return '';
+  return calendar(parts.at(-1).value, Number(month), day === undefined ? undefined : Number(day));
 }
 
-function precededByDecimalDigit(text, offset) {
-  // The previous code point can occupy two UTF-16 code units.
-  let previous;
-  for (const character of text.slice(Math.max(0, offset - 2), offset)) previous = character;
-  return decimalDigits.has(previous);
-}
-
-/** Typed values with offsets in the original UTF-8 source. */
-export function naturalLanguageValues(text, language) {
-  const profile = valueProfile(language);
-  if (!containsDecimalDigit(text) && !text.toLowerCase().split(/[^\p{L}\p{M}]+/u).some(word => profile.words.get('number')?.has(word))) return [];
-  const boundaries = sourceBoundaries(text);
-  const results = [];
-  const seen = new Set();
-  const rules = ['amount', 'money_range', 'number_range', 'date_range', 'money_amount', 'full_date', 'month_date', 'short_date'];
-  const compounds = new Set();
-  if (profile.locale !== 'common') rules.unshift('duration');
-  for (const rule of rules) {
-    let matches;
-    try {
-      matches = profile.parser.findAll(text, { rule, wordBoundaries: true, captures: captureNames });
-    } catch (error) {
-      if (!(error instanceof GrammarParseError)) throw error;
-      continue;
+function interpret(action, groups, last, language) {
+  const [first, second, third, fourth, fifth, sixth] = groups;
+  switch (action) {
+    case 'number': return ['number', quantity(first)];
+    case 'range': return ['number-range', { min: quantity(first), max: quantity(second) }];
+    case 'money': {
+      const codes = new Set([...first, ...third, ...fourth, ...sixth].map(token => token.value));
+      if (codes.size !== 1) return;
+      const min = quantity(second);
+      return ['money', { min, max: fifth.length ? quantity(fifth) : min, currency: [...codes][0] }];
     }
-    for (const match of matches) {
-      const range = `${match.start}:${match.end}`;
-      if (rule === 'amount' && numberWordRules.some(name => match.captures[name].length)) compounds.add(range);
-      if (rule === 'number_range' && compounds.has(range)) continue;
-      if (rule === 'amount' && /^[-−]/u.test(match.text) && precededByDecimalDigit(text, match.start)) continue;
-      const start = boundaries.get(match.start).byte;
-      const end = boundaries.get(match.end).byte;
-      for (const term of termsFor(rule, match, profile)) {
-        const key = `${start}:${end}:${term}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        results.push({ start, end, term });
-      }
+    case 'duration': {
+      const months = quantity(second, last.value);
+      return ['duration', first.length ? { months, comparison: first[0].kind === 'G' ? '>' : '<' } : { months }];
+    }
+    case 'date': return ['date', date(first)];
+    case 'partial': {
+      const parts = [first[0].value, second[0].value];
+      if (!parts.every(part => /^\d{1,2}$/u.test(part))) return;
+      const [month, day] = language === 'English' ? parts : parts.reverse();
+      return ['date', calendar('-', Number(month), Number(day))];
+    }
+    case 'interval': return ['date-range', { from: date(first), to: second[0].kind === 'O' ? 'open' : date(second) }];
+  }
+}
+
+export function* extractNaturalLanguageValues(text, language) {
+  const tokens = tokenize(text, language);
+  const stream = tokens.map(token => token.kind).join('');
+  for (const [action, rule] of valueGrammar().rules) {
+    for (const match of stream.matchAll(rule)) {
+      const [[start, end], ...captures] = match.indices;
+      const groups = captures.map(range => range ? tokens.slice(...range) : []);
+      const result = interpret(action, groups, tokens[end - 1], language);
+      if (!result) continue;
+      const [kind, value] = result;
+      if (value === undefined || value === '' ||
+        Object.values(value).some(item => item === '' || item === undefined)) continue;
+      yield { start: tokens[start].start, end: tokens[end - 1].end, term: 'value:' + kind + ' ' + JSON.stringify(value) };
     }
   }
-  return results.sort((left, right) => left.start - right.start || right.end - left.end);
 }

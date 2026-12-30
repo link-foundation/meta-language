@@ -901,6 +901,10 @@ fn aliased_items<'c>(
         | Expr::Missing { item, .. }
         | Expr::Embed { item, .. }
         | Expr::Recover { item, .. } => aliased_items(item, program, aliased),
-        Expr::Empty | Expr::LexicalToken { .. } | Expr::Terminal { .. } | Expr::Ref(_) => {}
+        Expr::Empty
+        | Expr::InputStart
+        | Expr::LexicalToken { .. }
+        | Expr::Terminal { .. }
+        | Expr::Ref(_) => {}
     }
 }

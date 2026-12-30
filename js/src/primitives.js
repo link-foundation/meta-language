@@ -284,10 +284,10 @@ export class ParseConfiguration {
     triviaAttachmentPolicy = TriviaAttachmentPolicy.Combined,
     regionDetectionPolicy = 'Both',
     accessMode = 'mutable',
+    decodeDocumentStreams = true,
     embeddedRegionDepthLimit = readEmbeddedRegionDefaultLimit('depth'),
     embeddedRegionCountLimit = readEmbeddedRegionDefaultLimit('count'),
     embeddedRegionByteLimit = readEmbeddedRegionDefaultLimit('bytes'),
-    decodeDocumentStreams = true,
   } = {}) {
     for (const value of [embeddedRegionDepthLimit, embeddedRegionCountLimit, embeddedRegionByteLimit]) {
       if (typeof value !== 'number' || !acceptEmbeddedRegionLimit(value)) throw new RangeError('embedded region limits must be nonnegative safe integers');
@@ -295,10 +295,10 @@ export class ParseConfiguration {
     this.triviaAttachmentPolicy = triviaAttachmentPolicy;
     this.regionDetectionPolicy = regionDetectionPolicy;
     this.accessMode = accessMode;
+    this.decodeDocumentStreams = decodeDocumentStreams;
     this.embeddedRegionDepthLimit = embeddedRegionDepthLimit;
     this.embeddedRegionCountLimit = embeddedRegionCountLimit;
     this.embeddedRegionByteLimit = embeddedRegionByteLimit;
-    this.decodeDocumentStreams = decodeDocumentStreams;
   }
 
   static default() {

@@ -1,19 +1,24 @@
 #!/usr/bin/env node
 // Temporary, authenticated upstream assets. The manifest stores metadata only;
-// downloads reproduce the original bytes without compiling external grammars.
+// exact historical downloads and pinned registry builds reproduce the expected bytes.
 import { createHash, randomUUID } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { promisify } from 'node:util';
+import { makeScratchDirectory } from '../../scripts/lib/scratch.mjs';
 import { readStructuredDataLino } from '../src/structured-data-links.js';
+import { compileGrammarWebAssembly, compressGrammarWebAssembly } from './compile-grammar-webassembly.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const MANIFEST = 'parity/grammars/external-assets.lino';
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const manifests = new Map();
+const run = promisify(execFile);
 
 function readManifest(root) {
   const path = join(root, MANIFEST);
@@ -36,7 +41,7 @@ function settings(options = {}) {
   const cacheRoot = resolve(options.cacheRoot ?? process.env.META_LANGUAGE_EXTERNAL_GRAMMAR_CACHE ?? join(root, '.external-grammars'));
   const manifest = options.manifest ?? readManifest(root);
   if (manifest.schemaVersion !== 1 || !manifest.assets || Array.isArray(manifest.assets)) throw new Error('invalid external grammar asset manifest');
-  return { root, cacheRoot, manifest };
+  return { root, cacheRoot, manifest, previousBuild: Promise.resolve() };
 }
 
 function record(path, context) {
@@ -215,10 +220,10 @@ async function responseBytes(response, limit) {
 
 // Fixed attempt/backoff caps do not change request timeouts or worker limits.
 // Only transport/status failures repeat; bytes are authenticated afterwards.
-async function downloadBytesWithRetries(url, limit, options) {
+async function downloadBytesWithRetries(url, limit, options, headers) {
   for (let attempt = 0; ; attempt++) {
     try {
-      const response = await (options.fetchImpl ?? fetch)(url, { signal: AbortSignal.timeout(options.timeoutMs ?? 30_000) });
+      const response = await (options.fetchImpl ?? fetch)(url, { headers, signal: AbortSignal.timeout(options.timeoutMs ?? 30_000) });
       return await responseBytes(response, limit);
     } catch (error) {
       if (!isTransientDownloadError(error) || attempt === 2) throw error;
@@ -229,12 +234,79 @@ async function downloadBytesWithRetries(url, limit, options) {
 
 function storeAcquired(path, bytes, context, options) {
   const target = options.materialize ? safeFile(context.root, path) : null;
-  const existing = target !== null && existsSync(target);
-  if (existing) verify(readFileSync(target), record(path, context), path);
+  const existing = target !== null && existsSync(target) && currentCopy(readFileSync(target), path, context);
   save(context.cacheRoot, path, bytes);
-  // Existing authenticated materialized files need no replacement, and a
-  // modified file must never be overwritten by a valid cache hit.
+  // Replace a predecessor only after the new bytes verify. Edited copies
+  // are still rejected by currentCopy before any write.
   if (options.materialize && !existing) save(context.root, path, bytes);
+}
+
+function currentCopy(bytes, path, context) {
+  const current = record(path, context);
+  if (bytes.length === current.bytes && digest(bytes) === current.sha256) {
+    verify(bytes, current, path);
+    return true;
+  }
+  const previous = context.manifest.previousAssets?.[path]?.find((asset) => bytes.length === asset.bytes && digest(bytes) === asset.sha256);
+  verify(bytes, previous ?? current, path);
+  return false;
+}
+
+function treeSitterCommand(version) {
+  if (process.env.TREE_SITTER_CLI) return [process.env.TREE_SITTER_CLI];
+  const args = ['--yes', '--package', `tree-sitter-cli@${version}`, 'tree-sitter'];
+  return process.platform === 'win32' ? ['cmd.exe', '/d', '/c', 'npx.cmd', ...args] : ['npx', ...args];
+}
+
+async function acquireRegistryBuild(path, asset, options) {
+  const { crate, url, bytes, sha256, directory, id, cli } = asset.build;
+  if (!/^[a-z0-9_-]+-\d+\.\d+\.\d+$/u.test(crate) || !/^[a-f0-9]{64}$/u.test(sha256)
+    || !Number.isSafeInteger(bytes) || bytes <= 0 || !/^[a-z0-9_]+$/u.test(id)
+    || !/^\d+\.\d+\.\d+$/u.test(cli) || (directory !== '.' && !/^[\w-]+(?:\/[\w-]+)*$/u.test(directory))
+    || new URL(url).origin !== 'https://static.crates.io') {
+    throw new Error(`invalid external grammar build pin: ${path}`);
+  }
+  const archive = await downloadBytesWithRetries(url, bytes, options);
+  if (archive.length !== bytes || digest(archive) !== sha256) throw new Error(`external grammar crate checksum mismatch: ${path}`);
+  const work = makeScratchDirectory(`external-grammar-${id}-`);
+  try {
+    const archivePath = join(work, 'source.crate');
+    await writeFile(archivePath, archive);
+    await run('tar', ['-xzf', 'source.crate'], { cwd: work });
+    const treeSitter = treeSitterCommand(cli);
+    const [command, ...prefix] = treeSitter;
+    const { stdout } = await run(command, [...prefix, '--version'], { cwd: work });
+    if (stdout.trim().split(/\s+/u).slice(0, 2).join(' ') !== `tree-sitter ${cli}`) {
+      throw new Error(`expected Tree-sitter CLI ${cli} for ${path}, received ${stdout.trim()}`);
+    }
+    const raw = await compileGrammarWebAssembly(work, join(crate, directory), id, treeSitter);
+    if (raw.length !== asset.decodedBytes || digest(raw) !== asset.decodedSha256) {
+      throw new Error(`decoded external grammar build checksum mismatch: ${path}`);
+    }
+    return compressGrammarWebAssembly(raw);
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+}
+
+// Full-history CI checkouts already contain the exact historical distribution.
+// After a transport outage use only the same commit and path as the pinned URL.
+// Shallow checkouts can request that blob without fetching the repository.
+async function readArchivedDownload(url, path, limit, root, failure, readContents) {
+  if (!isTransientDownloadError(failure)) throw failure;
+  const match = /^https:\/\/raw\.githubusercontent\.com\/link-foundation\/meta-language\/([a-f0-9]{40})\/(.+)$/u.exec(url);
+  if (!match || match[2] !== path) throw failure;
+  try {
+    const { stdout } = await run('git', ['--no-replace-objects', 'cat-file', 'blob', match[1] + ':' + path], {
+      cwd: root, encoding: 'buffer', maxBuffer: Math.max(limit, 1), timeout: 5000,
+      env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
+    });
+    return stdout;
+  } catch (error) {
+    if (error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' && error.message.startsWith('stdout')) throw new Error('external grammar archive exceeds its pinned size');
+  }
+  const encoded = path.split('/').map(encodeURIComponent).join('/');
+  return readContents(`https://api.github.com/repos/link-foundation/meta-language/contents/${encoded}?ref=${match[1]}`);
 }
 
 async function acquire(path, context, options) {
@@ -243,7 +315,8 @@ async function acquire(path, context, options) {
   for (const base of [context.cacheRoot, context.root]) {
     const target = safeFile(base, path);
     if (!existsSync(target)) continue;
-    const bytes = verify(readFileSync(target), asset, path);
+    const bytes = readFileSync(target);
+    if (!currentCopy(bytes, path, context)) continue;
     storeAcquired(path, bytes, context, options);
     return { path, reused: true };
   }
@@ -253,13 +326,21 @@ async function acquire(path, context, options) {
   // Keep every descriptor and its original order within each acquisition group.
   for (const download of [...downloads.filter(download => download.transform === 'identity'),
     ...downloads.filter(download => download.transform !== 'identity')]) {
+    let location = download.url;
     try {
-      const url = new URL(download.url);
+      const url = new URL(location);
       if (url.protocol !== 'https:') throw new Error('external grammar downloads require HTTPS');
       if (download.transform === 'gzip' && (!Number.isSafeInteger(asset.decodedBytes) || asset.decodedBytes < 0
         || !/^[a-f0-9]{64}$/.test(asset.decodedSha256))) throw new Error(`invalid decoded grammar asset pin: ${path}`);
       const limit = download.transform === 'gzip' ? asset.decodedBytes : asset.bytes;
-      const raw = await downloadBytesWithRetries(url.href, limit, options);
+      const raw = await downloadBytesWithRetries(url.href, limit, options).catch(error => {
+        if (download.transform !== 'identity') throw error;
+        return readArchivedDownload(url.href, path, limit, context.root, error, archive => {
+          errors.push(`${location}: ${error.message}`);
+          location = archive;
+          return downloadBytesWithRetries(archive, limit, options, { Accept: 'application/vnd.github.raw+json' });
+        });
+      });
       if (download.transform === 'gzip' && (raw.length !== asset.decodedBytes || digest(raw) !== asset.decodedSha256)) {
         throw new Error(`decoded external grammar asset checksum mismatch: ${path}`);
       }
@@ -268,11 +349,19 @@ async function acquire(path, context, options) {
       storeAcquired(path, bytes, context, options);
       return { path, reused: false };
     } catch (error) {
-      errors.push(`${download.url}: ${error.message}`);
+      errors.push(`${location}: ${error.message}`);
       if (!(error instanceof GrammarDownloadResponseError) && !isTransientDownloadError(error)) {
         throw new Error(`cannot download authenticated external grammar asset ${path}: ${errors.join('; ')}`, { cause: error });
       }
     }
+  }
+  if (asset.build) {
+    // Serialize compilers, including their first-time toolchain installation.
+    const build = context.previousBuild.then(() => acquireRegistryBuild(path, asset, options));
+    context.previousBuild = build.catch(() => {});
+    const bytes = verify(await build, asset, path);
+    storeAcquired(path, bytes, context, options);
+    return { path, reused: false };
   }
   throw new Error(`cannot download authenticated external grammar asset ${path}: ${errors.join('; ')}`);
 }

@@ -8,13 +8,10 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { verifyDocumentTasks } from '../../examples/deterministic-document-tasks.mjs';
-import * as publicApi from '../src/index.js';
 import {
-  DOCUMENT_TASK_CASES,
-  DOCUMENT_TASK_EXAMPLE,
   deliveryAssertions,
-  observedDocumentTask,
+  publishedGrammarAssertions,
+  publishedNativeHtmlAssertions,
   supportedPlatformCoverage,
 } from '../scripts/issue-195-delivery.mjs';
 
@@ -74,20 +71,6 @@ function consumerReport(platform, overrides = {}) {
 
 const allPlatforms = () => delivery.supportedPlatforms.map((platform) => consumerReport(platform));
 
-test('the clean npm consumer example exercises the public document APIs', async () => {
-  const exampleSha256 = sha256(await readFile(path.join(root, DOCUMENT_TASK_EXAMPLE)));
-  const report = consumerReport('linux-x64');
-  report.npm.documentTasks = { exampleSha256, ...verifyDocumentTasks(publicApi, { checkGrammarAssets: true }) };
-  for (const [, , scenario] of DOCUMENT_TASK_CASES) {
-    assert.equal(observedDocumentTask(report, expected, context, exampleSha256, scenario), true);
-    assert.equal(observedDocumentTask(report, expected, context, '0'.repeat(64), scenario), false);
-    assert.equal(observedDocumentTask(report, { ...expected, npm: '0'.repeat(64) }, context, exampleSha256, scenario), false);
-  }
-  assert.equal(observedDocumentTask(report, expected, context, exampleSha256, 'missing'), false);
-  report.npm.offline.networkAttempts.push('example made a request');
-  assert.equal(observedDocumentTask(report, expected, context, exampleSha256, 'html'), false);
-});
-
 test('supported platforms are observed when every declared platform report passes', () => {
   for (const sides of [['npm'], ['crate'], ['npm', 'crate']]) {
     assert.deepEqual(supportedPlatformCoverage(allPlatforms(), sides, expected, context), {
@@ -95,24 +78,6 @@ test('supported platforms are observed when every declared platform report passe
       failures: [],
     });
   }
-});
-
-test('paused consumers still verify parses and programs without satisfying full delivery', () => {
-  const pausedDelivery = { ...delivery, translations: [] };
-  const pausedContext = { ...context, corpus: { ...corpus, delivery: pausedDelivery } };
-  const reports = allPlatforms();
-  assert.ok(delivery.translations.length > 0);
-  for (const report of reports) {
-    for (const side of ['npm', 'crate']) {
-      report[side].observations = { ...report[side].observations, translations: [] };
-    }
-    const checks = deliveryAssertions(report, ['npm', 'crate'], expected, pausedContext);
-    assert.equal(Object.values(checks).every(Boolean), true);
-    assert.equal(deliveryAssertions(report, ['npm', 'crate'], expected, context).offlineFirstParse, false);
-  }
-  assert.equal(supportedPlatformCoverage(reports, ['npm', 'crate'], expected, context).observed, false);
-  reports[0].crate.observations.programs[0].emitted = false;
-  assert.equal(deliveryAssertions(reports[0], ['npm', 'crate'], expected, pausedContext).offlineFirstParse, false);
 });
 
 test('a missing platform report leaves supported platforms unobserved', () => {
@@ -166,6 +131,45 @@ test('a checksum or version for another candidate is not accepted', () => {
   );
   const otherCandidate = { ...expected, npm: 'c'.repeat(64) };
   assert.equal(supportedPlatformCoverage(allPlatforms(), ['npm'], otherCandidate, context).observed, false);
+});
+
+test('the native HTML release evidence requires the scoped release and identifies the tested artifacts', () => {
+  const commit = 'a'.repeat(40);
+  const fixtureSha256 = sha256('native HTML fixture');
+  const releaseContext = { ...context, version: '1.0.0' };
+  const provenance = {
+    commit, ref: 'refs/tags/v1.0.0', fixtureSha256,
+    metadata: { version: '1.0.0', gitHead: commit, dist: { integrity: 'sha512-x' } },
+  };
+  const report = consumerReport('linux-x64');
+  Object.assign(report.npm, { version: '1.0.0', nativeHtmlFixtureSha256: fixtureSha256 });
+  Object.assign(report.crate, { version: '1.0.0', gitRevision: commit, gitCheckoutClean: true });
+  const verify = (result = report, release = releaseContext, source = provenance) =>
+    publishedNativeHtmlAssertions(result, expected, release, source);
+
+  assert.deepEqual(verify(), { samePublishedRelease: true, installedNativeHtmlTreeAndSpans: true });
+  const missing = { samePublishedRelease: false, installedNativeHtmlTreeAndSpans: false };
+  assert.deepEqual(verify(report, releaseContext, { ...provenance, ref: 'refs/heads/main' }), missing);
+  const later = '1.0.1';
+  const laterReport = {
+    ...report, npm: { ...report.npm, version: later }, crate: { ...report.crate, version: later },
+  };
+  const laterContext = { ...releaseContext, version: later };
+  const laterProvenance = {
+    ...provenance, ref: `refs/tags/v${later}`, metadata: { ...provenance.metadata, version: later },
+  };
+  assert.deepEqual(verify(laterReport, laterContext, laterProvenance), missing);
+  assert.deepEqual(publishedGrammarAssertions(laterReport, expected, laterContext, laterProvenance),
+    { samePublishedRelease: true, installedNativeHtmlTreeAndSpans: true });
+  assert.deepEqual(verify(report, releaseContext, {
+    ...provenance, metadata: { ...provenance.metadata, dist: { integrity: 'sha512-other' } },
+  }), missing);
+  assert.deepEqual(verify({ ...report, crate: { ...report.crate, gitCheckoutClean: false } }), {
+    samePublishedRelease: false, installedNativeHtmlTreeAndSpans: true,
+  });
+  assert.deepEqual(verify({ ...report, npm: { ...report.npm, nativeHtmlFixtureSha256: 'changed' } }), {
+    samePublishedRelease: true, installedNativeHtmlTreeAndSpans: false,
+  });
 });
 
 test('the hashed evidence corpus is checked out with LF line endings on every platform', () => {

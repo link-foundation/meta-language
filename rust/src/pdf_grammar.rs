@@ -25,33 +25,38 @@
 
 use crate::builtin_grammar::{GrammarNode, fill_extras, propagate_errors};
 
+mod stream;
+
 /// Parses `text` as a PDF file into a lossless CST.
 pub fn parse_pdf_cst(text: &str) -> GrammarNode {
-    PdfGrammarParser::new(text, false).file()
+    parse_pdf_cst_with_bytes(text, false)
 }
 
-pub(crate) fn parse_binary_pdf_cst(text: &str) -> GrammarNode {
-    PdfGrammarParser::new(text, true).file()
+pub fn parse_pdf_cst_with_bytes(text: &str, byte_string: bool) -> GrammarNode {
+    PdfGrammarParser {
+        text,
+        bytes: text.as_bytes(),
+        position: 0,
+        limit: text.len(),
+        content: false,
+        byte_string,
+    }
+    .file()
 }
 
-pub(crate) fn parse_pdf_content_cst(text: &str) -> Option<GrammarNode> {
-    let mut parser = PdfGrammarParser::new(text, false);
+pub fn parse_pdf_content_cst(text: &str) -> Option<GrammarNode> {
+    let mut parser = PdfGrammarParser {
+        text,
+        bytes: text.as_bytes(),
+        position: 0,
+        limit: text.len(),
+        content: true,
+        byte_string: false,
+    };
     let tree = parser.content_stream(0, text.len())?;
     Some(fill_extras(tree, &mut |start, end| {
         parser.lex_gap(start, end)
     }))
-}
-
-fn mark_invalid_source_characters(node: &mut GrammarNode, text: &str) {
-    if node.field == Some("data") {
-        return;
-    }
-    if node.children.is_empty() && text[node.start..node.end].contains('\0') {
-        node.is_error = true;
-    }
-    for child in &mut node.children {
-        mark_invalid_source_characters(child, text);
-    }
 }
 
 // Keywords of the COS file structure, kept as anonymous tokens.
@@ -78,36 +83,6 @@ const VALUE_TOKENS: [&str; 7] = [
     "hex_string",
 ];
 
-// Dictionary keys of the page content, form XObject and pattern streams whose
-// data is parsed as a content stream.
-const CONTENT_STREAM_KEYS: [&str; 22] = [
-    "/Length",
-    "/Type",
-    "/Subtype",
-    "/FormType",
-    "/BBox",
-    "/Matrix",
-    "/Resources",
-    "/Group",
-    "/Ref",
-    "/Metadata",
-    "/PieceInfo",
-    "/LastModified",
-    "/StructParent",
-    "/StructParents",
-    "/OPI",
-    "/OC",
-    "/Name",
-    "/PatternType",
-    "/PaintType",
-    "/TilingType",
-    "/XStep",
-    "/YStep",
-];
-
-// The largest integer a JavaScript number holds exactly, bounding `/Length`.
-const MAX_SAFE_INTEGER: u64 = (1 << 53) - 1;
-
 #[derive(Clone, Copy)]
 struct Token<'a> {
     kind: &'static str,
@@ -122,21 +97,10 @@ struct PdfGrammarParser<'a> {
     position: usize,
     limit: usize,
     content: bool,
-    binary: bool,
+    byte_string: bool,
 }
 
 impl<'a> PdfGrammarParser<'a> {
-    const fn new(text: &'a str, binary: bool) -> Self {
-        Self {
-            text,
-            bytes: text.as_bytes(),
-            position: 0,
-            limit: text.len(),
-            content: false,
-            binary,
-        }
-    }
-
     // pdf_file = header (item | end_of_file)*
     fn file(mut self) -> GrammarNode {
         let mut children = Vec::new();
@@ -180,15 +144,9 @@ impl<'a> PdfGrammarParser<'a> {
             let end = last.end;
             children.push(GrammarNode::missing("end_of_file", true, end));
         }
-        let mut root = fill_extras(
-            GrammarNode::node("pdf_file", 0, self.text.len(), children),
-            &mut |start, end| self.lex_gap(start, end),
-        );
-        if self.bytes.contains(&0) {
-            mark_invalid_source_characters(&mut root, self.text);
-        }
+        let mut root = GrammarNode::node("pdf_file", 0, self.text.len(), children);
         propagate_errors(&mut root);
-        root
+        fill_extras(root, &mut |start, end| self.lex_gap(start, end))
     }
 
     // indirect_object = integer integer "obj" (object | stream)? "endobj"
@@ -240,200 +198,6 @@ impl<'a> PdfGrammarParser<'a> {
             push_error(&mut children, error, false);
         }
         Some(GrammarNode::spanning("indirect_object", children))
-    }
-
-    // stream = dictionary "stream" EOL data? EOL? "endstream"
-    fn stream(&mut self, dictionary: GrammarNode) -> GrammarNode {
-        let keyword_end = self.position + 6;
-        let keyword = GrammarNode::anonymous("stream", self.position, keyword_end);
-        let mut data_start = keyword_end;
-        if self.bytes[data_start..].starts_with(b"\r\n") {
-            data_start += 2;
-        } else if matches!(self.byte(data_start), Some(b'\n' | b'\r')) {
-            data_start += 1;
-        }
-        let (data_end, endstream) = self.stream_extent(&dictionary, data_start);
-        let data = (data_end > data_start).then(|| {
-            self.stream_data(&dictionary, data_start, data_end)
-                .with_field("data")
-        });
-        let mut children = vec![dictionary.with_field("dictionary"), keyword];
-        children.extend(data);
-        if let Some(endstream) = endstream {
-            children.push(GrammarNode::anonymous(
-                "endstream",
-                endstream,
-                endstream + 9,
-            ));
-            self.position = endstream + 9;
-        } else {
-            children.push(GrammarNode::missing("endstream", false, data_end));
-            self.position = data_end;
-        }
-        GrammarNode::spanning("stream", children)
-    }
-
-    // The end of the stream data and the start of `endstream`, if present.
-    fn stream_extent(&self, dictionary: &GrammarNode, data_start: usize) -> (usize, Option<usize>) {
-        if let Some(length) = direct_length(dictionary, self.text) {
-            if !self.binary
-                && let Some(end) = data_start
-                    .checked_add(length)
-                    .filter(|end| self.text.is_char_boundary(*end))
-                && let Some(keyword) = self.endstream_after(end)
-            {
-                return (end, Some(keyword));
-            }
-            let mut binary_end = data_start;
-            let mut remaining = length;
-            for character in self.text[data_start..].chars() {
-                if remaining == 0 || u32::from(character) > 255 {
-                    break;
-                }
-                binary_end += character.len_utf8();
-                remaining -= 1;
-            }
-            if remaining == 0
-                && let Some(keyword) = self.endstream_after(binary_end)
-            {
-                return (binary_end, Some(keyword));
-            }
-        }
-        let mut keyword = find(self.bytes, b"endstream", data_start);
-        while let Some(found) = keyword {
-            if !is_regular(self.byte(found + 9)) {
-                break;
-            }
-            keyword = find(self.bytes, b"endstream", found + 1);
-        }
-        let Some(keyword) = keyword else {
-            return (self.text.len(), None);
-        };
-        let mut end = keyword;
-        if self.byte(end - 1) == Some(b'\n') {
-            end -= 1;
-        }
-        if self.byte(end - 1) == Some(b'\r') {
-            end -= 1;
-        }
-        (end.max(data_start), Some(keyword))
-    }
-
-    fn endstream_after(&self, end: usize) -> Option<usize> {
-        let mut keyword = end;
-        while is_white(self.byte(keyword)) {
-            keyword += 1;
-        }
-        self.at_keyword_at(keyword, "endstream").then_some(keyword)
-    }
-
-    fn stream_data(&mut self, dictionary: &GrammarNode, start: usize, end: usize) -> GrammarNode {
-        is_content_stream_dictionary(dictionary, self.text)
-            .then(|| self.content_stream(start, end))
-            .flatten()
-            .unwrap_or_else(|| GrammarNode::node("stream_data", start, end, Vec::new()))
-    }
-
-    // content_stream = (operation | inline_image)*, or None unless the whole
-    // range parses cleanly.
-    fn content_stream(&mut self, start: usize, end: usize) -> Option<GrammarNode> {
-        let saved = (self.position, self.limit, self.content);
-        (self.position, self.limit, self.content) = (start, end, true);
-        let mut children = Vec::new();
-        let mut operands = Vec::new();
-        let mut clean = true;
-        loop {
-            self.skip_trivia();
-            if self.position >= self.limit {
-                break;
-            }
-            let token = self.lex(self.position);
-            if is_keyword(token, "BI") && operands.is_empty() {
-                let Some(image) = self.inline_image(token) else {
-                    clean = false;
-                    break;
-                };
-                children.push(image);
-            } else if token.kind == "keyword" {
-                let mut operation = std::mem::take(&mut operands)
-                    .into_iter()
-                    .map(|operand: GrammarNode| operand.with_field("operand"))
-                    .collect::<Vec<_>>();
-                operation.push(
-                    GrammarNode::node("operator", token.start, token.end, Vec::new())
-                        .with_field("operator"),
-                );
-                children.push(GrammarNode::spanning("operation", operation));
-                self.position = token.end;
-            } else {
-                let Some(mut operand) = self.object() else {
-                    clean = false;
-                    break;
-                };
-                if propagate_errors(&mut operand) {
-                    clean = false;
-                    break;
-                }
-                operands.push(operand);
-            }
-        }
-        (self.position, self.limit, self.content) = saved;
-        (clean && operands.is_empty())
-            .then(|| GrammarNode::node("content_stream", start, end, children))
-    }
-
-    // inline_image = "BI" dictionary_entry* "ID" WHITE image_data? WHITE "EI"
-    fn inline_image(&mut self, begin: Token<'a>) -> Option<GrammarNode> {
-        let mut children = vec![GrammarNode::anonymous("BI", begin.start, begin.end)];
-        self.position = begin.end;
-        loop {
-            self.skip_trivia();
-            if self.position >= self.limit {
-                return None;
-            }
-            let token = self.lex(self.position);
-            if is_keyword(token, "ID") {
-                children.push(GrammarNode::anonymous("ID", token.start, token.end));
-                self.position = token.end;
-                break;
-            }
-            if token.kind != "name" {
-                return None;
-            }
-            self.position = token.end;
-            self.skip_trivia();
-            let mut value = self.object()?;
-            if propagate_errors(&mut value) {
-                return None;
-            }
-            children.push(GrammarNode::spanning(
-                "dictionary_entry",
-                vec![leaf_for(token).with_field("key"), value.with_field("value")],
-            ));
-        }
-        if !is_white(self.byte(self.position)) {
-            return None;
-        }
-        let data_start = self.position + 1;
-        let mut end = find(self.bytes, b"EI", data_start);
-        while let Some(found) = end {
-            if found + 2 > self.limit
-                || (is_white(self.byte(found - 1))
-                    && (found + 2 == self.limit || is_white(self.byte(found + 2))))
-            {
-                break;
-            }
-            end = find(self.bytes, b"EI", found + 1);
-        }
-        let end = end.filter(|end| end + 2 <= self.limit)?;
-        if end - 1 > data_start {
-            children.push(
-                GrammarNode::node("image_data", data_start, end - 1, Vec::new()).with_field("data"),
-            );
-        }
-        children.push(GrammarNode::anonymous("EI", end, end + 2));
-        self.position = end + 2;
-        Some(GrammarNode::spanning("inline_image", children))
     }
 
     // cross_reference_table = "xref" cross_reference_subsection*
@@ -893,4 +657,101 @@ impl<'a> PdfGrammarParser<'a> {
     }
 }
 
-include!("pdf_grammar/syntax.rs");
+fn last_end(children: &[GrammarNode]) -> usize {
+    children.last().map_or(0, |child| child.end)
+}
+
+// Appends `error` to `children`, extending a preceding ERROR node; with
+// `keep_objects`, well-formed objects are appended as they are.
+fn push_error(children: &mut Vec<GrammarNode>, error: GrammarNode, keep_objects: bool) {
+    if keep_objects && !error.is_error && error.named && error.term != "keyword" {
+        children.push(error);
+        return;
+    }
+    let (start, end) = (error.start, error.end);
+    let nodes = if error.is_error {
+        error.children
+    } else {
+        vec![error]
+    };
+    match children.last_mut() {
+        Some(last) if last.is_error => {
+            last.children.extend(nodes);
+            last.end = end;
+        }
+        _ => children.push(GrammarNode::error(start, end, nodes)),
+    }
+}
+
+fn leaf_for(token: Token<'_>) -> GrammarNode {
+    if VALUE_TOKENS.contains(&token.kind) {
+        return GrammarNode::node(token.kind, token.start, token.end, Vec::new());
+    }
+    if token.kind == "keyword" {
+        return COS_KEYWORDS
+            .iter()
+            .find(|keyword| **keyword == token.text)
+            .map_or_else(
+                || GrammarNode::node("keyword", token.start, token.end, Vec::new()),
+                |keyword| GrammarNode::anonymous(keyword, token.start, token.end),
+            );
+    }
+    GrammarNode::anonymous(token.kind, token.start, token.end)
+}
+
+// Object, generation, cross-reference and offset numbers are unsigned digits.
+fn is_unsigned(token: Token<'_>) -> bool {
+    token.kind == "integer" && token.text.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+fn is_keyword(token: Token<'_>, keyword: &str) -> bool {
+    token.kind == "keyword" && token.text == keyword
+}
+
+fn is_header(bytes: &[u8]) -> bool {
+    let Some(version) = bytes.strip_prefix(b"%PDF-") else {
+        return false;
+    };
+    let mut parts = version.splitn(2, |byte| *byte == b'.');
+    let is_digits = |part: &[u8]| !part.is_empty() && part.iter().all(u8::is_ascii_digit);
+    matches!((parts.next(), parts.next()), (Some(major), Some(minor)) if is_digits(major) && is_digits(minor))
+}
+
+fn is_integer(run: &[u8]) -> bool {
+    let digits = run
+        .strip_prefix(b"+")
+        .or_else(|| run.strip_prefix(b"-"))
+        .unwrap_or(run);
+    !digits.is_empty() && digits.iter().all(u8::is_ascii_digit)
+}
+
+fn is_real(run: &[u8]) -> bool {
+    let unsigned = run
+        .strip_prefix(b"+")
+        .or_else(|| run.strip_prefix(b"-"))
+        .unwrap_or(run);
+    let Some(point) = unsigned.iter().position(|byte| *byte == b'.') else {
+        return false;
+    };
+    let (whole, fraction) = (&unsigned[..point], &unsigned[point + 1..]);
+    whole.iter().all(u8::is_ascii_digit)
+        && fraction.iter().all(u8::is_ascii_digit)
+        && !(whole.is_empty() && fraction.is_empty())
+}
+
+// The first index of `needle` in `haystack` at or after `from`.
+fn find(haystack: &[u8], needle: &[u8], from: usize) -> Option<usize> {
+    haystack
+        .get(from..)?
+        .windows(needle.len())
+        .position(|window| window == needle)
+        .map(|index| index + from)
+}
+
+const fn is_white(byte: Option<u8>) -> bool {
+    matches!(byte, Some(b' ' | b'\n' | b'\r' | b'\t' | 0x0c | 0))
+}
+
+fn is_regular(byte: Option<u8>) -> bool {
+    byte.is_some_and(|byte| !is_white(Some(byte)) && !b"()<>[]{}/%".contains(&byte))
+}

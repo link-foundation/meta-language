@@ -23,11 +23,9 @@ pub fn read_reference_identity_comparison_error(
     operation: &str,
     left_kind: &str,
     right_kind: &str,
-    operands: (bool, bool, bool),
-    domain: (bool, bool, bool),
+    [left_reference, right_reference, same_domain]: [bool; 3],
+    [domain_present, domain_reference, same_operation_domain]: [bool; 3],
 ) -> String {
-    let (left_reference, right_reference, same_domain) = operands;
-    let (domain_present, domain_reference, same_operation_domain) = domain;
     if ((!left_reference && !right_reference) && !domain_reference)
         || (((self::accept_reference_identity_comparison(
             operation,

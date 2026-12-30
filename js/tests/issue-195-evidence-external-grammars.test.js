@@ -98,13 +98,20 @@ test('JavaScript grammar checks and publication provision their assets explicitl
     ['publish', /npm publish --provenance/u],
   ]) {
     const job = javascript.get(id);
-    const provision = job.steps.findIndex((step) => step.run.includes(downloader));
+    const first = job.steps.findIndex((step) => step.run.includes(downloader));
+    const provision = id === 'publish' ? first + 1 : first;
     const consumer = job.steps.findIndex((step) => command.test(step.run));
+    if (id === 'publish') {
+      assert.ok(first >= 0);
+      assert.match(job.steps[first].run.trim(), /external-grammar-cache\.mjs --group wasm --check$/u);
+      assert.doesNotMatch(job.steps[first].text, /continue-on-error:\s*true/u);
+      assert.ok(job.steps[provision].run.includes(downloader));
+    }
     assert.ok(provision >= 0 && consumer > provision, `${id} provisions before consuming grammar assets`);
     assert.match(job.steps[provision].run, id === 'publish' ? /--group wasm --materialize/u : /--all --materialize/u);
     assert.doesNotMatch(job.steps[provision].text, /continue-on-error:\s*true/u);
     const install = job.steps.findIndex((step) => /npm ci\b/u.test(step.run));
-    assert.ok(install >= 0 && install < provision, `${id} installs the linked manifest reader before provisioning`);
+    assert.ok(install >= 0 && install < first, `${id} installs the linked manifest reader before provisioning`);
     teardown(job);
   }
 });

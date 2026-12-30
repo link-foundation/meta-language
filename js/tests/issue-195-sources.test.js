@@ -179,7 +179,6 @@ test('the remaining-scope issue is checked and refreshed independently of the or
 });
 
 test('source discovery includes every original and follow-up discussion endpoint', async () => {
-  const followUpIssues = [230, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 248];
   const endpoints = [];
   const discussion = await fetchLiveDiscussion({ request: async (endpoint) => {
     endpoints.push(endpoint);
@@ -193,22 +192,70 @@ test('source discovery includes every original and follow-up discussion endpoint
   } });
   assert.deepEqual(endpoints.sort(), [
     'issues/195', 'issues/195/comments?per_page=100',
+    'issues/197', 'issues/197/comments?per_page=100',
     'issues/199', 'issues/199/comments?per_page=100',
     'issues/224', 'issues/224/comments?per_page=100',
-    ...followUpIssues.flatMap(number => [`issues/${number}`, `issues/${number}/comments?per_page=100`]),
+    'issues/230', 'issues/230/comments?per_page=100',
+    'issues/232', 'issues/232/comments?per_page=100',
+    'issues/233', 'issues/233/comments?per_page=100',
+    'issues/234', 'issues/234/comments?per_page=100',
+    'issues/235', 'issues/235/comments?per_page=100',
+    'issues/236', 'issues/236/comments?per_page=100',
+    'issues/237', 'issues/237/comments?per_page=100',
+    'issues/238', 'issues/238/comments?per_page=100',
+    'issues/239', 'issues/239/comments?per_page=100',
+    'issues/240', 'issues/240/comments?per_page=100',
+    'issues/241', 'issues/241/comments?per_page=100',
+    'issues/242', 'issues/242/comments?per_page=100',
+    'issues/243', 'issues/243/comments?per_page=100',
+    'issues/244', 'issues/244/comments?per_page=100',
+    'issues/248', 'issues/248/comments?per_page=100',
+    'issues/256', 'issues/256/comments?per_page=100',
+    'issues/279', 'issues/279/comments?per_page=100',
+    'issues/257', 'issues/257/comments?per_page=100',
     'issues/196/comments?per_page=100', 'pulls/196/comments?per_page=100', 'pulls/196/reviews?per_page=100',
     'issues/201/comments?per_page=100', 'pulls/201/comments?per_page=100', 'pulls/201/reviews?per_page=100',
     'issues/226/comments?per_page=100', 'pulls/226/comments?per_page=100', 'pulls/226/reviews?per_page=100',
-    'issues/246/comments?per_page=100', 'pulls/246/comments?per_page=100', 'pulls/246/reviews?per_page=100',
+    'issues/249/comments?per_page=100', 'pulls/249/comments?per_page=100', 'pulls/249/reviews?per_page=100',
+    'issues/247/comments?per_page=100', 'pulls/247/comments?per_page=100', 'pulls/247/reviews?per_page=100',
+    'issues/251/comments?per_page=100', 'pulls/251/comments?per_page=100', 'pulls/251/reviews?per_page=100',
+    'issues/250/comments?per_page=100', 'pulls/250/comments?per_page=100', 'pulls/250/reviews?per_page=100',
+    'issues/253/comments?per_page=100', 'pulls/253/comments?per_page=100', 'pulls/253/reviews?per_page=100',
+    'issues/255/comments?per_page=100', 'pulls/255/comments?per_page=100', 'pulls/255/reviews?per_page=100',
+    'issues/258/comments?per_page=100', 'pulls/258/comments?per_page=100', 'pulls/258/reviews?per_page=100',
   ].map((endpoint) => `repos/link-foundation/meta-language/${endpoint}`).sort());
   assert.equal(discussion.issue.number, 195);
-  assert.deepEqual(discussion.issues.map(({ number }) => number), [199, 224, ...followUpIssues]);
+  assert.deepEqual(discussion.issues.map(({ number }) => number), [197, 199, 224, 230, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 248, 256, 257, 279]);
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/199/comments')));
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/201/comments')));
   assert.ok(discussion.comments.some(({ body }) => body.includes('issues/226/comments')));
-  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/246/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/230/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/232/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/233/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/234/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/236/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/238/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/239/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/240/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/241/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/243/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/244/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/247/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/248/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/251/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/250/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/237/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/253/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/255/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/256/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/257/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/279/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/258/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/197/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('issues/249/comments')));
+  assert.ok(discussion.comments.some(({ body }) => body.includes('pulls/249/comments')));
   const reviews = discussion.comments.filter(({ body }) => body === 'A reviewed requirement');
-  assert.equal(reviews.length, 4);
+  assert.equal(reviews.length, 10);
   assert.ok(reviews.every(({ created_at, updated_at }) => created_at === updated_at && updated_at === '2026-10-12T00:00:00Z'));
   assert.ok(discussion.comments.every(({ body }) => body !== ''));
 });
@@ -219,8 +266,8 @@ test('follow-up comment permalinks are validated without assuming pull request 1
   for (const url of [
     'https://github.com/link-foundation/meta-language/pull/201#issuecomment-1',
     'https://github.com/link-foundation/meta-language/pull/226#issuecomment-1',
-    'https://github.com/link-foundation/meta-language/pull/246#issuecomment-1',
     'https://github.com/link-foundation/meta-language/issues/199#issuecomment-1',
+    'https://github.com/link-foundation/meta-language/issues/248#issuecomment-1',
   ]) {
     discussion.register.requirementSources[1].url = url;
     const sources = Object.fromEntries(discussion.register.requirementSources.map(({ key, url }) => [key, url]));

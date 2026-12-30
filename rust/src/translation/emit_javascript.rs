@@ -346,11 +346,8 @@ impl<'p> JavaScriptEmitter<'p> {
     }
 
     fn function(&mut self, entry: &Decl, function: &FnDecl) -> Result<String> {
-        let preserve = if self.scoped_bindings {
-            super::scoped_binding_emission::function_role(self.program, function)?
-        } else {
-            false
-        };
+        let preserve = self.scoped_bindings
+            && super::scoped_binding_emission::function_role(self.program, function)?;
         let local = |name: &str| {
             if self.scoped_bindings {
                 (self.state.ident)(&super::scoped_binding_emission_rules::render_java_script_scoped_binding_identifier(name, preserve))

@@ -1,0 +1,14 @@
+report:
+  sequence introduction statehood
+introduction:
+  English "News: "
+  Russian "Новости: "
+unrelated:
+  sequence greeting "full stop"
+greeting:
+  English Hello
+  Russian Привет
+echo:
+  sequence greeting gap greeting
+gap:
+  literal " "

@@ -1,0 +1,408 @@
+grammar-document:
+  grammar
+    format gbnf
+    start root
+  rule root normal
+    seq
+      ref space
+      ref value
+      ref space
+  rule space normal
+    repeat0
+      class plain
+        char %20
+        char %09
+        char %0D
+        char %0A
+  rule value normal
+    choice unordered
+      ref object
+      ref array
+      ref string
+      ref number
+      ref boolean
+      ref null
+  rule object normal
+    seq
+      literal %7B
+      ref space
+      optional
+        seq
+          ref member
+          repeat0
+            seq
+              ref separator
+              ref member
+          ref space
+      literal %7D
+  rule member normal
+    seq
+      ref string
+      ref colon
+      ref value
+  rule colon normal
+    seq
+      ref space
+      literal %3A
+      ref space
+  rule separator normal
+    seq
+      ref space
+      literal %2C
+      ref space
+  rule array normal
+    seq
+      literal %5B
+      ref space
+      optional
+        seq
+          ref value
+          repeat0
+            seq
+              ref separator
+              ref value
+          ref space
+      literal %5D
+  rule boolean normal
+    choice unordered
+      literal true
+      literal false
+  rule null normal
+    literal null
+  rule integer normal
+    seq
+      optional
+        literal -
+      ref natural
+  rule natural normal
+    choice unordered
+      literal 0
+      seq
+        class plain
+          range 1 9
+        repeat0
+          ref digit
+  rule number normal
+    seq
+      ref integer
+      optional
+        seq
+          literal .
+          repeat1
+            ref digit
+      optional
+        seq
+          class plain
+            char e
+            char E
+          optional
+            class plain
+              char %2B
+              char -
+          repeat1
+            ref digit
+  rule digit normal
+    class plain
+      range 0 9
+  rule hexadecimal normal
+    class plain
+      range a f
+      range A F
+      range 0 9
+  rule string normal
+    seq
+      literal %22
+      repeat0
+        ref character
+      literal %22
+  rule character normal
+    choice unordered
+      class plain
+        range %20 %21
+        range %23 %5B
+        range %5D %F4%8F%BF%BF
+      seq
+        literal %5C
+        choice unordered
+          class plain
+            char %22
+            char %5C
+            char %2F
+            char b
+            char f
+            char n
+            char r
+            char t
+          seq
+            literal u
+            repeat 4 4
+              ref hexadecimal
+  rule uuid normal
+    seq
+      repeat 8 8
+        ref hexadecimal
+      literal -
+      repeat 4 4
+        ref hexadecimal
+      literal -
+      repeat 4 4
+        ref hexadecimal
+      literal -
+      repeat 4 4
+        ref hexadecimal
+      literal -
+      repeat 12 12
+        ref hexadecimal
+  rule date normal
+    choice unordered
+      seq
+        repeat 4 4
+          ref digit
+        literal -
+        choice unordered
+          seq
+            choice unordered
+              seq
+                literal 0
+                class plain
+                  char 1
+                  char 3
+                  char 5
+                  char 7
+                  char 8
+              seq
+                literal 1
+                class plain
+                  char 0
+                  char 2
+            literal -
+            choice unordered
+              ref day
+              literal 31
+          seq
+            choice unordered
+              seq
+                literal 0
+                class plain
+                  char 4
+                  char 6
+                  char 9
+              literal 11
+            literal -
+            ref day
+          seq
+            literal 02-
+            choice unordered
+              seq
+                literal 0
+                class plain
+                  range 1 9
+              seq
+                literal 1
+                ref digit
+              seq
+                literal 2
+                class plain
+                  range 0 8
+      seq
+        choice unordered
+          seq
+            repeat 2 2
+              ref digit
+            ref fourth
+          seq
+            choice unordered
+              ref fourth
+              literal 00
+            literal 00
+        literal -02-29
+  rule day normal
+    choice unordered
+      seq
+        literal 0
+        class plain
+          range 1 9
+      seq
+        class plain
+          char 1
+          char 2
+        ref digit
+      literal 30
+  rule fourth normal
+    choice unordered
+      seq
+        literal 0
+        class plain
+          char 4
+          char 8
+      seq
+        class plain
+          char 2
+          char 4
+          char 6
+          char 8
+        class plain
+          char 0
+          char 4
+          char 8
+      seq
+        class plain
+          char 1
+          char 3
+          char 5
+          char 7
+          char 9
+        class plain
+          char 2
+          char 6
+  rule datetime normal
+    seq
+      ref date
+      class plain
+        char T
+        char t
+      ref hour
+      literal %3A
+      ref minute
+      literal %3A
+      ref minute
+      optional
+        seq
+          literal .
+          repeat1
+            ref digit
+      choice unordered
+        class plain
+          char Z
+          char z
+        seq
+          class plain
+            char %2B
+            char -
+          ref hour
+          literal %3A
+          ref minute
+  rule hour normal
+    choice unordered
+      seq
+        class plain
+          char 0
+          char 1
+        ref digit
+      seq
+        literal 2
+        class plain
+          range 0 3
+  rule minute normal
+    seq
+      class plain
+        range 0 5
+      ref digit
+  rule email normal
+    seq
+      ref atom
+      repeat0
+        seq
+          literal .
+          ref atom
+      literal %40
+      ref label
+      repeat0
+        seq
+          literal .
+          ref label
+  rule atom normal
+    repeat1
+      class plain
+        range a z
+        range A Z
+        range 0 9
+        char %21
+        char %23
+        char %24
+        char %25
+        char %26
+        char %27
+        char %2A
+        char %2B
+        char %2F
+        char %3D
+        char %3F
+        char %5E
+        char _
+        char %60
+        char %7B
+        char %7C
+        char %7D
+        char %7E
+        char -
+  rule label normal
+    seq
+      class plain
+        range a z
+        range A Z
+        range 0 9
+      optional
+        seq
+          repeat 0 61
+            class plain
+              range a z
+              range A Z
+              range 0 9
+              char -
+          class plain
+            range a z
+            range A Z
+            range 0 9
+  rule dot normal
+    choice unordered
+      class negated
+        range %00 %1F
+        char %22
+        char %5C
+        char %E2%80%A8
+        char %E2%80%A9
+      seq
+        literal %5C
+        choice unordered
+          class plain
+            char %22
+            char %5C
+            char b
+            char f
+            char t
+            char %2F
+          seq
+            literal u00
+            choice unordered
+              seq
+                literal 0
+                class plain
+                  range 0 7
+                  char b
+                  range e f
+              seq
+                literal 1
+                ref hexadecimal
+  rule blank normal
+    choice unordered
+      class plain
+        char %20
+        char %C2%A0
+        char %E1%9A%80
+        range %E2%80%80 %E2%80%8A
+        char %E2%80%A8
+        char %E2%80%A9
+        char %E2%80%AF
+        char %E2%81%9F
+        char %E3%80%80
+        char %EF%BB%BF
+      seq
+        literal %5C
+        choice unordered
+          class plain
+            char t
+            char r
+            char n
+            char f
+          literal u000b

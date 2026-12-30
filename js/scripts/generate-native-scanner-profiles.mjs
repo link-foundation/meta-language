@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseGrammarLinks, renderGrammarLinks } from '../src/grammar-links.js';
+import { parseGrammarLinks, renderFlatGrammarLinks } from '../src/grammar-links.js';
 import { scannerFamilies } from './scanner-families.mjs';
 import { readProjectData } from './project-data.mjs';
 
@@ -14,7 +14,7 @@ const namingFile = 'parity/naming/grammar-name-expansions.json';
 /** Canonical scanner declarations from a language-owned JSON profile. */
 export function nativeScannerProfile(profile) {
   const generated = scannerFamilies(profile);
-  const text = renderGrammarLinks(parseGrammarLinks(`(grammar (start unused))\n${generated}(rule unused normal (literal x))\n`));
+  const text = renderFlatGrammarLinks(parseGrammarLinks(`(grammar (start unused))\n${generated}(rule unused normal (literal x))\n`));
   return `${text.split('\n').filter(line => line.startsWith('(scanner ') || line.startsWith('(rule ') && !line.startsWith('(rule unused ')).join('\n')}\n`;
 }
 

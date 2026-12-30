@@ -15,7 +15,8 @@ function frameValue(frame, namespaces, limits) {
   const namespace = frame.id?.replace(/\/record$/u, '');
   if (!namespacePattern.test(namespace ?? '') || frame.id !== `${namespace}/record` || namespaces.has(namespace)) failure('invalid or duplicate namespace');
   if (namespaces.size >= (limits.nodeLimit ?? 1_000_000)) failure('namespace resource limit exceeded');
-  namespaces.add(namespace);
+  // A sliced UUID can retain the complete parser input. Copy only its 36 ASCII characters.
+  namespaces.add([...namespace].join(''));
   const localId = identity => {
     if (typeof identity !== 'string' || !identity.startsWith(`${namespace}/`)) failure('foreign reference namespace');
     const text = identity.slice(namespace.length + 1);

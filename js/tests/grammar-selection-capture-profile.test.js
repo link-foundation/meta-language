@@ -11,7 +11,7 @@ const root=new URL('../../',import.meta.url);
 test('mapping captures retain every original fixture byte through exact reversible corrections',()=>{
   const profile=generateGrammarSelectionCaptureProfile({check:true});
   generateGrammarSelectionMappingFixtures({check:true});
-  assert.equal(profile.sources.length,4);
+  assert.equal(profile.sources.length,5);
   for(const source of profile.sources){
     const bytes=readFileSync(new URL(source.path,root));
     assert.deepEqual(originalGrammarSelectionCapture(source.path,bytes),Buffer.from(source.source));

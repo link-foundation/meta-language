@@ -88,7 +88,7 @@
 (88: 90 92 99 102 113 (meta: (t: semantic) (n: 1) (term: object%20value) (lang: meta-language%20structured%20data)))
 (89: (meta: (t: semantic) (n: 1) (term: string%20value) (def: parity%2Fgrammars%2Fscanners%2Frust.lino) (lang: meta-language%20structured%20data)))
 (90: 32 89 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
-(91: (meta: (t: semantic) (n: 1) (term: string%20value) (def: f6e3e317b500ed5b976f67c0f7534379d658f6832fdd569731f24a5d30360d46) (lang: meta-language%20structured%20data)))
+(91: (meta: (t: semantic) (n: 1) (term: string%20value) (def: 4fab761fc8f86f749873a9b896de1e0697bb1c280b665a2576d7a03387a75d6b) (lang: meta-language%20structured%20data)))
 (92: 35 91 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (93: (meta: (t: semantic) (n: 1) (term: string%20value) (def: ports) (lang: meta-language%20structured%20data)))
 (94: 96 98 (meta: (t: semantic) (n: 1) (term: object%20value) (lang: meta-language%20structured%20data)))

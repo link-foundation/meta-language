@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { compileGrammar, parseGrammarLinks } from '../src/index.js';
 import { grammarSourceOf, importSource } from '../scripts/import-native-grammars.mjs';
-import { nativeRows, oracleSnapshot } from '../scripts/native-grammar-rows.mjs';
+import { nativeProfileOracleSnapshot, nativeRows, oracleSnapshot } from '../scripts/native-grammar-rows.mjs';
 import { transformNativeSource } from '../scripts/native-grammar-transforms.mjs';
 
 const read = path => readProjectData(new URL(`../../${path}`, import.meta.url));
@@ -31,7 +31,11 @@ test('CSharp preprocessor directives preserve every pinned conditional and direc
   const cases = corpus.cases.filter(({ file, title }) => file === 'preprocessor.txt' && titles.includes(title));
   assert.equal(cases.length, titles.length);
   for (const { title, source } of cases) {
-    const oracle = oracleSnapshot(source, 'csharp');
+    // The native scanner targets 0.23.5. The catalog parser now splits directive tokens.
+    const current = oracleSnapshot(source, 'csharp');
+    assert.equal(current.recovers, false, title);
+    assert.deepEqual(current.rows[0], [0, null, 'compilation_unit', 1, source.search(/\S/u), source.length, ''], title);
+    const oracle = nativeProfileOracleSnapshot(source, 'csharp');
     assert.equal(oracle.recovers, false, title);
     const actual = parser.parseTree(source);
     assert.equal(actual.ok, true, title);

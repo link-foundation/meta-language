@@ -20,6 +20,7 @@ export class StructuredDataNetwork {
 /** Encode plain data, preserving collection order, sharing and binary64 values. */
 export function encodeStructuredDataLinks(value, options = {}) {
   const limits = limitsOf(options);
+  const structural = options.structuralScalars === true;
   const network = new StructuredDataNetwork();
   const scalarIds = new Map();
   const identities = new WeakMap();
@@ -35,20 +36,37 @@ export function encodeStructuredDataLinks(value, options = {}) {
     heights.set(key(id), heightOf(references));
     return id;
   };
-  function scalar(kind, definition) {
+  function scalar(kind, definition, references = []) {
     const identity = `${kind}\u0000${definition ?? ''}`;
     if (scalarIds.has(identity)) return scalarIds.get(identity);
-    const id = insert(kind, definition);
+    const id = insert(kind, structural ? undefined : definition, references);
     scalarIds.set(identity, id);
+    return id;
+  }
+  function bits(value, width) {
+    const zero = scalar('bit', '0');
+    return Array.from({ length: width }, (_, index) => (value >> BigInt(width - index - 1)) & 1n
+      ? scalar('bit', '1', [zero]) : zero);
+  }
+  function structuralScalar(kind, value, width, depth) {
+    const id = scalar(kind, String(value), bits(value, width));
+    if (depth + heights.get(key(id)) > limits.depthLimit) fail('depth resource limit exceeded');
     return id;
   }
   function string(value, depth) {
     if (depth > limits.depthLimit) fail('depth resource limit exceeded');
-    if (wellFormedString(value)) return scalar('string', value);
-    if (depth + 1 > limits.depthLimit) fail('depth resource limit exceeded');
+    if (!structural && wellFormedString(value)) return scalar('string', value);
+    if (value.length > 0 && depth === limits.depthLimit) fail('depth resource limit exceeded');
     const identity = `units\u0000${value}`;
-    if (scalarIds.has(identity)) return scalarIds.get(identity);
-    const id = insert('units', undefined, Array.from({ length: value.length }, (_, index) => scalar('unit', String(value.charCodeAt(index)))));
+    if (scalarIds.has(identity)) {
+      const id = scalarIds.get(identity);
+      if (depth + heights.get(key(id)) > limits.depthLimit) fail('depth resource limit exceeded');
+      return id;
+    }
+    const id = insert('units', undefined, Array.from({ length: value.length }, (_, index) => {
+      const unit = value.charCodeAt(index);
+      return structural ? structuralScalar('unit', BigInt(unit), 16, depth + 1) : scalar('unit', String(unit));
+    }));
     scalarIds.set(identity, id);
     return id;
   }
@@ -56,9 +74,14 @@ export function encodeStructuredDataLinks(value, options = {}) {
     if (depth > limits.depthLimit) fail('depth resource limit exceeded');
     if (item === null) return scalar('null');
     if (typeof item === 'string') return string(item, depth);
-    if (typeof item === 'boolean') return scalar('boolean', String(item));
+    if (typeof item === 'boolean') return structural ? structuralScalar('boolean', BigInt(item), 1, depth) : scalar('boolean', String(item));
     if (typeof item === 'number') {
       if (!Number.isFinite(item)) fail('a number must be finite binary64');
+      if (structural) {
+        const view = new DataView(new ArrayBuffer(8));
+        view.setFloat64(0, item);
+        return structuralScalar('number', view.getBigUint64(0), 64, depth);
+      }
       return scalar('number', Object.is(item, -0) ? '-0' : String(item));
     }
     if (!item || typeof item !== 'object') fail('unsupported host value');
@@ -88,7 +111,7 @@ export function encodeStructuredDataLinks(value, options = {}) {
     return id;
   }
   const body = encode(value, 1);
-  const root = insert('root', '1', [body]);
+  const root = insert('root', structural ? undefined : '1', [body]);
   return { network, root };
 }
 

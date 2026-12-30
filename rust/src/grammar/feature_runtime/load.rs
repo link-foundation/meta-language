@@ -10,6 +10,8 @@ use std::sync::Arc;
 
 #[path = "load_lexers.rs"]
 mod lexical;
+#[path = "load_pest_rules.rs"]
+mod pest_rules;
 #[path = "load_selection.rs"]
 mod selection;
 #[path = "load_trivia.rs"]
@@ -564,7 +566,7 @@ fn nesting_extras(
                 targets(item, found);
                 targets(synchronize, found);
             }
-            Expr::Empty | Expr::LexicalToken { .. } | Expr::Terminal { .. } => {}
+            Expr::Empty | Expr::InputStart | Expr::LexicalToken { .. } | Expr::Terminal { .. } => {}
         }
     }
     let mut nesting = HashSet::new();
@@ -604,7 +606,7 @@ fn nesting_extras(
 
 fn load_in_context(grammar: &Grammar, context: &mut Context<'_>) -> LoadResult<usize> {
     let source_grammar = grammar;
-    let resolved = resolve_imports(grammar, context, &[])?;
+    let mut resolved = resolve_imports(grammar, context, &[])?;
     let lexical_sources = lexical::read_lexers(&resolved)?;
     let macros = &resolved.macros;
     let expand = |expr: &GrammarExpr| expand_macros(expr, macros, &mut Vec::new());
@@ -630,6 +632,7 @@ fn load_in_context(grammar: &Grammar, context: &mut Context<'_>) -> LoadResult<u
     let mut modes: HashSet<String> = HashSet::from(["default".to_owned()]);
     modes.extend(resolved.modes.iter().cloned());
 
+    let node_kinds = pest_rules::lower_rules(&mut resolved.rules, &external, resolved.peg_source);
     let mut sources = Ordered::new();
     for (name, (kind, expression, attributes)) in &resolved.rules.items {
         let action = match &attributes.action {
@@ -667,7 +670,7 @@ fn load_in_context(grammar: &Grammar, context: &mut Context<'_>) -> LoadResult<u
         instantiator.rules.set(
             name.clone(),
             Instance {
-                node_kind: name.clone(),
+                node_kind: node_kinds.get(name).unwrap_or(name).clone(),
                 source: name.clone(),
                 expression,
                 action,

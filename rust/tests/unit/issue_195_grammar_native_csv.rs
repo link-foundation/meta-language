@@ -9,7 +9,7 @@
 
 use meta_language::{
     FeatureGrammarParser, FeatureParseOptions, SyntaxTree, parse_grammar_links,
-    render_grammar_links,
+    render_flat_grammar_links,
 };
 use serde_json::{Value, json};
 
@@ -47,7 +47,7 @@ fn rows_of(rows: &Rows, parser: &FeatureGrammarParser, case: &Value) -> Value {
 #[test]
 fn native_csv_grammar_is_canonical_links_notation() {
     let grammar = parse_grammar_links(GRAMMAR).expect("the native CSV grammar reads");
-    assert_eq!(render_grammar_links(&grammar), GRAMMAR);
+    assert_eq!(render_flat_grammar_links(&grammar), GRAMMAR);
     assert_eq!(grammar.start(), Some("document"));
     for rule in [
         "document", "row", "field", "number", "float", "boolean", "quoted", "text",

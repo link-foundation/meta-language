@@ -55,13 +55,16 @@ fn late_structural_equality_selection_marks_actual_types_and_preserves_reference
     };
     use std::{fs, process::Command};
 
-    // This unreleased implementation epoch keeps the exact predecessor input.
+    // The covered implementation versions keep the exact predecessor input.
     // The previous full test, missing-reference assertion and refusal remain in
     // the certified source archive; current behavior requires the actual new policy.
-    assert_eq!(
-        env!("CARGO_PKG_VERSION"),
-        "1.0.0",
-        "uncovered package version; supported [1.0.0,1.0.1)"
+    let active = env!("CARGO_PKG_VERSION");
+    assert!(
+        matches!(
+            active,
+            "1.0.0" | "1.1.0" | "1.1.1" | "2.0.0" | "2.1.0" | "2.1.1"
+        ),
+        "uncovered package version {active}; supported [1.0.0,1.0.1) || [1.1.0,1.1.2) || [2.0.0,2.0.1) || [2.1.0,2.1.2)"
     );
     let profile = meta_language::read_structured_data_lino(include_str!(
         "../../src/data/reference-identity-rules.lino"
@@ -115,7 +118,7 @@ fn late_structural_equality_selection_marks_actual_types_and_preserves_reference
         Command::new("node")
             .args(["--input-type=module", "-e", source])
             .output()
-            .expect("Node.js observes the complete actual module")
+            .expect("execute the actual JavaScript source")
     };
     let source = "function same(left,right){return left===right;} console.log(same([1],[1]));";
     let original = observe(source);

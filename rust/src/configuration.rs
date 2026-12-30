@@ -119,7 +119,7 @@ pub struct ParseConfiguration {
     embedded_region_depth_limit: usize,
     embedded_region_count_limit: usize,
     embedded_region_byte_limit: usize,
-    decode_document_streams: bool,
+    document_stream_decoding: bool,
 }
 
 impl ParseConfiguration {
@@ -137,19 +137,21 @@ impl ParseConfiguration {
             embedded_region_depth_limit: DEFAULT_EMBEDDED_REGION_DEPTH_LIMIT,
             embedded_region_count_limit: DEFAULT_EMBEDDED_REGION_COUNT_LIMIT,
             embedded_region_byte_limit: DEFAULT_EMBEDDED_REGION_BYTE_LIMIT,
-            decode_document_streams: true,
+            document_stream_decoding: true,
         }
     }
 
-    /// Controls optional decoding of PDF content and Unicode mapping streams.
+    /// Returns configuration with PDF stream decoding enabled or disabled.
     #[must_use]
     pub const fn with_document_stream_decoding(mut self, enabled: bool) -> Self {
-        self.decode_document_streams = enabled;
+        self.document_stream_decoding = enabled;
         self
     }
 
-    pub(crate) const fn decode_document_streams(self) -> bool {
-        self.decode_document_streams
+    /// Whether PDF parse networks include decoded content-stream links.
+    #[must_use]
+    pub const fn document_stream_decoding(self) -> bool {
+        self.document_stream_decoding
     }
 
     /// Bounds recursive CST attachment independently of each parser's budgets.

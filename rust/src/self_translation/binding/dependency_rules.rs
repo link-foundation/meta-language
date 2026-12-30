@@ -104,12 +104,12 @@ pub(super) fn accept_owned_publication(
 pub(super) fn read_deferred_binding(
     terms: &[&str],
     fields: &[&str],
-    locations: (&[f64], &[f64], &[f64]),
+    parents: &[f64],
+    [starts, ends]: [&[f64]; 2],
     texts: &[&str],
     errors: &[f64],
     source_bytes: f64,
 ) -> Vec<f64> {
-    let (parents, starts, ends) = locations;
     let terms = terms
         .iter()
         .map(|value| (*value).to_owned())

@@ -82,17 +82,45 @@ Both runtime packages, the Rust crate `meta-language` and the npm package
 this, and the runtime-parity rows of the ledger check it again on shared
 fixtures.
 
-The default natural-language grammar produces sentence links whose UTF-8 spans
-cover the original text, including sentence-final spacing. Its shared Links
-rules keep periods inside decimal numbers, initials and context-dependent
-abbreviations. For example, lowercase continuation can keep `руб.` within a
-Russian sentence, while `т. д.` can end a sentence before an uppercase start.
-Both runtimes execute the same generated rules and retain all source tokens.
+### Link graph identity
 
-Language identification reads shared Links data for scripts, alphabets and
-trigram models. The public ranked result carries a document-level estimate and
-separate script spans in UTF-8 bytes. A low score or a close match leaves the
-language unknown, with any candidates still available to callers.
+Named identifiers and ordered references describe the link graph. An interchange
+document can declare `Type: Type Type`, including references to names declared
+later in the document. The reader resolves names in two passes. Decimal link
+identifiers remain available for numeric archives and unnamed occurrences. The
+named writer uses declared terms where available and escapes names that need
+quoting or start like a number. Numeric archives preserve their handles,
+registration and metadata. An explicit declared name is stored separately from
+the display term in a numeric archive, so name lookup survives either format.
+
+A closed rooted link graph has a structural identity given by its greatest ordered
+bisimulation quotient. A link's role and ordered outgoing references participate
+in the partition. Names, descriptive text, and source metadata belong to its
+occurrences. This identifies equivalent cyclic unfoldings and distinguishes
+reference order and role. A structural lookup finds an equivalent anonymous link
+in the current graph. Structural insertion reuses that link or creates a new one.
+Occurrence insertion retains separate links
+for source order, provenance and archive reconstruction. Structural operations
+report unresolved references and cap refinement work.
+
+Both packages load the self-description roots and network vocabulary from the
+same Links declarations. The self-description exposes roles, projection names,
+translation terms, old concept identifiers and the wire metadata and status
+layout as inspectable links. Its root definitions are outgoing references on
+the named root links. An explicit archive profile supports the earlier point
+and definition-relation layout. Packages render readable definitions from the
+structural roots. The host adapters derive wire tokens and bit positions from
+the shared declarations.
+
+Structural field labels use two self references. A structural structured-data
+archive represents a zero digit as an empty link and a one digit as a reference
+to zero. Booleans reference one digit, binary64 numbers reference 64 digits in
+most-significant-first order, and strings reference sequences of 16-digit UTF-16
+code-unit links. The schema root selects that form by its lack of a definition.
+Readers validate both this form and the existing definition-based archive.
+
+Query and substitution match finite declared reference patterns against cyclic
+networks. Source capture uses visited link identifiers to terminate on cycles.
 
 ### Global concept space
 
@@ -137,6 +165,9 @@ Historical source guards authenticate the complete current module before
 inverting recorded, disjoint byte intervals and checking every predecessor byte.
 Original source hashes, receipt edges, assertions and refusal cases stay exact;
 current translation behavior uses current imports and independent controls.
+The dependency refresh archive stores each complete Git commit and tree once.
+Each historical source records its path through those objects and verifies the
+reconstructed bytes against the original Git blob.
 Naming extraction retains every actual current source name. Scoped historical
 inventory views may additionally recover names from complete independently
 certified predecessors, with explicit revision and archive provenance. Current
@@ -1245,6 +1276,32 @@ identity and definition where the views intersect, while allowing concepts to
 belong to only one view. A taxonomy root can also carry an explicit archived
 type model. Execution records follow all assertions; native records require CI.
 
+### Compound concept syntax
+
+Both engines read the same Links Notation document from
+`src/data/concept-syntax.lino` in each package. Each anonymous row of
+`languages` lists a canonical name followed by its aliases. A spelling
+declares one row per canonical language. A `literal` contributes the same
+text in every language. A `sequence` lists concept references in output
+order. Its leaves supply all spaces and punctuation. The statehood example
+references the subject, relation, object and full stop. Changing the English
+subject once changes both English spellings of every referring sentence.
+
+`resolveConceptSyntax` and `resolve_concept_syntax` index the named declarations
+then walk the graph once for all languages. Forward references are valid.
+Every occurrence contributes its target's text, including repeated references
+to a completed sequence. Unknown references and cycles report the path from
+the current root with zero-based positions. Duplicate names, ambiguous
+language labels and incomplete mappings fail before the caller receives any
+results. Documents support up to 100,000 row operands and 100,000 output pairs,
+with separate 128 MiB limits on input and expanded UTF-8 text including labels.
+
+Both resolvers return concepts in declaration order and pairs in language and
+alias order. The worked example materializes the original twelve mappings for
+the three concept identities. Seeding and sentence recognition use these same
+mappings. Consumers can insert the returned pairs into a link network without
+knowing which concepts refer to one another.
+
 ### Links as fundamental entities and relationships
 
 Concepts, entities, relationships, roots and definitions are all links or
@@ -1505,6 +1562,18 @@ comments, blank lines or the spelling of a quote, the native lossless LiNo
 grammar ([`js/src/lino-grammar.js`](../js/src/lino-grammar.js),
 [`rust/src/lino_grammar.rs`](../rust/src/lino_grammar.rs)) keeps it in the
 concrete syntax tree.
+Since [Links Notation 0.33](https://github.com/link-foundation/links-notation/blob/js_0.33.0/changelog.d/455.md),
+references containing colons require quotes and indentation uses spaces.
+An anonymous group that starts inline and has indented children closes on
+its own line. Both runtimes retain the old nested group input as a recovery
+case alongside its corrected, editable form.
+With Links Notation 0.34.0 the CST preserves the written form of versioned
+reference literals and exposes their decoded UTF-8 values. A malformed literal
+with a reserved prefix produces a recovery node. Comments are found in the
+original source, including where a quoted reference follows a closed group or
+another delimited reference. The 0.22.0 oracle interpreted the `#` in
+`(a)"b #c"` as a comment. The retained input now expects `b #c` following the
+[upstream boundary fix](https://github.com/link-foundation/links-notation/issues/377).
 
 The upstream findings of
 [relative-meta-logic](https://github.com/link-foundation/relative-meta-logic/pull/184)
@@ -1526,6 +1595,13 @@ meta-language implements the representation support, with tests, as part of the
 delivery. An upstream ticket or a feature declaration alone does not count.
 
 ## Native merged grammars
+
+Both engines write grammar interchange as one named `grammar-document:` with
+two spaces per level. Each record keeps its words and any intervening groups
+inline. Only trailing child links move to indented lines, in order. Singleton
+links retain parentheses. Both readers also accept the legacy flat records
+and apply the same validation after unwrapping a sole document root. Explicit
+flat writers preserve the bytes of pinned grammar files and reverse reports.
 
 The shipped canonical grammar of every language is a **native Links Notation
 grammar**. It is synthesized by carefully merging every applicable inventoried
@@ -1571,79 +1647,150 @@ the same global space as programming languages, and reuse requires the same
 checked meaning correspondence. Tests distinguish native representation and
 source preservation from any richer linguistic capability they verify.
 
-Each segmented word has a set of scored morphology readings with the source
-token, lemma, Universal Dependencies part of speech, and feature assignments.
-The readings retain the token's original UTF-8 span. An empty feature bundle
-uses the CoNLL-U `_` marker. Shared Links data records the language-specific
-tag mapping, lexical forms, suffix predictions, and agreement exceptions.
-Inflection selects an attested form that satisfies the requested features.
-Cardinal agreement applies the language's number and case rules before
-inflection. The Russian profile loads a compact OpenCorpora selection on first
-use. A caller can explicitly install the complete pinned OpenCorpora snapshot
-with `npm run morphology:provision -- DIRECTORY` from `js/` and set
-`META_LANGUAGE_MORPHOLOGY_DATA=DIRECTORY` in either runtime. That snapshot adds
-the complete dictionary, corpus-derived ambiguity scores, and suffix
-prediction. The English profile looks up attested forms and lemmas in a
-bundled Links dictionary derived from AGID 2016.01.19 and the WordNet 3.1
-adjective and adverb indexes. Both runtimes expand it on first dictionary
-lookup and use the same ordered indexes for readings and inverse inflection.
-The dictionary retains competing readings from the source and leaves uncertain
-source entries to the shared lexical and suffix rules. [AGID format and license](https://wordlist.aspell.net/agid-readme/) · [WordNet 3.1](https://wordnet.princeton.edu/)
-Profiles for the remaining catalog languages apply their shared
-lexical and suffix data and return an unspecified part of speech when the
-available evidence cannot identify one.
+Sentence boundaries retain decimal points and initials followed by a
+capitalized word inside the sentence. The shared native text specification
+records English and Russian abbreviation profiles. Both runtimes select the
+profile by the canonical language and execute the same generated Links
+productions. The following letter, number or punctuation determines whether an
+abbreviation continues the sentence. Russian year abbreviations also consider
+the preceding number. Closing marks can fall between the abbreviation and the
+continuation. Internal periods in forms such as `т. д.` stay inside the sentence
+even when the final period ends it. Exact byte spans include the original
+closing punctuation and trailing whitespace.
 
-Value annotations use grammar search over the source and keep each successful
-interpretation as a semantic link at its original UTF-8 extent. The shared
-Links grammars recognize the shape of numeric expressions, currencies,
-durations and dates. Locale vocabularies provide number words, units and month
-names. A value action reads the captured fields, normalizes exact decimals and
-ISO 4217 codes, and validates calendar dates. Both runtimes derive numeric and
-calendar fields from one pinned Unicode 17.0 decimal digit table. The shared
-grammar recognizes Arabic decimal and grouping separators, and value actions
-normalize digit spellings after search preserves their original source spans.
-One comma or period between a nonzero one- to three-digit group and exactly
-three following digits allows both a grouping and a decimal reading. The locale's
-preferred reading stays first. Additional grouping, an Arabic decimal separator,
-or two different marks can determine a single reading. Amounts, ranges and
-durations preserve distinct readings from the captured numbers.
-Shared Links data records CLDR 49 root currency spellings with a Unicode
-17.0 currency symbol and their active ISO 4217 codes. The rules also keep
-established sign aliases. A money match emits one link per compatible code,
-including the full spelling of a qualified sign. When the input has several
-currency markers, the value action keeps the codes supported by every marker.
-The established code for a sign remains first when several interpretations
-are possible. [Pinned CLDR currency data](https://github.com/unicode-org/cldr/blob/96e54b273d2da4ec6fbad350ba19ff23fa24a588/common/main/root.xml)
+### Natural-language identification
 
-A named month can occur after the day in English and Russian or before the day
-in English. These full dates use the same calendar validation as digit-only
-dates and can be endpoints of bounded or open date ranges.
-A spelling such as `5-7` can carry both a numeric range and a date. An
-unqualified scale word implies one unit of that scale. An explicit count in
-digits or words multiplies the scale, including zero. A scale after the last
-digit amount in a range also applies to the first digit amount when that amount
-has no scale of its own.
+The package entry points expose a standalone, script-aware language identifier.
+Both runtimes use the same generated Links data from `franc-min` 6.2.0. The
+identifiers return ranked catalog candidates and a verdict for the complete
+sample and for each script run. The verdict requires a score at or above the
+caller threshold, default `0.1`, and a lead of at least `0.02` when there is a
+second candidate. An unknown verdict is `null` in JavaScript and `None` in Rust.
+The ranking remains available when the verdict abstains. Confidence is a
+heuristic from zero to one. Trigram models score the fraction of the maximum
+distance recovered by matching distinct trigrams. The overall ranking weights
+each run's scores by its share of the sampled letters.
+
+Script runs group consecutive letters of the same script, retain intervening
+punctuation and digits, and include combining marks attached to their letters.
+Consecutive letters outside the shared script tables form unknown runs.
+The half-open UTF-8 byte spans point into the original text. Identification
+samples the first 2,048 Unicode scalar values and normalizes runs to NFC for
+trigram comparisons. A Cyrillic run containing a letter outside the catalog's
+Russian alphabet, or with a competing non-catalog Cyrillic model at least as
+strong as the Russian model, has an unknown verdict. This applies to the
+identifier, while parsing continues to use the language and detector configured
+for the parse annotations.
+
+Trigram runs with fewer than three letters yield unknown, including `Да`.
+Longer runs such as `Готов` can still have insufficient or ambiguous evidence.
+Han and Bengali runs can use script evidence alone, including a single letter.
+Inputs with no letters produce no candidates or spans.
+
+### Natural-language morphology
+
+The JavaScript and Rust package entry points analyze and inflect individual
+words in every catalog natural language. Each word in a natural-language
+parse has a `form:` link referencing its candidate morphology readings.
+Every reading has a lemma, Universal Dependencies part of speech, feature
+bundle, score and evidence source. The feature marker `ufeat:_` identifies an
+empty bundle. Readings and their attributes use the word's original UTF-8
+span. Punctuation and symbols have their own part-of-speech annotations.
+
+Lookup uses NFC and lowercase and accepts Arabic-script words with or without
+the basic vowel marks. Chinese word boundaries use the longest matching
+dictionary word in each Han run. The parser preserves the original
+text, including whitespace, punctuation and typography.
+
+Dictionary readings rank by their relative corpus or paradigm support. When
+a form is absent, a productive suffix models the change from surface form to
+lemma and supplies its associated parts of speech and features. The score
+expresses relative evidence on a scale of zero to 1,000. An unknown word
+with insufficient suffix evidence has its normalized spelling as a lemma,
+part of speech `X`, an empty bundle and a score of zero. Alternative
+readings remain available independently of their ranking.
+
+Inflection looks up the requested feature subset in the lemma's attested
+forms and can apply productive rules learned from other lemmas. It returns an
+absent result when neither method supplies a matching form. The number
+agreement helper selects a form for a cardinal quantity. Russian uses
+genitive singular for fractions, nominative singular for integers ending in
+one, genitive singular for endings two through four, and genitive plural for
+other endings and the teens. Arabic requests the dual form for two. Chinese
+keeps the lemma. The other cases use the singular or plural features
+available in the selected profile.
+
+Both packages ship identical compressed Links profiles and open each profile
+on first use of its language. The data generator records all source
+revisions, hashes, and licenses and derives its tables from Universal
+Dependencies treebanks, UniMorph paradigms, Wiktionary extracts and the
+meta-ontology Russian grammar. The repository retains the Urdu lexical
+extraction so profile generation can replay after the upstream download is
+updated. Run `node js/scripts/build-natural-language-morphology.mjs --check`
+to verify the checked-in profiles. Both runtime operations work offline.
+See the [reproduction example](../examples/natural-language-morphology.mjs)
+and [data generator](../js/scripts/build-natural-language-morphology.mjs).
+
+### Natural-language values
+
+Both parsers run the shared value grammar over the declared language's source.
+The tokenizer retains source byte intervals. Each terminal occupies one position
+in a search string, so captures select complete tokens even when their spelling
+uses multiple bytes. Productions search independently. For example, both a
+numeric range and a partial calendar date can cover `5-7`. Each reading adds
+a Semantic link whose term is `value:<kind>`, one space and a JSON value.
+Money uses inclusive minimum and maximum amounts and an alphabetic currency
+code. Both value actions accumulate cardinal groups and multiply scaled
+integers with 18 fractional places. Inputs with more than 16 whole digits
+or 18 fractional digits and amounts above 9,007,199,254,740,991 are omitted
+instead of rounded. Durations use months and retain explicit comparisons. Date strings keep
+the source precision and open intervals use `open` as the upper endpoint.
+
+The package copies of `natural-language-values.lino` contain the token grammar,
+locale vocabularies and ordered search rules. Regenerate both with
+`node experiments/natural-language-values/generate.mjs`. Value actions interpret
+the captures without changing source text, word segmentation or language
+identification.
+
+### Controlled language checking
+
+The JavaScript and Rust package entry points check generated prose against a
+controlled language profile. A profile is structured Links Notation containing
+approved lemma, part of speech and optional meaning records, prohibited lemmas
+and replacements, surface-form analyses, and writing rules. The two packages
+ship byte-identical example profiles for English and Russian. A caller can
+author its own profile, with vocabulary and rules for a selected natural
+language. The examples cover a bounded working vocabulary.
+
+The checker uses the native sentence and lexical concrete trees. It combines
+words joined by internal apostrophes or hyphens and counts adjacent decimal
+digits and their separator as one word. It compares vocabulary in NFC and
+lowercase while retaining the original bytes. Caller-supplied sentence
+morphology can provide contextual lemma, Universal Dependencies part of speech,
+features and profile-specific meaning alternatives. Empty results use the
+profile's explicit form readings and then the known lemma and part-of-speech
+readings for the exact word. A restricted meaning requires a matching form or
+contextual reading. A literal prohibition wins, and an inferred prohibition
+requires all readings to be forbidden. A shared replacement must agree across
+the forbidden readings.
+
+The rules check the maximum words per sentence, passive constructions, multiple
+imperatives in one sentence, and maximum consecutive nouns including proper
+nouns. Passive readings use explicit voice features or a profiled auxiliary
+followed by a past participle, allowing intervening adverbs and particles.
+Imperatives use mood evidence or the profiled base-verb positions at the start
+of a command or after coordination. In those positions, the verb can follow
+adverbs, auxiliary `do` and negation particles. Structural inference requires
+the word's readings to agree. Punctuation breaks a noun cluster. The coverage
+of the structural rules depends on the available readings and the profile.
+
+Diagnostics carry a stable rule identifier, a half-open UTF-8 range, guidance,
+and an exact replacement when the profile supplies one. Diagnostics are sorted
+by their start, end and identifier so editors and CI can consume repeatable
+results. The checker reports a parser or profile error when it cannot check the
+complete input.
 
 ## Grammar feature union
-
-A compiled grammar can scan a text with a selected rule. Grammar search
-keeps the original text and tree coordinates, captures each occurrence of a named
-concrete rule, and selects either the longest admitted result or the first
-admitted result at each start. Callers can allow overlapping matches and require
-Unicode word boundaries. Both runtimes use the same Unicode 17.0 general
-categories for letters, marks, numbers and connector punctuation to identify
-the inside of a word. Search positions use UTF-16 code units in JavaScript
-and UTF-8 bytes in Rust. Concrete tree coordinates use UTF-8 bytes in both
-runtimes. The `#grammar-match?` predicate composes with source text predicates
-over a captured link. Whole-input parsing continues to use the full source range.
-
-Pest imports resolve built-in character rules from shared Links data generated
-from the pinned Pest Unicode tables. Input-boundary rules evaluate at the
-absolute source positions, including during a grammar search. When Pest source
-defines `WHITESPACE` or `COMMENT`, the importer lowers the applicable sequence
-and repetition boundaries to explicit trivia matches. Atomic calls select rule
-variants that suppress implicit trivia, and non-atomic rules restore it.
-Unsupported Pest stack operations report their construct at import time.
 
 Grammar attributes preserve ordinary JavaScript own-key order: canonical
 array-index names come first numerically, other names retain insertion order,
@@ -1798,6 +1945,34 @@ the representation distinguishes:
 - effects;
 - proof universes.
 
+## Grammar search
+
+The compiled grammar parser searches text by probing one selected rule at
+Unicode scalar boundaries in the original input. Assertions, lookahead and
+scanner positions retain that input's context. Generalized matching selects
+the longest eligible result at the earliest start. PEG matching retains its
+ordered result. By default a consuming match advances to its end. Overlapping
+search and empty matches advance by one scalar, with an empty match at the
+end reported once. Search does not perform automatic repair.
+
+Word anchoring excludes endpoints within runs of Unicode letters, marks,
+numbers, connector punctuation and join controls. Both packages use the same
+Links property list and pinned Unicode tables already used by Pest. A match
+contains the original spelling, a concrete syntax tree with byte spans and
+any explicitly mapped source planes. Requested concrete rule names yield
+ordered captures, including repeated occurrences and empty lists for absent
+rules. Match and capture offsets are UTF-16 code units in JavaScript and
+UTF-8 bytes in Rust. Search uses one step budget for the input and retains
+the normal depth and memo limits per attempted start.
+
+Structural link queries can select the root link or a named query capture
+whose text the grammar searches. Each selected link is searched once, in
+query order. Match and capture offsets are local to the selected link's text.
+Text token links use their exact spelling. Source-backed syntax links use
+their owned text when it covers the full span, or select the corresponding
+range in the network's source. Search includes physical tokens from the
+selected link's language plane and follows each of a node's child links once.
+
 ## Concrete and abstract syntax trees
 
 Default parsing produces a **full lossless concrete syntax tree**. It records:
@@ -1824,46 +1999,6 @@ Concrete syntax is the default for every supported language and every nested
 region. Abstract syntax is an explicitly selected projection or mode with
 provenance to the complete concrete tree; omitting that selection always keeps
 the full concrete representation.
-
-Visible text is a separate projection of document syntax. HTML, Markdown and
-WordprocessingML use shared projection rules for hidden syntax, block breaks,
-list markers and character references. PDF uses show-text operators and font
-maps in page-tree order. A ToUnicode map can inherit glyph mappings and code
-spaces from embedded `UseCMap` streams, with nearer mappings taking precedence.
-The chain uses a shared size and mapping budget and stops at a repeated or
-unreadable stream. Each code-space range compares corresponding bytes and
-the smallest matching width determines glyph boundaries. See
-[PDF 2.0 §9.10.3 and its errata](https://pdf-issues.pdfa.org/32000-2-2020/clause09.html#9103-tounicode-cmaps)
-and [Adobe CMap and CIDFont Files Specification §5.2](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5014.CIDFont_Spec.pdf).
-Fully positioned horizontal lines on a page are ordered by descending baseline
-and then ascending horizontal position after
-applying page rotation, graphics transformations, and nested form matrices.
-Graphics state carries across page content streams and is scoped to each form.
-Lines without a common page coordinate system keep their content order. Within
-each page, tagged text follows the structure tree. Marked-content identifiers
-are scoped to the page content or the referenced form stream. Untagged text
-keeps its position among the geometrically ordered runs. Projected
-coordinates use the runtime's string indices (JavaScript UTF-16 and Rust
-UTF-8). Source ranges index the original bytes of byte input or the UTF-8
-encoding of string input. Each projected
-interval maps to the bytes that produced it, including character references,
-collapsed whitespace and inserted separators. A selection can resolve to a
-covering range even when page or part order differs from physical byte order.
-
-Decoded PDF page content and WordprocessingML package parts are independent
-lossless networks stored on derived document links. Each link records its
-original byte range, container input encoding and compression. Decoded
-coordinates belong to the child network. Uncompressed selections can resolve
-to individual physical spans. Compressed selections resolve to the covering
-encoded stream or ZIP entry. Optional PDF decoding applies bounded Flate,
-ASCIIHex, ASCII85 and LZW filters in the declared order and keeps the original
-content bytes. Declared page and form streams keep decoded trees even when
-empty or containing only comments or inline images. LZW respects each filter's
-code-width setting. Invalid streams and package entries carry diagnostics with
-a physical source span.
-WordprocessingML package relationships
-select the main part and its internal headers, footers, and notes. A package
-without relationship metadata can use conventional part names.
 
 An inspectable linked `any-grammar` or `all-grammar` selection rule invokes
 supported grammar definitions recursively through the same algorithms and
@@ -1950,6 +2085,70 @@ adapter limits do not replace parser evaluation, recovery or memory budgets,
 or establish generic any/all grammar selection, global concept-sharing proofs
 or full grammar coverage. Native execution remains a CI obligation.
 
+### Span lookup
+
+Both packages search the network's reconstructed source without changing any
+link. The shared Links rules in `src/data/span-lookup.lino` order optional
+normalizations and define punctuation, word segments and resource bounds.
+Each projected unit keeps the original grapheme interval that produced it.
+Matches retain the exact spelling and half-open source offsets in UTF-16 code
+units for JavaScript and UTF-8 bytes for Rust. A partial compatibility expansion
+cannot support a match. Empty projected fragments yield no hits.
+
+Literal lookup is the default. Exact search includes overlapping occurrences
+and every original grapheme interval that projects to the fragment, including
+ignored edge characters and parts of whitespace runs. A positive edit budget
+selects approximate search over graphemes or word segments. Each contiguous
+nonempty window within budget yields a minimum script from the projected
+window to the projected fragment. Ties prefer diagonal alignment, then
+deletion, then insertion. Each match drops redundant normalizations in shared
+rule order while retaining the attained distance. The paired word overlap
+operation joins equal sequences of consecutive word segments in left then
+right occurrence order. Both spans include intervening punctuation and spacing.
+
+### Document text and source offsets
+
+The Links network exposes the same visible-text projection for HTML, Markdown,
+PDF and DOCX. JavaScript uses `LinkNetwork.parseDocumentBytes` and `visibleText`.
+Rust uses `LinkNetwork::parse_document_bytes` and `visible_text`.
+Parsing bytes preserves the exact file for reconstruction. The projection
+returns text and an ordered map of half-open UTF-8 output intervals to
+half-open source byte intervals. An interval from a decoded source also
+identifies the stream or part and its local byte range. Compressed text
+points to the complete encoded payload in the original file.
+
+The native HTML tree supplies visible text, with block boundaries and
+WHATWG character references defined in shared Links data. Comments, scripts,
+styles and templates contribute no text. Options control whitespace
+collapsing, character references, nonbreaking spaces, block separators and
+list bullets. Source intervals are monotone in output order.
+
+Markdown uses the linked block and inline syntax to select visible content.
+Shared Links rules identify block boundaries, hidden syntax and link labels.
+The projection retains code, image descriptions and link text, omits link
+destinations and formatting delimiters, and applies the HTML projection to
+raw HTML blocks. Embedded syntax trees do not duplicate visible text. Both
+markup formats use the same options and UTF-8 byte coordinates. A decoded
+reference maps to its full spelling. A normalized literal nonbreaking space
+maps to its original two bytes. An inserted boundary can have a zero-width
+source range.
+
+The PDF concrete tree preserves binary stream data and reports malformed
+syntax on concrete recovery nodes. The projection follows page-tree and
+content-stream order, tracking show-text operators and their fonts. A
+`ToUnicode` CMap takes precedence over simple font encodings and glyph
+differences. An optional decoding step supplies linked content trees for
+Flate, ASCIIHex, ASCII85 and LZW streams. Its links point to the owning
+encoded stream data. Callers can disable the step in the parse configuration.
+
+The DOCX network retains the OPC ZIP file, links its XML parts and records
+their package relationships. It accepts stored and deflated entries and
+projects visible main, header, footer and note text in that order. Unpacked
+WordprocessingML uses the same paragraph, run, text, tab and break rules.
+Both container readers bound decoded data at 16 MiB per payload and 64 MiB
+per document. The projection derives text from source markup and operators.
+Visual layout, glyph geometry and image recognition require other analyses.
+
 ## Language catalog and default parsing
 
 A versioned catalog lists the popular languages with their versions or editions,
@@ -1965,14 +2164,6 @@ sources with pinned revisions, licenses, provenance and independent test corpora
 Every catalog language parses by default, through its alias and extension
 dispatch and its embedded-language paths. Merely listing a language, keeping its
 text or requiring caller registration is not default support.
-
-The standalone parser availability query reports every canonical catalog name
-in order, with missing grammar asset paths for its default parser. JavaScript
-checks the installed files and authenticated download cache locations without
-loading a grammar. It checks both Markdown components. The parser verifies
-asset digests on load. Rust compiles its default parsers into the runtime and
-has no missing asset paths. A host document may separately need parsers for
-languages in its actual embedded regions.
 
 Complete JavaScript, Markdown, Rust and TypeScript grammars are the initial
 delivery priority, followed by the other languages used by these projects.
@@ -2212,20 +2403,26 @@ argument to exactly one actual Cargo compiler artifact, rather than combining
 different feature units of the same dependency. The receipt records complete
 stream hashes, selected artifact metadata and the executed primitive width.
 The current format profile selects Cargo and the actually invoked Rust compiler
-`>=1.90.0 <1.100.0` and the locked JSON
-dependency `>=1.0.151 <1.0.152`; uncovered versions and ambiguous bindings refuse.
+`>=1.90.0 <1.100.0` or `>=1.100.0 <1.100.1`, and the locked JSON dependency
+`>=1.0.151 <1.0.152` or `>=1.0.154 <1.0.155`. Uncovered versions and ambiguous
+bindings refuse.
 These observations require successful CI execution. Historical compiler logs and
 synthetic selectors establish source and transport controls only; number variant
 reconstruction and native DTO equality remain separate obligations.
 
 Native number representation selection now has one complete JavaScript decision
-module and its automatically generated Rust library. Its explicit model covers
-`serde_json >=1.0.151 <1.0.152` without `arbitrary_precision`; unknown profiles
-and contradictory native predicates refuse. Positive integers may satisfy both
-signed and unsigned admission, and retain the unsigned representation. A separate
-adapter binds this selection to the exact checked compiler artifact and refuses
-its unsupported precision feature without combining unrelated feature units.
-The 160 declared-profile controls, lossless source round trip and source-free
+module and its automatically generated Rust library. Both supported `serde_json`
+ranges use the same native predicates and 64-bit accessors without
+`arbitrary_precision`. The [1.0.154 source](https://docs.rs/serde_json/1.0.154/src/serde_json/number.rs.html)
+changes only the 32-bit floating conversion in the Number implementation compared
+with [1.0.151](https://docs.rs/serde_json/1.0.151/src/serde_json/number.rs.html).
+Unknown profiles and contradictory native predicates refuse. Positive integers
+may satisfy both signed and unsigned admission and retain the unsigned
+representation. A separate adapter binds this selection to the exact checked
+compiler artifact and refuses its unsupported precision feature without
+combining unrelated feature units.
+The original 160 declared-profile controls, 96 additional version-bound controls,
+lossless source round trip and source-free
 Links text/binary reloads establish selector behavior only. They do not capture
 an original native number, authenticate caller-supplied logs as a live execution,
 or reconstruct an owned DTO. Exact decimals, floating bits and source occurrence
@@ -2349,55 +2546,33 @@ catalog starts with:
 
 This list is a minimum and is reconciled with the other widely used formats.
 
-Lark regex terminals lower to native expressions for literals, scalar classes,
-Unicode digit, word and whitespace shorthands, and greedy repetition. The
-runtime treats a regular-expression terminal as one lexical match even when
-the imported expression has multiple atoms. The portable subset supports
-ASCII case-insensitive patterns with Python's additional Unicode equivalents,
-and dot-all matching. Patterns outside the subset report the UTF-8 byte
-position of the unsupported syntax during import.
+The Lark importer lowers regular-expression terminals to native grammar
+expressions in both runtimes. It supports character sets, Unicode digit and
+word categories, whitespace shorthands, grouping, and greedy repetition
+and alternation where the native token can preserve the regex match priority.
+Tokens support `i` for ASCII letters and their Unicode case equivalents,
+`s` for dot-all, `u` for default Unicode classes, and `x` for verbose
+syntax. Unsupported constructs and flags, including `m` and multiline
+anchors, report UTF-8 byte offsets during import. Native Links preserve the
+executable token and its source spelling. Lark export checks that spelling
+against the current expression before reusing it.
 
-The strict JSON document grammar retains the full source as Links, including
-trivia and syntax recovery. JSON Schema validation refers to those links
-through their JSON Pointers, byte spans and expected values. The grammar
-importer lowers schema constraints to the shared grammar expressions.
-Constraints that require separate validation have their own schema pointers
-and diagnostics. Reverse emission can recover the source schema of an
-unchanged import or infer constants from finite JSON productions.
+The Pest importer retains built-in references and explicit non-atomic rules
+in Grammar Links. Both runtimes lower referenced built-ins at parser load.
+The Rust membership parser and feature executor reuse the same lowering.
+They share character ranges generated from Pest 2.9.2 and Unicode 18.0.0
+for ASCII rules, Unicode general categories, binary properties, and scripts.
+The binary property `BIDI_MIRRORED` uses Pest's bundled Unicode data and the
+spelling documented in the Pest Book. Local definitions can shadow character
+rules. Input boundaries are zero-width. Undefined references and unsupported
+stack operations fail during import.
 
-JSON recovery applies caller-enabled edits anchored to recovery links.
-Every edit retains the original span, old spelling and replacement. The
-original and edited documents have separate networks. Closing input at its
-end preserves the truncated state, and schema validation reports required
-fields still missing after recovery.
-
-Quote location builds a Unicode projection of the source and fragment and
-retains original offsets across character expansion, whitespace collapse and
-soft-hyphen removal. An exact occurrence reports the transformations it used.
-The `case` transformation uses the Unicode 17.0 default full case folding
-table. Folded characters retain their original spans, and exact matches span
-whole expansions. Both packages carry the same generated case folding table
-and include the Unicode data license under `src/data/natural-language-values/`.
-Both runtimes use Unicode 17.0 default extended grapheme cluster boundaries
-for compatibility normalization and grapheme edit units. The JavaScript
-property tables and the shared boundary fixtures are generated from the pinned
-Unicode data by `js/scripts/build-text-location-graphemes.mjs`. The `nfkc`
-transformation uses Unicode 17.0 compatibility decomposition, canonical
-ordering and composition across the full input. When composition or reordering
-crosses grapheme boundaries, the affected projection retains a single ordered
-original range. JavaScript generates its normalization tables and the shared
-conformance cases through `js/scripts/build-text-location-normalization.mjs`.
-[Unicode text segmentation](https://www.unicode.org/reports/tr29/tr29-47.html#Grapheme_Cluster_Boundaries) · [Unicode normalization](https://www.unicode.org/reports/tr15/tr15-57.html)
-
-A positive edit budget compares graphemes or word segments and returns the
-lowest-distance nonempty match at each start, preferring the shorter match on
-ties. Word n-gram overlap returns every pair of source ranges for each shared
-projected word sequence. The word and dash classifications use the same
-generated Unicode 17.0 character category ranges in both runtimes. A word is
-a consecutive sequence of letters, marks, numbers or underscores. Dash
-normalization maps dash punctuation and the minus sign to the ASCII hyphen.
-JavaScript exposes UTF-16 offsets and Rust exposes UTF-8 offsets for these
-operations. [Unicode 17.0 character data](https://www.unicode.org/Public/17.0.0/ucd/UnicodeData.txt)
+When declared, `WHITESPACE` and `COMMENT` match implicitly at sequence and
+repetition gaps. The executor consumes whitespace first and resumes it after
+each comment. Atomic and compound-atomic rules suppress these gaps through
+their calls. An explicit `!` rule restores gaps in its body and in rules that
+inherit its non-atomic context. Pest emission retains the authored modifiers
+and built-in names.
 
 The JavaScript Yacc/Lex draft lowers declared token rules, left and right
 precedence, `%prec`, lexical modes, trivia and supported arithmetic or textual
@@ -2695,6 +2870,44 @@ the following work end to end on the common representation:
 A separate string-to-string compiler does not establish integration with the
 editable shared representation.
 
+JSON Schema import and document validation share a provider vocabulary for
+draft 2020-12. Transformation decorators in Links classify each keyword and
+its argument shape. Both runtimes resolve document-local references and
+reject unknown constraints before processing a document. Import specializes
+the shared JSON productions into ordinary grammar rules. The native parser
+and grammar emitters consume those rules. A closed macro retains the provider
+tokens through Links interchange. Reverse conversion checks that rebuilding
+those rules reproduces the grammar, or derives a constant or enumeration
+from a finite grammar of JSON samples.
+
+Validation uses the recovery grammar on the original UTF-8 bytes. It checks
+completed values even when a sibling is unfinished. Each error identifies a
+concrete syntax link, its half-open byte range, the instance JSON Pointer,
+the keyword and the expected tokens. An absent property uses the closing
+delimiter or its zero-width missing link. Validation leaves the input intact.
+
+Malformed JSON recovery is an opt-in transformation over a native concrete
+syntax tree. Both runtimes load the same Links grammar and transformation
+decorators. The decorators select an operation by the recovery node and its
+syntactic region. The caller can allow closing truncated values, dropping
+dangling commas, stripping Markdown fences, extracting the first value, stripping
+trailing garbage or repairing escapes. Each edit records a half-open range of
+original UTF-8 bytes, the removed text and the replacement. Their order permits
+replay, including multiple insertions at a single offset. A strict JSON reader
+validates the entire edited result before the transformation returns any edits.
+The shared value profile uses Unicode scalar strings, finite binary64 numbers
+and up to 127 nested containers. The report preserves the source spelling of
+accepted values. For malformed input, the native recovery grammar bounds rule
+nesting at 192 calls in both runtimes.
+
+Closing a truncated value leaves it incomplete. With an optional JSON schema,
+the parsed value is traversed through `properties`, `items` and `prefixItems`.
+Missing `required` properties are reported by JSON Pointer and also leave the
+result incomplete. The traversal supplies no values. A separate diagnostic
+reports the longest source run of at least 256 bytes with a period of at most
+32 bytes, choosing the earliest of equally long runs and ignoring runs of
+only JSON whitespace. Repetition detection preserves the source bytes.
+
 ## Foundation neutrality
 
 Meta-language shares the reusable syntax, binding, typing, proof-representation
@@ -2820,6 +3033,11 @@ Temporary acquisition retries recognized transport failures, timeouts and HTTP
 millisecond backoffs. Each attempt keeps its finite timeout and existing worker
 limit. Checksum, size, HTTPS and storage failures remain fatal; partial response
 bytes never become an authenticated cache or materialized asset.
+After transient failures exhaust a pinned raw GitHub download from this
+repository, the cache can read the same commit and path from local Git.
+If the object is absent, the GitHub contents API supplies the same pinned
+bytes under the same retry, size and checksum controls. Neither route
+requires extending a shallow checkout.
 Before acquisition or cache replay, Git-backed materialization checks every
 selected destination against the actual worktree's ignore rules and tracked
 index. Nested project roots and outside-worktree caches retain this requirement;
@@ -2829,6 +3047,28 @@ Prefer pinned original encoded downloads before reconstruction from raw source,
 preserving mirror order within each group. Reconstruction checks the raw decoded
 pins before compression and retains the exact encoded pins afterward. Different
 compression implementations can produce different bytes from the same source.
+An updated registry grammar without a historical binary distribution is built
+from the crates.io archive locked by Rust. Acquisition checks the archive against
+its pinned size and checksum, runs the exact Tree-sitter CLI in a temporary
+directory, and verifies both WebAssembly representations before caching. The
+manifest preserves the superseded distribution receipts.
+
+Each native grammar is checked against the exact Tree-sitter release used to
+derive its rules and fixtures. When that upstream grammar changes independently,
+the native grammar version selects its oracle from
+`parity/grammars/native-oracle-baselines.lino`. JavaScript loads the authenticated
+historical WebAssembly. Rust test builds compile the same release's authenticated
+crate archive with distinct parser and scanner symbols. The current releases
+retain independent positive and recovery tree checks against their rebuilt
+WebAssembly, and the public default trees retain their native grammar checks.
+Dart 0.3.0 gives documentation comments a distinct kind, PowerShell 0.26.6
+changes the command-name span in the mixed-case switch fixture, Scheme 0.25.0
+accepts the empty bytevector rejection fixture, and SQL 0.3.13 changes the
+aggregate-query tree. The earlier release assertions still apply to the native
+port versions derived from those releases.
+The opt-in C# scanner profile retains its 0.23.5 oracle and complete corpus
+comparisons. The catalog's 0.24.0 grammar is checked independently, including
+its named slice-pattern node in the historical list-pattern source.
 
 CI provisions required inputs before checks and artifact construction. Temporary
 compiled fallback assets can still accompany an installed artifact while the
@@ -2837,6 +3077,16 @@ their required behavior. This does not deliver the separate requirement to
 remove every external production parser. Removing stored upstream assets must
 preserve all language coverage, fixture identities, assertions and oracle
 comparisons.
+
+JavaScript checkouts can stage the complete non-oracle WebAssembly inventory
+with `npm run provision:grammars` from `js/`. The command verifies the pinned
+downloads and materializes them only in ignored checkout paths. Npm packaging
+uses the same authenticated assets for offline parsing. `checkLanguageAvailability`
+resolves a catalog name or alias and reports which default grammar components
+are unavailable in the current process. The JavaScript query authenticates
+unloaded fallback assets without compiling them, including both Markdown
+components. Rust checks the linked default grammar registrations and its
+built-in frontends. Embedding targets have their own availability result.
 
 ## Dependencies
 
@@ -2856,6 +3106,11 @@ Compatibility changes are resolved rather than kept behind obsolete pins. As the
 native grammars replace external parsers, the production parser dependencies
 (tree-sitter, web-tree-sitter and the vendored grammar binaries) are removed.
 Independent oracles are kept only in their test and development role.
+Existing conformance and generative fixtures keep the Tree-sitter CLI version
+that produced their expected trees. The 0.27.0 fixtures remain applicable with
+the 0.27.2 grammar lock while all six parser digests, including the two
+mixed-language hosts, match the original lock. An unregistered CLI or changed
+parser identity requires a separately verified oracle.
 A recorded compatibility reason explains a stale item but does not complete its
 upgrade. Delivery evidence separately checks that retained dependencies,
 transitive resolutions, tools, actions, images and version-coupled artifacts are
@@ -2869,13 +3124,29 @@ that a tree-sitter release pins. Every holder must itself be delivered, and an
 external holder must be at its newest release. A pin behind its newest
 compatible release is stale, as is anything built from it. In CI the delivery
 gate retains the complete current-dependency policy. Pull request checks use
-the recorded pre-merge audit. The scheduled registry refresh runs only on main
-as a non-blocking live report: it preserves the actual audit outcome, complete
-log and refreshed audit artifact, and opens or updates the repair PR even when
-new upstream releases leave unresolved findings. The PR body and job summary
-retain those findings; required offline PR and delivery gates still fail until
-the applicable dependency problems are repaired. An unavailable registry cannot
-be presented as a current audit.
+the recorded pre-merge audit. A direct dependency in the JavaScript package,
+Rust crate, Rust oracle crates or Rust web package that falls behind its stable
+release must link an open GitHub blocker from its pin. Cargo records it with
+`# blocked: https://github.com/owner/repository/issues/number` on each affected
+dependency line. The JSON package manifest records it in `dependencyBlockers`,
+keyed by dependency section and package name, with the exact `requirement` and
+the `issue` URL. The registry refresh verifies that the issue is open in the
+dependency's GitHub repository and records it in the audit. A closed, missing,
+or unrelated blocker fails the freshness check. The scheduled report runs
+`npm outdated`, `cargo outdated --root-deps-only --exit-code 1`, and
+`cargo update --dry-run` for both Rust locks.
+The scheduled registry refresh runs only on main as a non-blocking live report.
+It preserves the actual audit outcome, complete log and refreshed audit artifact.
+It opens or updates the repair PR even when new upstream releases leave unresolved
+findings. An unresolved live audit fails the scheduled job after this reporting
+and repair attempt. When the Rust dependency inputs change, the refresh regenerates
+the exact diagnostic dependency profile and certifies the corresponding source
+history before checking acceptance fingerprints. It always regenerates the
+dependency history and acceptance fixture fingerprints and checks the ledger
+against the committed scope before pushing. The PR body and job summary retain
+those findings. Required offline PR and
+delivery gates fail until the applicable dependency problems are repaired. An
+unavailable registry cannot be presented as a current audit.
 
 ## Acceptance and evidence
 
@@ -2940,9 +3211,11 @@ hashes, and checks the selected range independently of the incoming test name.
 Missing or forged version context is an error. These bounded bindings do not
 establish version coverage for assertions that have not yet been registered.
 Agda oracle profiles separately select exact released WebAssembly and corrected
-scanner source identities within the registered 1.3.3 singleton range. Their
-fixture derivation authenticates source, patch, runtime and policy hashes;
-authored expected rows remain separate from execution observations.
+scanner source identities within the registered 1.3.3 singleton range. The
+runtime policy selects Tree-sitter 0.27.0 or 0.27.2 while retaining the 0.27.0
+oracle tool, released WebAssembly, and corrected scanner source pins. Fixture
+derivation authenticates source, patch and policy hashes. The focused tests
+compare the same expected rows against the selected runtime.
 
 - Native merged grammars run against pinned **independent** ANTLR, tree-sitter
   and official parser, compiler and prover corpora, and against real projects,
@@ -3075,23 +3348,21 @@ automated translator, its checks, and its complete acceptance scope available.
 Skipped execution produces no translation evidence. Normal CI continues scoped
 JavaScript and Rust checks, grammar generation, candidate packaging and
 downstream validation. The complete acceptance path remains available on opt-in.
+Pre-merge and release-delivery evidence use Rust 1.99.1, within the frozen
+compiler range `>=1.90.0 <1.100.0`. The post-merge report uses Rust 1.101.0.
+Complete JavaScript and Rust test jobs share the exact Node 24.24.0 release
+within the frozen JavaScript oracle range `>=22.15.0 <23 || >=24 <25`.
+Live dependency and publication checks use the current audited Node release.
 
-[The CI scope decision in PR #246](https://github.com/link-foundation/meta-language/pull/246#issuecomment-7127833773)
-also pauses Windows and macOS execution. Ordinary CI schedules Linux native
-tests and clean package consumers. The native matrix reads the same Links shard
-policy for each platform. Keep platform-specific test commands, setup, fixtures
-and required evidence available.
-
-Use the CI dispatch inputs `automated_translation` and
-`cross_platform_checks`, or set the repository variables
-`META_LANGUAGE_AUTOMATED_TRANSLATION` and
-`META_LANGUAGE_CROSS_PLATFORM_CHECKS` to `true`. Enable both for the
-complete acceptance workflow and every supported consumer platform. Linux
-tests and installed package consumers can still establish their individual
-assertions when the switches are off. Published document consumer observations
-require both installed artifacts to match the registry bytes for the tagged
-source. The aggregate reports active job failures. A paused workflow supplies
-evidence only for the checks it executes.
+[PR #249 feedback](https://github.com/link-foundation/meta-language/pull/249#issuecomment-7127808977)
+and the [PR #250 platform instruction](https://github.com/link-foundation/meta-language/pull/250#issuecomment-7127536709)
+pause all Windows and macOS CI execution. Native test and clean consumer jobs
+select Linux before allocating runners on pull requests, pushes, releases and
+manual runs. The shared platform and shard definitions, commands, fixtures and
+validators remain available. Full coverage and translation commands still run
+on translation opt-in. The strict platform evidence gates continue to require
+actual reports for all three platforms, so that opt-in alone cannot satisfy
+them during the platform pause.
 
 The review of [Router PR #761](https://github.com/link-assistant/router/pull/761)
 at revision `e2ceac6071d90514fb1a37b3fe5964433d61c402` records its source
@@ -3632,6 +3903,15 @@ before every JavaScript job passed, and the Rust jobs show as skipped when
 JavaScript fails. Inside the acceptance workflow, the Rust evidence stages,
 the Rust native translations and the Rust consumers likewise need the
 JavaScript stages.
+On a pull request update that changes only the ordinary root `.gitkeep`
+placeholder, CI can reuse a successful full run from the same pull request.
+It checks the before-and-after push, confirms the merge preview and the
+current base, and compares the complete tested and current merge trees outside
+that file. The previous run must have produced delivery candidates for its
+merge commit and passed the Full Requirements Aggregate. The current aggregate
+reports that prior run without recording observations for the new commit.
+Relevant changes, a changed base, missing proof and explicit full verification
+all run the existing suites.
 Verification concurrency uses stable pull request numbers for updates and
 individual run identifiers for other events, through every nested job group.
 Release write jobs retain their separate non-cancelling queue. The retained
@@ -3708,11 +3988,7 @@ and receipt with those inputs. Compile-time references keep the copied fields
 and operations checked without relaxing native lints or exposing private
 production interfaces. This source extraction preserves the original algorithm
 and assertions; it does not establish semantic self-translation or native test
-execution before CI runs. A mutation test that needs the actual private
-production values may be declared in the owning module with `#[cfg(test)]`
-and a relative `#[path]` to its file under `rust/tests/`. The source check
-requires the resolved file to live under `rust/tests/` and rejects test bodies
-under `rust/src/`.
+execution before CI runs.
 
 Expression-dispatch frame extraction records byte-exact original match arms
 and parent reconstruction in
@@ -3744,7 +4020,11 @@ eight-cell successors for Windows remaining tests, Ubuntu grammar and translatio
 tests, and Ubuntu instrumented grammar and translation coverage. Fresh Merge similarly
 subdivides its original eight partitions into sixteen after a twenty-minute job
 timeout. Both expansions preserve the exact union of every old hash partition,
-all original filters and deadlines. After CI39113660901's macOS grammar test
+all original filters and deadlines. After [shard six reached the deadline](../parity/fixtures/fresh-merge-deadline-2026-12-27.lino),
+Fresh Merge assigns its first four long-running tests to sibling shard fourteen.
+The runner and receipt verifier enforce the same assignments within the
+original partition. Unmeasured tests retain their hash assignments.
+After CI39113660901's macOS grammar test
 partition exceeded its fifteen-minute job deadline, that profile also uses
 eight physical cells. Its exact timeout annotation and source identity are
 retained in
@@ -3862,31 +4142,61 @@ remain authenticated against their certified predecessor. Unknown profiles,
 missing or duplicate registrations and native admission in a JavaScript-only
 profile refuse. This follows CI 39489000471, which completed all three source
 archives and constructed its observation plan before the unchanged deadline.
-CI 45104457483 spent nearly two minutes fetching and checking out the whole
-repository before the raw plan job. The first repair used a blobless checkout
-with full commit history and materialized the entire current tree.
-CI 45296878458 spent two minutes and nine seconds in
-checkout before the complete plan reached the ten-minute limit. The raw plan
-checkout materializes the current inputs with sparse checkout. It omits
-historical development logs and the canonical naming authoring registry checked
-by the tooling job. Its dependency and provenance archives remain present.
-Full commit and tree history, the fresh merge check, exact source checks, all
-seven plan contracts and the ten-minute deadline still apply.
-Each raw execution boundary rereads both emission archives, the raw source and
-all producer inputs. An execution can reuse a successful emission profile proof
-only when every input buffer exactly matches the verified bytes. The transport,
-process, observation and profile-specific checks still run on every execution.
 Successful timing and full native execution still require corrected-commit CI.
+The complete raw planning cell uses the checked-in native Rust grammar and
+does not provision external grammar assets. With memory for the parent and
+three bounded archive workers and a spare CPU for emission, the workers can
+start on the complete stored sources while generation runs. The planner admits
+the receipts only after all three regenerated source texts match the replayed
+inputs byte for byte. On smaller runners, generation precedes source replay.
+The current and consuming emissions share one checked source program. The
+consuming emitter still checks every definition after both typed archive
+reloads and verifies the complete generated profile against the stored bytes.
+In [run 45276612669](https://github.com/link-foundation/meta-language/actions/runs/45276612669/job/138109543491),
+the planner passed all seven contracts before the ten-minute job expired during
+teardown. Checkout used nearly two minutes. The first repair fetched full commit
+and tree history with Git's `blob:none` filter and materialized every current
+file. Git fetched historical blobs on demand during fresh merge checks or source
+authentication. The complete planner, cleanup and ten-minute deadline still apply.
+The subsequent [blobless run](https://github.com/link-foundation/meta-language/actions/runs/45303012723/job/138190375005)
+also passed all seven contracts and reached the job deadline. The checkout
+took 117 seconds. Each profile check now rereads both complete Lino artifacts
+and reuses their immutable decoded data only when the current bytes match.
+Changed bytes are decoded again. The complete profile verifier, producer
+source reads, and pre- and post-execution comparisons still run at their
+original boundaries.
+
+In [run 45332829639](https://github.com/link-foundation/meta-language/actions/runs/45332829639/job/138300719168),
+the planner replayed all three complete source archives and constructed all 383
+vectors. Checkout took 126 seconds, and the deadline interrupted the contract
+assertions. The planner checkout now also defers the retained logs under
+`dev/log/` and the naming concepts and source-bindings inventories. These
+22 files occupied 269,472,856 bytes in the worktree. Planner sources, the checked-in
+Rust grammar, and the historical receipts remain available to the same commands.
+The focused checkout test uses a genuinely blobless clone, merges an advanced
+base, and retrieves the deferred historical bytes by commit.
+
+The two canonical relative-array and continuation history packets are decoded
+from the same complete bytes checked against their original SHA-256 pins. The
+bootstrap reader produces structures identical to the general reader for the
+22 MB of retained input, including all 34 full source records. In the bounded
+Node 22 comparison, combined decoding took 21.3 seconds with the bootstrap
+reader and 30.8 seconds with the general reader. The historical source
+certificates preserve both original reader sources and their predecessors.
+
+The generated-slice guard checks the exact sparse patterns and reverses those
+checkout lines before checking the original package schedule digest. The separate
+raw-planning guard checks the active filter, complete ancestry and fresh-merge command.
+The earlier checkout change exposed the need for this inverse in the
+[hosted workflow checksum](https://github.com/link-foundation/meta-language/actions/runs/45303012723/job/138139941669).
+
 The complete tooling test group likewise has four required physical cells after
-its measured fifteen-minute cancellation. The schedule assigns every current
-test file exactly once and preserves commands, assertions, flags, deadlines and
-aggregate prerequisites. Historical workflow checks recover their exact
-original inputs through a separate checked matrix inverse.
-Tooling assignments use measured durations for identical source bytes. When a
-previously measured tooling file changes, its size estimate uses the larger of
-its previous milliseconds per byte and the catalog-wide median rate. This
-keeps expensive files represented after small source edits. Newly added files
-use the catalog-wide rate. Estimates only choose owners.
+its measured fifteen-minute cancellation. Workloads with unchanged source bytes
+use advisory durations from their retained CI logs. Changed or unsampled files
+use a size estimate. The partitioner assigns every current test file exactly
+once and keeps the commands, assertions, flags, deadlines and aggregate
+prerequisites intact. Historical workflow checks recover their exact original
+inputs through a separate checked matrix inverse.
 An exact native checked-program mismatch keeps its original rejection and adds
 a bounded first differing field path. Declaration-list archive failures retain
 their actual original input in the failure message. Neither diagnostic accepts,
@@ -3921,19 +4231,24 @@ authenticate the old Git blobs and replay only reviewed runner changes, with
 separate complete helper and verifier hashes. These transport and source checks
 cannot supply successful native observations or a performance result.
 
-Package validation runs nine required logical check groups across ten parallel
-jobs: native imports, native fixtures, grammar, contracts, generated code and
-source models, complete original-link tables, binary candidates and raw graph
-preflight. The
-generated group has two physical slices. The first retains the literal-edit
-rule, fixture and experiment triplet, owned local container checks, strict public
-declaration consumers and the reviewed generated-stage migration refresh. The
-second retains every remaining generated check, including both compiler-feedback
-producers and their single upload. All checks execute exactly once in their
-original relative order;
-each runner keeps the same setup and ten-minute deadline. Distinct concurrency
-identities prevent sibling cancellation. All six earlier check-context names
-remain, and the additional generated slice has its own name. The
+The initial package validation split ran nine required logical check groups
+across ten parallel jobs: native imports, native fixtures, grammar, contracts,
+generated code and source models, complete original-link tables, binary
+candidates and raw graph preflight. That split gave the generated group two
+physical slices. The first ran the literal-edit rule, fixture and experiment
+triplet, owned local container checks, strict public declaration consumers and
+the reviewed generated-stage migration refresh. The second ran every remaining
+generated check, including both compiler-feedback producers and their single
+upload. All checks executed exactly once in their original relative order. Each
+runner kept the same setup and ten-minute deadline. Distinct concurrency
+identities prevented sibling cancellation. The split preserved the six earlier
+check-context names and named the additional generated slice. After the second
+slice reached its ten-minute deadline, package validation added a third
+required generated slice for the JavaScript Unit, owned Rust module and text
+projection experiments, occurrence-position checks and reviewed stage migration
+refresh. All twelve checks keep their original commands and relative order.
+Both compiler-feedback producers and their single upload stay on the second slice.
+Each slice uses the same setup and deadline. The
 source-model group executes the new raw-binding and complete text-certificate
 checks, isolated owned-certificate adapters, original-identity and role
 projection checks, complete String-symbol and eleven-table projection checks,
@@ -4001,10 +4316,11 @@ Import and export candidate discovery uses the shared lexer, retaining opaque
 literals and nested scopes. Unsupported lexical identifiers or syntax use the
 original grammar scan. Every candidate signature still requires checked
 translation; this optimization cannot supply an unchecked signature.
-In CI one JavaScript worker measures a module while the coordinator resolves
-the following module's imports. Contexts and results travel as LiNo records;
-completed rows retain their original order. Local reports remain sequential,
-and CI keeps the same report deadlines and verification gates.
+In CI up to two JavaScript workers measure one module each while the coordinator
+resolves imports in source order. The worker count stays within the available
+parallelism. Contexts and results travel as LiNo records, and completed rows
+retain their original order. Local reports remain sequential, and CI keeps the
+same report deadlines and verification gates.
 
 The initial translation, native grammar and conformance test groups run in disjoint CI file
 partitions. Their union retains every original file exactly once, and each job
@@ -4026,35 +4342,63 @@ file must occur exactly once in the complete scope union before the logical
 suite can supply evidence. Missing, mixed, stale, failed or altered partitions
 refuse. Original sixty-minute evidence deadlines, compiler checks, commands,
 artifact paths, toolchain pins and all other workflow bytes remain unchanged.
-Historical guard views retain the certified original fifteen-scope workflow;
-independent current controls check the complete six-partition workflow inverse.
-Capture and merge explicitly select six partitions; the transport's historical
-three-part API remains separately checked. Complete original workflow bytes stay
-authenticated for historical controls, and independent controls inspect the
-actual current six-way matrix, feedback cohort and native artifact uploads.
+Historical guard views retain the certified original fifteen-scope workflow and
+verify the complete inverse for the later six-partition workflow.
+The translation and conformance test jobs each moved to eight partitions after
+[run 45098181978](https://github.com/link-foundation/meta-language/actions/runs/45098181978)
+hit their fifteen-minute job deadline. Translation uses measured workloads to
+assign each file once. Capture and merge explicitly select all eight exact
+partitions. Each four-way conformance partition is the union of its two
+successors. Complete original workflow bytes authenticate the historical
+three- and six-part translation transport controls and the four-part
+conformance controls. The certified workflow checks cover the eight-way matrices,
+feedback cohort and native artifact uploads.
+After [run 45159625352](https://github.com/link-foundation/meta-language/actions/runs/45159625352)
+exhausted the eighth translation job's deadline, the schedule moved the
+self-translation test file to shard five and the owned original-number test
+file to shard seven. Both files accounted for about 130 seconds each in that
+job's output intervals. The two destination jobs had room for these workloads
+in that run and in the preceding successful translation matrix. The eight
+feedback partitions, test file union and fifteen-minute deadline stay exact.
+All three affected jobs passed on the next run. Its fourth translation job
+reached the deadline after 234 passing assertions, five short of its preceding
+result. The schedule now balances all eight partitions with the largest elapsed
+output intervals and reported test durations observed across three runs. The
+[recorded costs](../parity/fixtures/ci-45186623729-translation-wall-costs.lino)
+cover all 299 file identities and retain the two deadline logs as partial timing
+inputs. Each scheduled load totals about 582 seconds using these costs. The
+regression enforces a 600-second advisory budget and complete eight-way coverage.
+The six evidence partitions keep their original assignment.
+
+The second tooling partition in that run reached the deadline after 115
+passing tests and one conditional skip. The same partition number passed in
+the two earlier runs. Changes to an unmeasured test's size estimate moved
+several more expensive files into that partition. The four tooling partitions
+now use [elapsed and reported costs](../parity/fixtures/ci-45186623729-tooling-wall-costs.lino)
+from six archived jobs. The packet includes measured durations with matching
+source hashes for 93 of 94 files, and the scheduler estimates any changed or
+unmeasured file by size. It places those files before the measured workloads
+so small files with uncertain costs are distributed while all four shards
+have capacity. The archived replay peaks at 586.565 seconds with the
+generated-slice guard repair, below the existing 600-second advisory budget.
+The complete four-partition test union and fifteen-minute deadline still apply.
+[Tooling schedule replay](../experiments/ci-workload-costs/compare-tooling-unmeasured-placement.mjs)
+
+The seventh translation job in run 45276612669 spent 218 seconds in setup and
+reached its fifteen-minute deadline after 236 passing assertions. The preceding
+job with the same file assignment passed all 260 assertions.
+[Timed-out job](https://github.com/link-foundation/meta-language/actions/runs/45276612669/job/138049949159)
+
+Ten required translation jobs share the complete file set using the recorded
+costs. The feedback merge requires all ten exact-commit partitions. The timing
+experiment checks a 500-second advisory test budget. The workflow regression
+verifies the complete file union and the fifteen-minute deadline and uses the
+authenticated eight-partition predecessor. Translation evidence uses six
+partitions. Conformance uses eight jobs.
 
 A separate JavaScript test group checks these published reports after all
-sixteen report shards finish. The producer assigns each complete module to one
-shard by measured workload. The [CI workload sample](../parity/fixtures/ci-45104457483-report-workload-costs.lino)
-binds recorded module durations to their source bytes. It divides time shared by
-import resolution and measurement equally between the two concurrent modules.
-The [subsequent CI workload sample](../parity/fixtures/ci-45215384144-report-workload-costs.lino)
-records 381 completed modules and one unfinished module. Replaying its completed
-durations with the updated schedule assigns the two longest modules from the
-timed-out shard to different shards.
-An unfinished module uses the preceding sample for matching source bytes or a
-size estimate. The sixteen shards retain their thirty-minute job deadlines.
-The [complete CI workload sample](../parity/fixtures/ci-45296878458-report-workload-costs.lino)
-covers all 382 modules from the exact merge checkout. Replaying those durations
-reduces the longest estimated shard from 27.36 minutes to 18.33 minutes while
-keeping every module in one shard.
-The pull-request report producers check out the exact merge commit with all
-JavaScript and Rust sources, report tools, grammars, decorators and workload
-samples. Sparse checkout omits development logs and historical archives from
-these producers. Run 45336634236 spent 84 seconds fetching a full checkout
-before shard 16 reached its deadline during the final three modules.
-The verifier uses the producers' exact checkout and source hashes, reuses their
-measurements, and must pass before Rust or delivery stages start.
+report shards finish. It uses the producers' exact checkout and source hashes,
+reuses their measurements, and must pass before Rust or delivery stages start.
 Standalone JavaScript workflow runs produce and check their own report shards.
 
 Real target-tool interchange reports identify the emitted target format, its
@@ -4536,13 +4880,17 @@ capabilities.
 
 Release publication verifies the release tag, checked-out commit, package
 versions and lockfiles before either registry write. A registry preflight fails
-closed when existing publication state cannot be established. Before npm
-publication, it verifies the published crate against the crates.io checksum
-and checks that the Cargo provenance identifies the clean tagged commit.
-The npm version metadata identifies the same commit after publication or
-when the version already exists. The release verifies the self-translation
-API through installed consumers. Trusted-publisher settings and the
-release-tag workflow are documented alongside the publishing machinery.
+closed when existing publication state cannot be established. The npm publisher
+checks the downloaded crate's registry checksum and embedded Git revision before
+requesting publish credentials. It verifies npm's published Git revision against
+the same release commit and exercises the native HTML parser offline in a clean
+installation of the exact registry tarball. The same installation exercises recursive
+grammar parsing, emission and typed span search. The latest npm version and
+dependencies must match the tagged manifest, and the installed production
+dependencies must pass npm audit. The release checks that npm and
+crates.io expose the same intended version and verifies its self-translation API
+through installed consumers. Trusted-publisher settings
+and the release-tag workflow are documented alongside the publishing machinery.
 
 ## Documentation consistency
 
@@ -4742,255 +5090,3 @@ assertion remain intact; snapshots are not shared across unrelated builds.
 Provenance-only refresh updates selected native provider digests while refusing
 changed source identities, provider versions or independent oracle receipts.
 It retains all expected trees; CI still recomputes the complete fixture checks.
-
-### JSON Schema and document recovery
-
-The JSON document grammar preserves tokens, trivia, and recovery links in
-original UTF-8 coordinates. Validation resolves local draft 2020-12 schemas
-against the same concrete syntax, including intact members of incomplete
-documents. Instance errors carry a JSON Pointer, source span, expected values
-or tokens, and a link that can be inspected in the returned network.
-Numeric validation reads the original number tokens. It compares normalized
-decimal positions and significant digits for integer types and numeric bounds,
-and uses the same comparison for numeric members of constants and enumerations.
-This preserves assertions near rounding and underflow boundaries even when the
-returned host value uses a floating-point number.
-The decoder uses that normalization for numeric constants and enumerations,
-including numeric members of collections. A zero constant accepts every
-valid all-zero mantissa with either sign and any valid exponent. Each nonzero
-constant supports its unscaled decimal form and forms with a decimal point
-inside the significant digits or up to one extra zero on either side.
-Each form fixes the compensating exponent, with optional leading zeros and
-either case of the exponent marker. The importer reports the remaining
-spellings for validation based on the original tokens.
-
-The schema importer builds the shared grammar representation for existing
-emitters. It defines a `start` production for Lark consumers, and retains only
-the productions reachable from that entry point. GBNF emitters map it to
-`root` and qualify identifiers reserved by XGrammar. GBNF uses a fixed-width
-Unicode escape before adjacent hexadecimal digits so readers with variable-width
-byte escapes preserve the same characters. Lark emits supplementary
-Unicode scalars directly. Calendar productions use matching scalar boundaries
-across overlapping alternatives so a contextual decoder can follow either
-path. Date, date-time, UUID and email productions share the same decoder
-grammar asset across runtimes and accept both direct and escaped spellings
-of their permitted characters. A bounded automaton intersection combines these
-format productions with supported regular patterns over JSON source characters.
-The resulting productions enforce both constraints across raw and escaped
-spellings. An empty intersection has no generatable string. The importer retains
-a pattern diagnostic if a conjunction exceeds the construction bound.
-Object rules can interleave declared fields
-and additional fields.
-The additional-field rule excludes every decoded spelling of each declared
-key. Bounded numeric rules generate signed integer or decimal spellings and
-apply inclusive and exclusive limits. The grammar represents exclusive
-alternatives as a choice when each pair has disjoint JSON instance types or
-shares a required property whose allowed string values are disjoint. Each
-pair of object alternatives can use a different property to distinguish its
-members. For alternatives made of bounded or unbounded integer intervals, the
-decoder generates each integer spelling covered by exactly one interval. Pattern rules
-compile character classes, alternation, top-level anchors, and bounded or
-unbounded repetitions from the catalog regex syntax tree. They match decoded
-Unicode scalars and admit their raw and escaped JSON spellings, including
-surrogate pairs. The importer can collect finite candidates through local
-references and nested alternatives. It validates each candidate against the
-whole schema, including sibling assertions and exclusive branch counts,
-before emitting its production. The search has a work and depth bound and
-uses the regular importer path for a recursive or unbounded domain. A sibling
-type assertion filters the possible types of a referenced schema or alternative
-at the current position, including the integer subset of numbers. References
-can share productions with the same type restriction. Member and item schemas
-determine the types of their own values. Grammar
-diagnostics identify assertions that require validation, including exponent
-spellings, other overlapping alternatives, unsupported patterns, and objects
-that exceed the decoder's field-order or key-spelling bounds. Decoder and
-validation rules share the JSON grammar and
-keyword policy. The reverse API preserves an imported schema and can infer
-constants from bounded finite JSON productions.
-
-A bounded automaton product handles overlapping `oneOf` branches over strings.
-It counts branches whose supported patterns, formats and finite value assertions
-all match the JSON spelling. A sibling string assertion restricts every branch.
-The decoder accepts exactly one matching branch and omits a production when
-the product has no accepting path.
-For the string type of a local reference, the importer intersects supported
-sibling patterns and formats along the local reference chain. Referenced alternatives
-participate in string branch selection and can supply a required string tag
-from their terminal object schema. The chain analysis stops at a repeated
-reference or the schema inspection depth limit. For string
-`anyOf`, it intersects each branch with the common assertions and emits their
-union. Each intersection has the shared automaton work and state limits. If a
-branch exceeds those limits, a diagnostic identifies the validation assertion.
-
-Numeric local references combine inclusive and exclusive limits across the
-reference chain. For numeric `anyOf` branches, the decoder intersects the
-common limits with each branch before forming their union. For `oneOf`
-branches over integers or over numbers, the decoder intersects each branch
-with the common limits and generates spellings covered by exactly one
-interval. For decimal ranges it counts branch membership at each endpoint
-and on both sides, so open boundaries and isolated accepted values retain
-their exact semantics. In mixed integer and number alternatives, integral
-values count both kinds of branch and may have a zero-only fractional suffix.
-Non-integral values count the number branches. A number-only range covering
-every number retains exponent spellings. Bounded and mixed ranges use decimal
-spelling and report the equivalent exponent spellings checked by document
-validation.
-
-A finite numeric branch contributes one closed point for each distinct value
-that satisfies the branch and the common numeric bounds. The points take part
-in the same interval count so a value shared with another branch is excluded.
-Equivalent decimal spellings have the same membership. The finite candidate
-inspection uses the existing construction budget and can follow local references.
-
-When overlapping exclusive alternatives span several JSON instance types,
-the decoder checks each type separately. The numeric production keeps integer
-and non-integral values together so both numeric branch counts are available.
-String and numeric intersections can therefore enforce exclusivity alongside
-other disjoint alternatives. For Boolean and null alternatives, the decoder
-validates each value in that finite type domain against the complete schema.
-The same check applies to local references with sibling assertions when their
-allowed type domain is Boolean, null, or both. Any unresolved overlap still
-carries a validation diagnostic for that type.
-
-An object local reference chain takes the union of the required names and
-the declared property names. For each name, the decoder uses each layer's
-explicit property schema or that layer's additional-property policy when it
-leaves the name undeclared. An unrestricted policy contributes no constraint.
-A prohibition in any layer or disjoint declared types exclude the property.
-Identical constraints across layers share a production. The same rules apply
-to names absent from all declarations and to object branches combined with
-assertions from the parent schema.
-An array chain uses the strongest minimum and maximum lengths. A layer with
-`items: false` bounds the length by that layer's own prefix length. At each
-reachable position, the layer contributes its prefix schema when it declares
-one and its tail schema otherwise. Identical constraints across layers share
-a production, and unrestricted layers contribute no constraint. A forbidden
-position or disjoint set of declared types ends the array before that position.
-Supported string patterns, formats, and numeric bounds also intersect within
-an item or property, including additional properties and local references to
-their scalar schemas. The importer uses the existing reference inspection and
-grammar construction bounds. Assertions still apply only to their own instance
-types. When any layer enumerates a finite set of property or item values,
-including through local references and alternatives, the decoder validates
-each candidate against every contributing schema within the inspection bound.
-An empty set forbids that property or item. A nested property or item collection
-combines compatible layouts by the same rules. The shared policy allows up to
-32 nested layout intersections along a path and 4096 during one import.
-Recursive or wider intersections that exceed the bound report a diagnostic for
-document validation. Incompatible lengths or required names forbidden by the
-property layout leave no generatable collection. Other unsupported intersections
-also carry a diagnostic for document validation.
-The shared keyword policy scopes collection, string, and numeric assertions
-to their respective instance types. Local reference chains build a production
-for each applicable type, including chains without a declared type. Inclusive
-alternatives apply sibling constraints to each branch. Exclusive alternatives
-use this construction when disjoint types, required object tags, or array
-layouts distinguish every pair. For array-only branches, the proof includes
-the bounds and closed prefixes along each local reference chain. When branches
-share an item layout, the decoder clips each length interval to common sibling
-bounds and generates only lengths covered by exactly one branch. A layer with
-a closed tail contributes its own prefix length as an upper bound. The same
-layout constrains items in the remaining lengths, including an unbounded tail.
-When the first position in each layout has a disjoint instance type, the
-decoder counts positive lengths separately for each shared layout. That
-position uses the first prefix schema when present and the recurring item
-schema otherwise. The decoder emits the empty array when exactly one branch
-admits zero items. A common item rule supplies
-the layout for unrestricted branches. If no layout admits a length covered by
-one branch, there is no generatable array. Two branches with different item
-layouts can also be distinguished by disjoint finite string sets at a
-common required prefix position. Optional positions and overlapping string sets
-cannot establish that proof. The decoder can also enforce exclusivity when
-each distinct item schema has a finite candidate domain or a common sibling
-schema supplies that domain. It groups item values by the branches accepting
-them and carries only those branches to the next array position. A shared item
-schema can constrain all surviving branches without enumerating its values.
-For item and property schemas that constrain only instance types, the decoder
-groups each base JSON production by the branches that accept its type. It
-intersects declarations across reference layers and with sibling constraints.
-The unrestricted number production applies when integral and fractional numbers
-have the same membership. Each exclusive group for one differing property
-contributes to that property's generated language.
-When item or property schemas constrain strings with regular patterns, formats,
-or constants, the decoder constructs one product of the supported string
-grammars. It groups reachable accepting states by the branches that match and
-emits a production for each distinct branch set. Reference siblings and the
-parent member schema contribute constraints to the same product. Other
-unrestricted instance types contribute their type memberships. When every
-active string branch has a regular constraint, the product uses decoded Unicode
-scalars. The decoder then expands each transition into its JSON spellings and
-reuses the same production for repeated character sets. A branch with an
-unrestricted string uses the existing JSON string grammar. The shared string
-product work limit applies across these member products during one import, and
-the collection budget also counts the resulting productions.
-Numeric item and property schemas partition their supported bounds into
-open intervals and individual endpoints. Sibling and reference constraints
-restrict each branch before that partition. When an integral value and a
-non-integral value have different membership, the decoder retains separate
-productions for their branch sets. Decimal spellings with a zero-only
-fraction count as integral. The collection work bound covers membership
-checks and construction. A located diagnostic records the additional exponent
-spellings supported by validation.
-When alternatives constrain both numbers and strings at the same item or
-property, the decoder combines both partitions by matching branch set.
-Unrestricted instance types retain their own memberships. Consecutive array
-items can narrow the same branch set across different types. Both partitions
-apply member constraints from reference layers and the parent collection.
-Closing the array requires exactly one surviving branch that accepts its length.
-Beyond the final prefix and length boundaries, the current item schema and
-the effect of length stay the same. The decoder can represent the remaining
-tail with recursive productions. The shared policy bounds the work used to
-inspect members and construct branch states. An unresolved overlap retains a
-diagnostic for validation. For object alternatives with a common
-additional-property rule, the decoder compares effective property schemas
-across the union of declared names. The default applies to names a branch
-leaves undeclared. The decoder can factor finite property domains, including
-typed defaults, and group values by the branches that accept them. When all
-branches that allow a property share
-its schema, that schema constrains its presence. In closed layouts this lets
-the decoder distinguish optional properties that other branches prohibit.
-Absence contributes only the branches in which the property is optional.
-The decoder intersects branch sets across these properties and emits the object
-when exactly one branch remains. The common layout constrains the other
-properties. When branches differ only in the value of one optional property,
-the generated object requires that property because omitting it would give all
-branches the same result. The existing finite inspection budget charges each
-combination of multiple value differences or required-name differences and the
-estimated cost of emitting each resulting object layout.
-Local references can supply the common layout or the finite property schemas.
-Parent object assertions intersect with the common layout. For each differing
-property, the decoder applies the parent's explicit property schema or its
-additional-property policy and enforces any required presence. If this excludes
-every combination with exclusive branch membership, there is no generatable object.
-Identical object alternatives with no other branch have no generatable document.
-For finite collection branches,
-the importer forms candidate values from the allowed members of a closed
-object or bounded array. The validator checks every candidate against the full
-schema, including common sibling restrictions and the exclusive branch count.
-The shared policy allows six declared object fields, 32 array items and 128
-values per collection. The existing finite inspection budget also accounts for
-the sizes of copied members. The importer reports a validation diagnostic when
-its other analyses cannot resolve an overlap within these limits.
-The type analysis intersects declared types along each local reference chain.
-The decoder removes branches with impossible bounds or required names and
-reports a residual when branch exclusivity or a layout intersection needs
-document validation.
-
-An unrestricted integer decoder over all JSON spellings exceeds the portable
-context-free grammar model. Restrict number spellings to `1.0*1e10*`, with
-`n` zeroes between the two `1` digits in the significand and `k` zeroes in
-the exponent.
-The represented value is integral precisely when `n + 1 <= 10^k`. A
-finite-state transduction turns the two zero runs into counts of distinct
-symbols. In a semilinear representation, every period that increases `n`
-must increase `k`, since each fixed `k` bounds `n`. Finitely many such periods
-would bound the growth of `n` linearly in `k`, but the actual bound grows
-exponentially. The decoder therefore emits
-the supported spelling family and reports the residual assertion for exact
-source-based validation. [Parikh's theorem](https://doi.org/10.1145/321356.321364)
-
-JSON recovery starts from the unmodified syntax and applies explicitly
-selected actions. Edits identify the original recovery link, byte range,
-removed text, and replacement. Closing a truncated document preserves its
-incomplete status. Schema validation reports missing fields, and repetition is
-reported over the original text.

@@ -9,7 +9,7 @@
 
 use meta_language::{
     FeatureGrammarParser, FeatureParseOptions, SyntaxTree, parse_grammar_links,
-    render_grammar_links,
+    render_flat_grammar_links,
 };
 use serde_json::{Value, json};
 
@@ -56,7 +56,7 @@ fn case<'a>(cases: &'a [Value], wanted: &str) -> &'a Value {
 #[test]
 fn native_scheme_grammar_is_canonical_links_notation() {
     let grammar = parse_grammar_links(GRAMMAR).expect("the native Scheme grammar reads");
-    assert_eq!(render_grammar_links(&grammar), GRAMMAR);
+    assert_eq!(render_flat_grammar_links(&grammar), GRAMMAR);
     assert_eq!(grammar.start(), Some("program"));
     for rule in [
         "program",
@@ -252,5 +252,8 @@ fn native_scheme_trees_keep_every_byte() {
 fn pinned_scheme_oracle_gives_the_fixture() {
     // The oracle is a development dependency since the native grammar
     // replaced it as the default Scheme parse.
-    oracle_agrees(&tree_sitter_scheme::LANGUAGE.into(), &fixture());
+    oracle_agrees(
+        &super::issue_195_native_grammar_rows::pinned_oracle("Scheme"),
+        &fixture(),
+    );
 }

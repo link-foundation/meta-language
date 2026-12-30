@@ -1,86 +1,86 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import test from 'node:test';
+import { ByteRange, Point, SourceSpan, createGrammarParser, importEbnf, importPest, LinkFlags, LinkNetwork, LinkQuery, LinkType, parseGrammarLinks, renderSyntaxTree } from '../src/index.js';
 import { readProjectData } from '../scripts/project-data.mjs';
-import { createGrammarParser, importEbnf, LinkNetwork, LinkQuery } from '../src/index.js';
 import { recordIssue195Observations } from './support/issue-195-observations.js';
 
-const fixtureFile = 'parity/fixtures/grammar-search.json';
-const fixture = readProjectData(new URL('../../' + fixtureFile, import.meta.url));
-const parserFor = grammar => createGrammarParser(importEbnf(grammar));
+const fixtureFile = 'parity/fixtures/grammar-search.lino';
+const fixtures = readProjectData(new URL(`../../${fixtureFile}`, import.meta.url));
 
-function observed(requirementId, context, assertions) {
-  recordIssue195Observations({
-    requirementId, suffix: 'behavior', fixtureId: requirementId.toLowerCase(), fixtureFile,
-    assertions, testName: context.name,
+const assertions = {
+  spans: ['grammarSearchSpansAndTrees', 'wholeInputParsingPreserved'],
+  policy: ['grammarSearchMatchPolicy'],
+  boundaries: ['grammarSearchUnicodeBoundaries'],
+  captures: ['grammarSearchNamedCaptures'],
+  network: ['grammarSearchUsesLinkQuery'],
+};
+
+function bytesOf(source, { start, end, text }) {
+  assert.equal(source.slice(start, end), text);
+  return [Buffer.byteLength(source.slice(0, start)), Buffer.byteLength(source.slice(0, end)), text];
+}
+
+for (const [group, cases] of Object.entries(fixtures)) {
+  test(`grammar search ${group}`, context => {
+    for (const { grammar, format, source, options, expected, accepted, captured, spanned, missingSuffix, foreignSuffix, repeatedToken } of cases) {
+      const readGrammar = format === 'pest' ? importPest : format === 'links' ? parseGrammarLinks : importEbnf;
+      const parser = createGrammarParser(readGrammar(grammar));
+      let hits;
+      if (group === 'network') {
+        const network = new LinkNetwork();
+        const sourceSpan = (start, end) => new SourceSpan(new ByteRange(start, end), new Point(0, start), new Point(0, end));
+        const span = spanned ? sourceSpan(1, Buffer.byteLength(source) + 1) : undefined;
+        if (spanned) {
+          network.insertSourceToken('Markdown', '!', sourceSpan(0, 1));
+          network.insertSourceToken('Markdown', ' '.repeat(Buffer.byteLength(source)), span);
+        }
+        const token = network.insertSourceToken('Markdown', source, span);
+        network.insertSourceToken('HTML', '(от)');
+        const children = [token];
+        if (repeatedToken) children.push(token);
+        if (missingSuffix !== undefined) {
+          children.push(network.insertSourceToken('Markdown', missingSuffix, undefined, LinkFlags.clean().withMissing(true)));
+        }
+        if (foreignSuffix !== undefined) children.push(network.insertSourceToken('HTML', foreignSuffix));
+        const linkId = options.capture ? network.insertSyntaxNode('Markdown', 'paragraph', children, { span }) : token;
+        if (options.capture) network.insertSyntaxNode('Markdown', 'document', [linkId]);
+        const query = (options.capture ? LinkQuery.fromSexpression('(document (paragraph) @body)')
+          : LinkQuery.byType(LinkType.SourceToken)).withLanguage('Markdown');
+        const found = parser.findAllInNetwork(network, query, options);
+        assert.deepEqual(found.map(hit => hit.linkId), expected.map(() => linkId));
+        hits = found.map(hit => hit.matched);
+      } else {
+        hits = parser.findAll(source, options);
+      }
+      assert.deepEqual(hits.map(hit => bytesOf(source, hit)), expected, source);
+      if (accepted) {
+        assert.equal(parser.parseTree(source).ok, false);
+        for (const phrase of accepted) assert.equal(parser.parseTree(phrase).ok, true);
+        hits.forEach(({ tree }, index) => {
+          assert.deepEqual([tree.start, tree.end], expected[index].slice(0, 2));
+          assert.match(renderSyntaxTree(tree), /^\(price /u);
+        });
+      }
+      if (captured) {
+        assert.deepEqual(hits.map(hit => Object.fromEntries(Object.entries(hit.captures)
+          .map(([name, spans]) => [name, spans.map(span => bytesOf(source, span))]))), captured);
+      }
+    }
+    recordIssue195Observations({
+      requirementId: `I195-GRAMMAR-SEARCH-${group.toUpperCase()}`,
+      suffix: 'behavior',
+      fixtureId: `grammar-search:${group}`,
+      fixtureFile,
+      assertions: assertions[group],
+      testName: context.name,
+    });
   });
 }
 
-test('grammar search reports exact source offsets and repeated captures', context => {
-  const parser = parserFor(fixture.grammar);
-  assert.equal(parser.parseTree(fixture.source).ok, false);
-  assert.equal(parser.parseTree(fixture.matches[2].text).ok, true);
-  const matches = parser.findAll(fixture.source, { rule: 'price', wordBoundaries: true, captures: ['amount', 'currency'] });
-  assert.equal(matches.length, fixture.matches.length);
-  for (const [index, expected] of fixture.matches.entries()) {
-    const match = matches[index];
-    const start = fixture.source.indexOf(expected.text);
-    assert.deepEqual([match.start, match.end, match.text], [start, start + expected.text.length, expected.text]);
-    assert.equal(match.tree.start, Buffer.byteLength(fixture.source.slice(0, start)));
-    assert.equal(match.tree.end, Buffer.byteLength(fixture.source.slice(0, match.end)));
-    for (const name of ['amount', 'currency']) {
-      assert.deepEqual(match.captures[name].map(capture => capture.text), expected[name]);
-      for (const capture of match.captures[name]) {
-        assert.equal(fixture.source.slice(capture.start, capture.end), capture.text);
-      }
-    }
-  }
-  observed('I195-I235-GRAMMAR-SEARCH-SPANS', context, ['searchFindsOriginalSpans', 'wholeInputParseIsPreserved']);
-  observed('I195-I235-GRAMMAR-SEARCH-CAPTURES', context, ['repeatedNamedCapturesRetainSourceSpans']);
-});
-
-test('grammar search controls word boundaries, selection and overlap', context => {
-  const words = parserFor(fixture.boundaryGrammar);
-  assert.deepEqual(words.findAll(fixture.boundarySource, { wordBoundaries: true }).map(match => match.start),
-    fixture.boundaryStarts);
-  assert.equal(words.findAll(fixture.boundarySource).length, 7);
-  const choices = parserFor(fixture.selectionGrammar);
-  for (const [key, options] of [['longest', {}], ['first', { matchPolicy: 'peg-first' }],
-    ['overlapping', { overlapping: true }]]) {
-    assert.deepEqual(choices.findAll(fixture.selectionSource, options).map(match => match.text), fixture.selection[key]);
-  }
-  assert.deepEqual(parserFor('start = "" ;').findAll('aaa'), []);
-  assert.throws(() => choices.findAll('aaa', { rule: 'missing' }), { reason: 'reference' });
-  const limited = createGrammarParser(importEbnf(fixture.selectionGrammar), { stepLimit: 1 });
-  assert.throws(() => limited.findAll('aaa'), { reason: 'stepLimit' });
-  observed('I195-I235-GRAMMAR-SEARCH-POLICY', context, ['wordBoundariesUseUnicode', 'matchPoliciesChooseAtEachStart', 'overlapAndEmptyMatchesAreControlled']);
-});
-
-test('grammar search uses Unicode 17 word boundaries and preserves both source coordinates', context => {
-  const fixtureFile = 'parity/fixtures/grammar-search-unicode-boundaries.lino';
-  const fixture = readProjectData(new URL('../../' + fixtureFile, import.meta.url));
-  const parser = parserFor(fixture.grammar);
-  for (const wordBoundaries of [false, true]) {
-    const matches = parser.findAll(fixture.source, { wordBoundaries });
-    const expected = wordBoundaries ? fixture.matches : fixture.unrestrictedMatches;
-    assert.deepEqual(matches.map(({ start, end, tree }) => ({
-      utf16: [start, end], utf8: [tree.start, tree.end],
-    })), expected);
-  }
-  recordIssue195Observations({
-    requirementId: 'I195-I235-UNICODE-SEARCH-BOUNDARIES', suffix: 'behavior',
-    fixtureId: 'i195-i235-unicode-search-boundaries', fixtureFile,
-    assertions: ['pinnedWordBoundariesKeepSourceSpans'], testName: context.name,
-  });
-});
-
-test('grammar search composes with source text predicates in LinkQuery', context => {
-  const parser = parserFor(fixture.grammar);
-  const network = LinkNetwork.parse(fixture.html, 'HTML');
-  const query = LinkQuery.fromSexpression(fixture.query);
-  const matches = network.queryMatchesWith(query, parser.searchPredicate({ wordBoundaries: true }));
-  assert.deepEqual(matches.map(match => network.capturedText(match.captures.first('candidate'))), [fixture.matches[1].text]);
-  const cyclicNetwork = LinkNetwork.parseLosslessText('text', 'English');
-  const wildcard = LinkQuery.fromSexpression('(_) @source (#grammar-match? @source)');
-  assert.deepEqual(cyclicNetwork.queryMatchesWith(wildcard, parser.searchPredicate()), []);
-  observed('I195-I235-GRAMMAR-SEARCH-QUERY', context, ['sourceTextQueryPredicateComposes']);
+test('grammar search fails explicitly when the specified rule or budget is unavailable', () => {
+  const parser = createGrammarParser(importEbnf('start = "a" ;'));
+  assert.throws(() => parser.findAll('', { rule: 'missing' }), { reason: 'reference' });
+  assert.throws(() => parser.findAll('', { captures: ['missing'] }), { reason: 'reference' });
+  assert.throws(() => parser.findAll('aaaa', { stepLimit: 4 }), { reason: 'stepLimit' });
+  assert.throws(() => parser.findAll('a', { memoryLimit: 0 }), { reason: 'memoryBudget' });
 });

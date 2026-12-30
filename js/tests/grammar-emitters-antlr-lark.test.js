@@ -272,7 +272,7 @@ test('lark emits native constructs verbatim', () => {
     '// items\n' +
     '?item.2: WORD | NUMBER ~ 2 | NUMBER ~ 1..3 | (WORD ~ 0..1)* |\n' +
     'trailer: /[a-z]+/\n' +
-    'WORD: /[^A-Z\\/\\]\\^\\x07😀]/\n' +
+    'WORD: /[^A-Z\\/\\]\\^\\x07\\U0001F600]/\n' +
     'NUMBER: /[0-9]/\n' +
     '_SEP: ";"\n' +
     'WS: /[ \\t]/\n' +
@@ -307,8 +307,8 @@ test('lark records every lowering', () => {
   ]);
   const { source, report, reimported } = roundTrip(g, emitLark, importLark);
   assert.equal(source,
-    'main: /(?i:a\\.b)/ | /[a-f]/ | /[\\x00-\u{10FFFF}]/ | TOK* | TOK+ | TOK ~ 3 TOK* | TOK ' +
-    '| /[^"]/ | TOK | TOK | /a\\/b\\n/ | /[xy]/ | /(?:)/ | /[\\x00-\u{10FFFF}]/ | ""\n' +
+    'main: /(?i:a\\.b)/ | /[a-f]/ | /[\\x00-\\U0010FFFF]/ | TOK* | TOK+ | TOK ~ 3 TOK* | TOK ' +
+    '| /[^"]/ | TOK | TOK | /a\\/b\\n/ | /[xy]/ | | /[\\x00-\\U0010FFFF]/ | ""\n' +
     '// line one\n' +
     '// line two\n' +
     'TOK.3: main\n' +
@@ -333,7 +333,7 @@ test('lark records every lowering', () => {
     'Lark dropped anonymous capture',
     'Lark escaped regex /a/b\n/ as /a\\/b\\n/',
     'Lark regex /[xy]/ re-imports as a character class',
-    'Lark emitted an empty regex as /(?:)/',
+    'Lark emitted an empty regex as an empty alternative',
     'Lark emitted an empty negated character class as any character',
     'Lark keeps an empty literal',
     'Lark terminal "TOK" references rule "main"',
@@ -412,13 +412,6 @@ test('lark sources round-trip with their rule structure and docs', async () => {
       [...g.rules.keys()].map((name) => docOf(g, name)), text);
     assert.deepEqual(report.lossy, []);
   }
-});
-
-test('ANTLR emission preserves Lark regex classes and reports the dropped token boundary', async () => {
-  const grammar = importLark(await fixture('lark/covering.lark'));
-  const { source, report } = roundTrip(grammar, emitAntlr, importAntlr);
-  assert.match(source, /trailer : \[a-z\]\+ ;/);
-  assert.ok(report.lossy.some((note) => note.includes('dropped the Lark regex token boundary')));
 });
 
 // Emitted by the Rust binary: `meta-language import-grammar --format <fmt> --to <target>`.

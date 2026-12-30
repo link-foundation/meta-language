@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Generate structural admission from the JavaScript policy, without compiling.
+import { applyReviewedNativeSourceStyle } from './reviewed-native-source-styles.mjs';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { DecoratorSet } from '../src/decorators.js';
@@ -56,7 +57,7 @@ const decorated = styles.decorate('emitter', { format: 'Rust', source: translate
 if (decorated !== reviewed || /\bfn (?:ml_main|main)\(/u.test(decorated)) throw new Error('concept view library extraction did not preserve its reviewed boundary');
 const formatted = spawnSync('rustfmt', ['--edition', '2024', '--emit', 'stdout'], { input: decorated, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 });
 if (formatted.error || formatted.status !== 0) throw formatted.error ?? new Error(formatted.stderr);
-const text = '// Generated from js/src/concept-view-rules.js by\n// js/scripts/generate-concept-view-rules.mjs. Do not edit by hand.\n' + formatted.stdout;
+const text = applyReviewedNativeSourceStyle('rust/src/concept_ontology/view_rules.rs', '// Generated from js/src/concept-view-rules.js by\n// js/scripts/generate-concept-view-rules.mjs. Do not edit by hand.\n' + formatted.stdout);
 if (process.argv.includes('--check')) {
   if (readFileSync(output, 'utf8') !== text) throw new Error('concept view rules are stale; run node js/scripts/generate-concept-view-rules.mjs');
   console.log('generated concept view rules match JavaScript');

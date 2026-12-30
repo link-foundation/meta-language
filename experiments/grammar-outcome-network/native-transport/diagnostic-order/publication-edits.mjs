@@ -48,6 +48,20 @@ export function authorBridgeSourceViewEdits(original) {
   ]]);
 }
 
+export function authorStructuredScalarBridgeEdits(original) {
+  const anchor="import {explicitOutputDirectory} from '../wire/output.mjs';\n";
+  return author(original,[
+    [anchor,anchor+"import {restoreStructuredScalarSource} from '../diagnostic-order/structured-scalar-source-view.mjs';\n"],
+    ["  const original=readFileSync(resolve(root,parentPath),'utf8');",
+      "  const original=restoreStructuredScalarSource(parentPath,readFileSync(resolve(root,parentPath),'utf8'));"],
+  ]);
+}
+
+export function authorStructuredScalarRunnerEdits(original) {
+  return author(original,[[ 'const original=bytesAt(repository,policy.parent),parent=',
+    'const original=Buffer.from(generated.original),parent=' ]]);
+}
+
 export function authorRunnerPlanSourceViewEdits(original,{adapterImport='../diagnostic-order/source-view.mjs',decoratorImport='../diagnostic-order/decorator.mjs'}={}) {
   const additions="import {applyFrozenOutcomeProducerCorrection} from '"+adapterImport+"';\n"
     +"import {diagnosticOrderDecorator} from '"+decoratorImport+"';\n";

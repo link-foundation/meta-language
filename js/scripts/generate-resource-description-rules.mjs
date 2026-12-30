@@ -1,6 +1,7 @@
 // Translate the actual lexical/equality algorithms, then split complete emitted
 // declarations into bounded library modules. No native decision is handwritten.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, unlinkSync } from 'node:fs';
+import { applyReviewedNativeSourceStyle } from './reviewed-native-source-styles.mjs';
 import { spawnSync } from 'node:child_process';
 import { parseJavaScript } from '../src/translation/javascript.js';
 import { checkProgram } from '../src/translation/check.js';
@@ -9,7 +10,6 @@ import { DecoratorSet } from '../src/decorators.js';
 import { tokenize } from '../src/translation/lexer.js';
 import { readProjectFileBytes } from './project-data.mjs';
 import { reviewResourceDescriptionStyles, reuseResourceArrayPrelude } from './resource-description-reviewed-styles.mjs';
-import { applyReviewedRustSourceStyles } from './reviewed-rust-source-styles.mjs';
 
 const sourceFile = new URL('../src/resource-description-rules.js', import.meta.url);
 const stylesFile = new URL('../../parity/self-translation/resource-description-rules-decorators.lino', import.meta.url);
@@ -130,16 +130,16 @@ for (const [index, group] of groups.entries()) {
   const imports = names.filter(name => !own.has(name) && new RegExp('(?<!::)\\b' + name + '\\b').test(content));
   const generatedHeader = header.replace(')]', ', clippy::float_cmp, clippy::cast_precision_loss, clippy::cast_possible_truncation, clippy::cast_sign_loss)]');
   const file = 'part_' + index + '.rs';
-  const source = '// Generated from resource-description-rules.js by the checked translator.\n// Do not edit by hand.\n'
+  const text = '// Generated from resource-description-rules.js by the checked translator.\n// Do not edit by hand.\n'
     + format(generatedHeader + '\n' + (imports.length ? 'use super::{' + imports.join(', ') + '};\n' : '') + content);
-  const text = applyReviewedRustSourceStyles(`rust/src/resource_description_rules/${file}`, source, format);
   if (text.split('\n').length > 900) throw new Error('a generated module exceeds the bounded source-file target');
   outputs.push([file, text]);
 }
 const modules = groups.map((_, index) => 'mod part_' + index + ';\npub use part_' + index + '::*;').join('\n');
 outputs.push(['mod.rs', '// Generated module partition; each declaration retains the same checked algorithm.\n' + modules + '\n']);
 mkdirSync(directory, { recursive: true });
-for (const [file, expected] of outputs) {
+for (const [file, generated] of outputs) {
+  const expected = applyReviewedNativeSourceStyle('rust/src/resource_description_rules/' + file, generated);
   const path = new URL(file, directory);
   if (process.argv.includes('--check')) {
     if (readFileSync(path, 'utf8') !== expected) throw new Error('resource description rules are stale: ' + file);

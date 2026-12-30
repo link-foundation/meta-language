@@ -448,6 +448,15 @@ export function languageCandidatesForPath(path: string): string[];
 export function languageForPath(path: string): string | undefined;
 export function grammarProvenance(language: string): readonly GrammarProvenance[];
 
+export interface LanguageAvailability {
+  readonly name: string;
+  readonly available: boolean;
+  readonly unavailableGrammarIds: readonly string[];
+}
+
+/** Checks the default parser assets for a catalog language or alias. */
+export function checkLanguageAvailability(language: string): LanguageAvailability | undefined;
+
 /** Whether a canonical name is a concept (a noun phrase) or an operation (a verb phrase). */
 export type ConceptRole = 'concept' | 'operation';
 
@@ -675,10 +684,7 @@ export class LinkFlags {
 }
 
 export class LinkMetadata {
-  linkType?: LinkTypeValue;
   term?: string;
-  language?: string;
-  named: boolean;
   static new(): LinkMetadata;
   definition?: string;
   span?: SourceSpan;
@@ -1119,42 +1125,34 @@ export function constructProgramFromFragments(
 /** A reference is its name; a link is its name or null followed by its values. */
 export type LinksNotationReading = string | [string | null, ...LinksNotationReading[]];
 
-export interface LanguageParserAvailability {
-  language: string;
-  available: boolean;
-  missingGrammarAssets: string[];
-}
-
-export interface VisibleDocumentTextOptions {
+export interface DocumentTextOptions {
   blockSeparator?: string;
-  decodeEntities?: boolean;
   collapseWhitespace?: boolean;
-  nbsp?: 'space' | 'keep';
-  /** String placed before visible list items. The default is empty. */
+  decodeEntities?: boolean;
+  nbsp?: 'keep' | 'space';
   listBullet?: string;
 }
 
-export interface VisibleDocumentTextSpan {
-  /** Offsets in the projected JavaScript string, in UTF-16 code units. */
-  textStart: number;
-  textEnd: number;
-  /** Offset range in the original document, in UTF-8 bytes. */
-  sourceStart: number;
-  sourceEnd: number;
-  kind: 'source' | 'reference' | 'whitespace' | 'separator' | 'bullet' | 'replacement';
-}
-
-export interface VisibleDocumentText {
+export interface DocumentTextProjection {
   text: string;
-  map: VisibleDocumentTextSpan[];
-  /** Returns a UTF-8 source range for a nonempty projected string interval. */
-  sourceRange(start: number, end: number): { start: number; end: number } | null;
+  /** Half-open UTF-8 output and source byte intervals, in output order. */
+  map: {
+    textStart: number;
+    textEnd: number;
+    sourceStart: number;
+    sourceEnd: number;
+    /** Decoded part or stream coordinates when available. */
+    origin?: { name: string; start: number; end: number };
+  }[];
 }
 
 export class LinkNetwork {
   constructor();
+  static selfDescribing(options?: { legacyArchive?: boolean }): LinkNetwork;
+  selfDescriptionText(): string;
   static parse(text: string, language: string, configuration?: ParseConfiguration): LinkNetwork;
-  static languageParserAvailability(): LanguageParserAvailability[];
+  static parseDocumentBytes(bytes: Uint8Array, language: string, configuration?: ParseConfiguration): LinkNetwork;
+  visibleText(options?: DocumentTextOptions): DocumentTextProjection;
   static parseLinksNotation(
     text: string,
     configuration?: ParseConfiguration,
@@ -1176,7 +1174,7 @@ export class LinkNetwork {
     language: string,
     configuration?: ParseConfiguration,
   ): LinkNetwork;
-  static parseBytes(bytes: Uint8Array | ArrayLike<number>, format: string, configuration?: ParseConfiguration): LinkNetwork;
+  static parseBytes(bytes: Uint8Array | ArrayLike<number>, format: string): LinkNetwork;
   static parseFluent(
     text: string,
     language: string,
@@ -1185,6 +1183,11 @@ export class LinkNetwork {
   static fromLino(source: string): LinkNetwork;
   insertPoint(term: string): LinkId;
   insertLink(references?: Array<LinkId | number>, metadata?: LinkMetadata): LinkId;
+  structuralIdentity(id: LinkId | number): string;
+  findStructuralLink(references?: Array<LinkId | number>, linkType?: LinkTypeValue): LinkId | undefined;
+  insertStructuralLink(references?: Array<LinkId | number>, linkType?: LinkTypeValue): LinkId;
+  insertStructuralFieldRelation(parent: LinkId, label: string, child: LinkId): LinkId;
+  findTerm(term: string): LinkId | undefined;
   insertLinkWithOptionalId(
     id: number | undefined,
     references?: Array<LinkId | number>,
@@ -1202,6 +1205,8 @@ export class LinkNetwork {
     children?: Array<LinkId | number>,
     metadata?: { named?: boolean; span?: SourceSpan; flags?: LinkFlags },
   ): LinkId;
+  reconstructConcept(concept: string, language: string): string | undefined;
+  seedStatehoodWorkedExample(): { proposition: LinkId; subject: LinkId; object: LinkId };
   insertConceptExpression(concept: string, language: string, text: string): LinkId;
   /** Assigns a concept record (by record, identity or former name) and returns its concept link. */
   insertConceptRecord(nameOrRecord: string | ConceptRecord): LinkId;
@@ -1219,24 +1224,13 @@ export class LinkNetwork {
   len(): number;
   queryLinks(query: LinkQuery): Link[];
   find(query: LinkQuery): QueryMatch[];
-  queryMatchesWith(query: LinkQuery, predicateHost: QueryPredicateHost): QueryMatch[];
   replace(matches: QueryMatch[], rule: ReplacementRule, options?: DecoratorOptions): ReplacementReport;
   applySubstitution(rule: SubstitutionRule): SubstitutionReport;
   applyLinkCliSubstitutionText(source: string): SubstitutionReport;
-  toLino(): string;
+  toLino(options?: { namedIdentifiers?: boolean }): string;
   snapshot(version: number, provenance: string): NetworkSnapshot;
   verifyFullMatch(): VerificationReport;
   reconstructText(): string;
-  visibleText(options?: VisibleDocumentTextOptions): VisibleDocumentText;
-  visible_text(options?: VisibleDocumentTextOptions): VisibleDocumentText;
-  derivedDocuments(): Array<{
-    name: string;
-    language: string;
-    sourceRange: ByteRange;
-    encoding: 'bytes' | 'binary-string';
-    compression: string;
-    network: LinkNetwork;
-  }>;
   embeddedRegions(): EmbeddedRegion[];
   parseGrammars(): ParseGrammar[];
   embedded_regions(): EmbeddedRegion[];
@@ -1268,19 +1262,19 @@ export class ParseConfiguration {
     triviaAttachmentPolicy?: string;
     regionDetectionPolicy?: RegionDetectionPolicyValue;
     accessMode?: string;
+    decodeDocumentStreams?: boolean;
     embeddedRegionDepthLimit?: number;
     embeddedRegionCountLimit?: number;
     embeddedRegionByteLimit?: number;
-    decodeDocumentStreams?: boolean;
   });
   readonly triviaAttachmentPolicy: string;
   readonly regionDetectionPolicy: RegionDetectionPolicyValue;
   readonly accessMode: string;
+  readonly decodeDocumentStreams: boolean;
   /** Adapter traversal bounds, independent of each grammar parser's budgets. */
   readonly embeddedRegionDepthLimit: number;
   readonly embeddedRegionCountLimit: number;
   readonly embeddedRegionByteLimit: number;
-  readonly decodeDocumentStreams: boolean;
   static default(): ParseConfiguration;
   withTriviaAttachmentPolicy(policy: string): ParseConfiguration;
   withRegionDetectionPolicy(policy: RegionDetectionPolicyValue): ParseConfiguration;
@@ -1302,12 +1296,6 @@ export class LinkQuery {
 export class QueryMatch {
   linkId: LinkId;
 }
-
-export type QueryPredicateHost = (
-  predicate: { name: string; arguments: Array<{ capture?: string; literal?: string }> },
-  captures: { first(name: string): LinkId | undefined },
-  network: LinkNetwork,
-) => boolean;
 
 export class ReplacementRule {
   static capturedText(captureName: string, replacementText: string): ReplacementRule;
@@ -1800,35 +1788,44 @@ export interface GrammarParseOutcome {
   sourcePlanes?: GrammarSourcePlane[];
 }
 
-export interface GrammarParser {
-  /** A mapped success requires parseTree so its source-plane registry is retained. */
-  parse(source: string | Uint8Array, options?: GrammarParserOptions): SyntaxTreeNode;
-  parseTree(source: string | Uint8Array, options?: GrammarParserOptions): GrammarParseOutcome;
-  findAll(source: string, options?: GrammarSearchOptions): GrammarSearchMatch[];
-  /** Predicate host for #grammar-match? and the standard source text predicates. */
-  searchPredicate(options?: GrammarSearchOptions): QueryPredicateHost;
-}
-
-export interface GrammarSearchOptions {
+export interface GrammarSearchOptions extends GrammarParserOptions {
+  /** Defaults to the configured start rule. */
   rule?: string;
   overlapping?: boolean;
   wordBoundaries?: boolean;
-  matchPolicy?: 'leftmost-longest' | 'peg-first';
-  captures?: string[];
+  /** Concrete rule names whose occurrences are returned in tree order. */
+  captures?: readonly string[];
+  /** Structural query capture to search instead of the selected root link. */
+  capture?: string;
 }
 
-/** UTF-16 offsets into the original source string. */
-export interface GrammarSearchSpan {
+export interface GrammarCapture {
+  /** Inclusive UTF-16 offset in the searched source. */
   start: number;
+  /** Exclusive UTF-16 offset in the searched source. */
   end: number;
   text: string;
 }
 
-export interface GrammarSearchMatch extends GrammarSearchSpan {
-  /** The same UTF-8 CST coordinates that parseTree publishes. */
+export interface GrammarMatch extends GrammarCapture {
+  /** Concrete syntax with the parser's absolute UTF-8 byte spans. */
   tree: SyntaxTreeNode;
-  captures: Record<string, GrammarSearchSpan[]>;
+  captures: Record<string, GrammarCapture[]>;
   sourcePlanes?: GrammarSourcePlane[];
+}
+
+export interface NetworkGrammarMatch {
+  /** Match offsets are local to the text of this link. */
+  linkId: LinkId;
+  matched: GrammarMatch;
+}
+
+export interface GrammarParser {
+  /** A mapped success requires parseTree so its source-plane registry is retained. */
+  parse(source: string | Uint8Array, options?: GrammarParserOptions): SyntaxTreeNode;
+  parseTree(source: string | Uint8Array, options?: GrammarParserOptions): GrammarParseOutcome;
+  findAll(source: string, options?: GrammarSearchOptions): GrammarMatch[];
+  findAllInNetwork(network: LinkNetwork, query: LinkQuery, options?: GrammarSearchOptions): NetworkGrammarMatch[];
 }
 
 export class GrammarParseError extends Error {
@@ -1861,82 +1858,6 @@ export function compileGrammar(
   grammar: Grammar | NormalizedGrammar,
   options?: GrammarParserOptions,
 ): GrammarParser;
-export interface LanguageIdentificationCandidate {
-  readonly language: string;
-  readonly confidence: number;
-}
-
-export interface LanguageIdentificationSpan {
-  readonly script: string;
-  readonly start: number;
-  readonly end: number;
-  readonly language: string | null;
-  readonly candidates: readonly LanguageIdentificationCandidate[];
-}
-
-export interface LanguageIdentification {
-  readonly language: string | null;
-  readonly candidates: readonly LanguageIdentificationCandidate[];
-  readonly spans: readonly LanguageIdentificationSpan[];
-}
-
-export function identifyLanguage(
-  text: string,
-  options?: { readonly minimumConfidence?: number },
-): LanguageIdentification;
-
-export interface NaturalLanguageValue {
-  /** UTF-8 offsets into the original text. */
-  readonly start: number;
-  readonly end: number;
-  readonly term: string;
-}
-export function naturalLanguageValues(text: string, language: string): NaturalLanguageValue[];
-
-export interface MorphologyReading {
-  readonly lemma: string;
-  readonly upos: string;
-  readonly features: readonly string[];
-  readonly score: number;
-  readonly source: 'dictionary' | 'suffix' | 'shape' | 'identity';
-}
-export function analyzeMorphology(word: string, language?: string): MorphologyReading[];
-export function inflect(lemma: string, features: Readonly<Record<string, string>>, language?: string): string | undefined;
-export function agreeWithNumber(lemma: string, quantity: number, language?: string): string | undefined;
-
-export type TextNormalization = 'nfkc' | 'quotes' | 'dashes' | 'yo' | 'case' | 'softHyphen' | 'whitespace';
-
-export interface TextLocationRange {
-  readonly start: number;
-  readonly end: number;
-}
-
-export interface TextLocationUnit extends TextLocationRange {
-  readonly text: string;
-}
-
-export type TextLocationEdit =
-  | { readonly kind: 'insert'; readonly fragment: null; readonly source: TextLocationUnit }
-  | { readonly kind: 'delete'; readonly fragment: TextLocationUnit; readonly source: null }
-  | { readonly kind: 'replace'; readonly fragment: TextLocationUnit; readonly source: TextLocationUnit };
-
-export interface TextLocationMatch extends TextLocationUnit {
-  readonly normalizations: readonly TextNormalization[];
-  readonly distance: number;
-  readonly edits: readonly TextLocationEdit[];
-}
-
-export function locate(source: string | LinkNetwork, fragment: string, options?: {
-  readonly normalize?: readonly TextNormalization[];
-  readonly maxEdits?: number;
-  readonly unit?: 'grapheme' | 'word';
-}): TextLocationMatch[];
-
-export function wordNgramOverlap(left: string | LinkNetwork, right: string | LinkNetwork, options?: {
-  readonly normalize?: readonly TextNormalization[];
-  readonly size?: number;
-}): { readonly words: readonly string[]; readonly left: TextLocationRange; readonly right: TextLocationRange }[];
-
 export function parseWithGrammar(
   grammar: Grammar | NormalizedGrammar,
   source: string | Uint8Array,
@@ -1945,56 +1866,6 @@ export function parseWithGrammar(
 export function emitJavascriptParser(grammar: Grammar): string;
 export function serializeGrammar(grammar: Grammar): string;
 export function deserializeGrammar(source: string | NormalizedGrammar): Grammar;
-
-export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
-/** A draft 2020-12 boolean schema or keyword map, including extension keywords. */
-export type JsonSchema = boolean | { [keyword: string]: unknown };
-export interface JsonSchemaIssue {
-  keyword: string;
-  pointer: string;
-  message: string;
-}
-export interface JsonDocumentIssue {
-  keyword: string;
-  pointer: string;
-  span: SourceSpan | ByteRange;
-  linkId: LinkId;
-  expected: JsonValue[];
-  reason?: string;
-  pattern?: string;
-  alternatives?: JsonDocumentIssue[][];
-  accepted?: number;
-}
-export interface JsonValidation {
-  valid: boolean;
-  value: JsonValue | undefined;
-  errors: JsonDocumentIssue[];
-  schemaIssues: JsonSchemaIssue[];
-  network: LinkNetwork;
-}
-export type JsonRecoveryAction = 'closeOpenContainers' | 'dropTrailingCommas' | 'stripCodeFence'
-  | 'extractFirstValue' | 'stripTrailingGarbage' | 'repairEscapes';
-export interface JsonRecoveryEdit {
-  kind: JsonRecoveryAction;
-  span: ByteRange;
-  inserted: string;
-  removed: string;
-  linkId: LinkId;
-}
-export interface JsonRecovery {
-  text: string;
-  value: JsonValue | undefined;
-  edits: JsonRecoveryEdit[];
-  complete: boolean;
-  issues: JsonDocumentIssue[];
-  schemaIssues: JsonSchemaIssue[];
-  network: LinkNetwork;
-  sourceNetwork: LinkNetwork;
-}
-export function validateJson(source: string, schema: JsonSchema): JsonValidation;
-export function recoverJson(source: string, options?: { schema?: JsonSchema; allow?: JsonRecoveryAction[] }): JsonRecovery;
-export function importJsonSchema(schema: JsonSchema): Grammar & { schemaDiagnostics: JsonSchemaIssue[] };
-export function emitJsonSchema(grammar: Grammar): { schema: JsonSchema | null; report: GrammarEmitReport };
 
 export class GrammarImportError extends Error {
   format: string;
@@ -2106,6 +1977,9 @@ export function createDiscoveredConceptLinks(
   sources: readonly GlobalConceptSource[], options?: GlobalConceptOptions,
 ): DiscoveredConceptLinks;
 export function readDiscoveredConceptLinks(network: LinkNetwork, root: LinkIdValue): DiscoveredConceptGraph;
+
+/** Resolve ordered language and spelling pairs for each declared concept. */
+export function resolveConceptSyntax(source: string): Map<string, readonly (readonly [string, string])[]>;
 
 export interface ConceptViews {
   network: LinkNetwork;
@@ -2364,7 +2238,8 @@ export function acceptsText(grammar: Grammar, text: string): boolean;
 export function carryRuleDocs(target: Grammar, source: Grammar, rename?: (name: string) => string): Grammar;
 export function percentEncodeLinksText(value: string): string;
 export function percentDecodeLinksText(value: string): string;
-export function renderGrammarLinks(grammar: Grammar): string;
+export function renderGrammarLinks(grammar: Grammar, options?: { flat?: boolean }): string;
+export function renderFlatGrammarLinks(grammar: Grammar): string;
 export function renderRuleLink(grammar: Grammar, rule: GrammarRuleValue): string;
 export function renderRuleFieldLinks(rule: GrammarRuleValue): string[];
 export function renderDeclarationLinks(declarations: Required<Omit<GrammarDeclarations, 'matching'>>): string[];
@@ -2447,13 +2322,14 @@ export function grammarEmitter(format: string): ((grammar: Grammar) => GrammarEm
 export function renderNativeGrammar(grammar: Grammar): string;
 export type StructuredDataValue = null | boolean | number | string | StructuredDataValue[] | { [key: string]: StructuredDataValue };
 export interface StructuredDataLinksLimits { nodeLimit?: number; depthLimit?: number; byteLimit?: number; }
+export interface StructuredDataLinksEncoding extends StructuredDataLinksLimits { structuralScalars?: boolean; }
 export interface StructuredDataLinksArchive {
   network: { link(id: LinkId): Link | undefined; links(): Link[]; toLino(): string };
   root: LinkId;
 }
-export function encodeStructuredDataLinks(value: StructuredDataValue, limits?: StructuredDataLinksLimits): StructuredDataLinksArchive;
+export function encodeStructuredDataLinks(value: StructuredDataValue, options?: StructuredDataLinksEncoding): StructuredDataLinksArchive;
 export function decodeStructuredDataLinks(network: StructuredDataLinksArchive['network'], root: LinkId, limits?: StructuredDataLinksLimits): StructuredDataValue;
-export function structuredDataToLino(value: StructuredDataValue, limits?: StructuredDataLinksLimits): string;
+export function structuredDataToLino(value: StructuredDataValue, options?: StructuredDataLinksEncoding): string;
 export function readStructuredDataLino(source: string, limits?: StructuredDataLinksLimits): StructuredDataValue;
 export function structuredDataRecordToLino(value: StructuredDataValue, namespace?: string, limits?: StructuredDataLinksLimits): string;
 export function readStructuredDataRecords(source: string, limits?: StructuredDataLinksLimits): StructuredDataValue[];
@@ -2653,3 +2529,196 @@ export class LanguageProfileViolation extends Error {
 }
 
 // --- query algebra (link rules) ---
+
+export interface LanguageCandidate {
+  readonly language: string;
+  /** Model fit between 0 and 1. */
+  readonly confidence: number;
+}
+
+export interface LanguageIdentificationSpan {
+  /** Inclusive UTF-8 byte offset in the original text. */
+  readonly start: number;
+  /** Exclusive UTF-8 byte offset in the original text. */
+  readonly end: number;
+  readonly language: string | null;
+  readonly candidates: readonly LanguageCandidate[];
+}
+
+export interface LanguageIdentification {
+  readonly language: string | null;
+  readonly candidates: readonly LanguageCandidate[];
+  readonly spans: readonly LanguageIdentificationSpan[];
+}
+
+/**
+ * Rank natural languages and identify each script run in the first 2,048 Unicode scalar values.
+ * The inclusive threshold defaults to 0.1. Trigram runs with fewer than three letters are unknown.
+ */
+export function identifyLanguage(
+  text: string,
+  options?: { readonly threshold?: number },
+): LanguageIdentification;
+
+export interface ControlledLanguageUse {
+  lemma: string;
+  partOfSpeech: string;
+  /** Optional profile-specific sense identifier. */
+  meaning?: string | null;
+}
+
+export interface ControlledLanguageAnalysis extends ControlledLanguageUse {
+  /** Universal Dependencies features, for example `Mood=Imp`. */
+  features?: readonly string[];
+}
+
+export interface ControlledLanguageRules {
+  maximumSentenceWords: number;
+  maximumNounCluster: number;
+  activeVoice: boolean;
+  oneInstructionPerSentence: boolean;
+  passiveAuxiliaries?: readonly string[];
+  baseVerbInstructions?: boolean;
+  instructionConnectors?: readonly string[];
+}
+
+export interface ControlledLanguageProfile {
+  language: string;
+  approved: readonly ControlledLanguageUse[];
+  forbidden?: readonly {
+    lemma: string;
+    replacement: string;
+    surfaceReplacements?: readonly { surface: string; replacement: string }[];
+  }[];
+  forms?: readonly { surface: string; analyses: readonly ControlledLanguageAnalysis[] }[];
+  rules: ControlledLanguageRules;
+}
+
+export interface ControlledLanguageWord {
+  readonly text: string;
+  /** Inclusive UTF-8 byte offset. */
+  readonly start: number;
+  /** Exclusive UTF-8 byte offset. */
+  readonly end: number;
+}
+
+export interface ControlledLanguageDiagnostic {
+  ruleId: 'unknown-word' | 'unapproved-word-use' | 'forbidden-word' | 'sentence-length'
+    | 'active-voice' | 'one-instruction' | 'noun-cluster';
+  /** Inclusive UTF-8 byte offset. */
+  start: number;
+  /** Exclusive UTF-8 byte offset. */
+  end: number;
+  message: string;
+  replacement: string | null;
+}
+
+export function loadControlledLanguageProfile(language: string): ControlledLanguageProfile;
+export function parseControlledLanguageProfile(text: string): ControlledLanguageProfile;
+export interface MorphologyReading {
+  lemma: string;
+  upos: string;
+  features: string[];
+  /** A relative weight from 0 to 1000. */
+  score: number;
+  source: 'dictionary' | 'suffix' | 'number' | 'unknown';
+}
+
+export function analyzeMorphology(surface: string, language?: string): MorphologyReading[];
+export function inflect(lemma: string, features: Readonly<Record<string, string>>, language?: string): string | undefined;
+export function agreeWithNumber(lemma: string, quantity: number, language?: string): string | undefined;
+
+export function checkControlledLanguage(source: string, profile: ControlledLanguageProfile): ControlledLanguageDiagnostic[];
+export function checkControlledLanguageWithMorphology(
+  source: string,
+  profile: ControlledLanguageProfile,
+  analyzeSentence: (words: readonly ControlledLanguageWord[]) => readonly (readonly ControlledLanguageAnalysis[])[],
+): ControlledLanguageDiagnostic[];
+
+// --- JSON recovery ---
+
+export type JsonRepairKind = 'closeOpenContainers' | 'dropTrailingCommas' | 'stripCodeFence'
+  | 'extractFirstValue' | 'stripTrailingGarbage' | 'repairEscapes';
+
+/** Half-open UTF-8 byte offsets in the original input. */
+export interface JsonRecoverySpan {
+  start: number;
+  end: number;
+}
+
+export interface JsonRecoveryEdit {
+  kind: JsonRepairKind;
+  span: JsonRecoverySpan;
+  inserted: string;
+  removed: string;
+}
+
+export type JsonRecoveryIssue =
+  | { kind: 'unrecoveredSyntax' | 'degenerateRepetition'; span: JsonRecoverySpan }
+  | { kind: 'missingRequiredProperty'; pointer: string; property: string };
+
+export interface JsonRecoveryOptions {
+  /** All repairs are enabled when omitted. An empty list disables edits. */
+  allow?: readonly JsonRepairKind[];
+  /** Optional schema for reporting missing required properties. */
+  schema?: boolean | Readonly<Record<string, unknown>>;
+}
+
+export interface JsonRecoveryResult {
+  text: string;
+  value: StructuredDataValue;
+  edits: JsonRecoveryEdit[];
+  complete: boolean;
+  issues: JsonRecoveryIssue[];
+}
+
+/** Recover one JSON value and report edits against the original source. */
+export function recoverJson(text: string, options?: JsonRecoveryOptions): JsonRecoveryResult;
+
+export type SpanNormalization = 'nfkc' | 'whitespace' | 'quotes' | 'dashes' | 'yo' | 'case' | 'softHyphen';
+export interface LocateOptions {
+  normalize?: readonly SpanNormalization[];
+  maxEdits?: number;
+  unit?: 'grapheme' | 'word';
+}
+export interface TextInterval {
+  /** Half-open UTF-16 code unit offsets. */
+  start: number;
+  end: number;
+  text: string;
+}
+export interface SpanEdit {
+  operation: 'replace' | 'delete' | 'insert';
+  /** Zero-based positions in the normalized match and fragment, in the requested unit. */
+  sourceIndex: number;
+  fragmentIndex: number;
+  from: string;
+  to: string;
+}
+export interface LocatedSpan extends TextInterval {
+  normalizations: SpanNormalization[];
+  edits: SpanEdit[];
+}
+export function locate(network: LinkNetwork, fragment: string, options?: LocateOptions): LocatedSpan[];
+export function wordNgramOverlap(left: string, right: string, n: number, options?: Pick<LocateOptions, 'normalize'>):
+  { left: TextInterval; right: TextInterval }[];
+
+/** A JSON Schema 2020-12 document in the supported provider vocabulary. */
+export type JsonSchema = boolean | Record<string, unknown>;
+export interface JsonValidationError {
+  keyword: string;
+  pointer: string;
+  expected: string[];
+  /** Half-open UTF-8 byte range in the original document. */
+  span: JsonRecoverySpan;
+  link: LinkId;
+}
+export interface JsonValidationResult {
+  valid: boolean;
+  network: LinkNetwork;
+  root: LinkId;
+  errors: JsonValidationError[];
+}
+export function importJsonSchema(schema: JsonSchema): Grammar;
+export function emitJsonSchema(grammar: Grammar): JsonSchema;
+export function validateJson(text: string, schema: JsonSchema): JsonValidationResult;

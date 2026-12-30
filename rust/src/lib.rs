@@ -7,10 +7,15 @@ mod concept_distinctions;
 mod concept_ontology;
 mod concept_records;
 pub mod configuration;
+mod controlled_language;
 pub mod decorators;
 mod discovered_concept_links;
 mod discovered_concept_rules;
+mod document_character_rules;
+mod document_deflate;
 pub mod document_formatting;
+mod document_markup;
+mod document_projection;
 mod docx_parser;
 mod embedded_region_parser;
 mod formal_concept_definition;
@@ -38,16 +43,22 @@ mod link_network_binary_record_rules;
 mod link_network_binary_rules;
 mod lino_grammar;
 mod lino_parser;
+#[allow(clippy::float_cmp)]
+mod lino_reference_literal_rules;
 pub mod lino_serialization;
 pub mod mixed_regions;
 mod natural_language;
 mod natural_language_grammar;
+mod natural_language_morphology;
 mod network_projection;
 pub mod parity;
 mod parity_fixtures;
 pub mod parser_registry;
+mod pdf_document_text;
 mod pdf_grammar;
 mod pdf_parser;
+mod pdf_stream_filters;
+mod pdf_text_encoding;
 pub mod program_representation;
 pub mod program_translation;
 pub mod project_data;
@@ -69,6 +80,7 @@ mod shared_numeric_function_rules;
 pub mod snapshots;
 pub mod source;
 mod source_generation;
+mod span_lookup;
 pub mod sql_adapter;
 pub mod storage;
 mod structured_data_link_rules;
@@ -95,9 +107,9 @@ pub use concept_distinctions::{
     grammar_precedence_concepts, source_meanings_in,
 };
 pub use concept_ontology::{
-    ConceptOntologyImportReport, ConceptOntologySeedReport, ConceptRecordSeedReport, ConceptViews,
-    FORMER_CONCEPT_ID_VOCABULARY, FORMER_CONCEPT_IDS, create_concept_views, current_concept_id,
-    read_concept_ontology, read_concept_taxonomy,
+    ConceptOntologyImportReport, ConceptOntologySeedReport, ConceptRecordSeedReport, ConceptSyntax,
+    ConceptViews, FORMER_CONCEPT_ID_VOCABULARY, FORMER_CONCEPT_IDS, create_concept_views,
+    current_concept_id, read_concept_ontology, read_concept_taxonomy, resolve_concept_syntax,
 };
 pub use concept_records::{
     ConceptDistinction, ConceptRecord, ConceptRole, SourceAlias, concept_record, concept_records,
@@ -106,6 +118,13 @@ pub use concept_records::{
 pub use configuration::{
     AccessMode, FormalizationLevel, LanguageIdentificationDetector, NaturalizationDirection,
     ParseConfiguration, RegionDetectionPolicy, TriviaAttachmentPolicy,
+};
+pub use controlled_language::{
+    ControlledLanguageAnalysis, ControlledLanguageDiagnostic, ControlledLanguageError,
+    ControlledLanguageForm, ControlledLanguageProfile, ControlledLanguageProhibition,
+    ControlledLanguageReplacement, ControlledLanguageRules, ControlledLanguageUse,
+    ControlledLanguageWord, check_controlled_language, check_controlled_language_with_morphology,
+    load_controlled_language_profile, parse_controlled_language_profile,
 };
 pub use decorators::{
     DECORATOR_LEVELS, Decorator, DecoratorAction, DecoratorError, DecoratorLevel, DecoratorRecord,
@@ -122,6 +141,9 @@ pub use document_formatting::{
     docx_profile_is_recognized, parse_docx_document, parse_docx_package, parse_markup_document,
     parse_pdf_document, pdf_profile_is_recognized, render_docx_document, render_docx_package,
     render_pdf_document,
+};
+pub use document_projection::{
+    DocumentText, DocumentTextMapping, DocumentTextOptions, DocumentTextOrigin,
 };
 pub use formal_concept_definition::{
     FormalConceptArchive, FormalConceptDefinitionInput, FormalConceptDefinitionOptions,
@@ -149,6 +171,9 @@ pub use grammar::feature_runtime::{
     GrammarRuntimeError, GrammarSelection, GrammarSelectionAlternative, LeafText, OperationValue,
     ParseOutcome, ParseRejection, ParseWithGrammarError, SyntaxAttributes, SyntaxTree,
     check_grammar_selection_mapped_tree, compile_feature_grammar, parse_with_grammar,
+};
+pub use grammar::feature_runtime::{
+    GrammarCapture, GrammarMatch, GrammarSearchOptions, NetworkGrammarMatch,
 };
 pub use grammar::interchange::{
     GRAMMAR_LOWERING_FORMATS, GrammarLowering, GrammarLoweringEncoding, GrammarLoweringError,
@@ -196,8 +221,8 @@ pub use grammar::{
     deserialize_grammar, emit_grammar_lossless, grammar_emitter, grammar_importer,
     import_grammar_lossless, parse_grammar_layout_links, parse_grammar_links,
     parse_links_expression, parse_native_grammar, percent_decode_links_text,
-    percent_encode_links_text, render_grammar_layout_links, render_grammar_links,
-    render_links_expression, render_native_expression, render_native_feature,
+    percent_encode_links_text, render_flat_grammar_links, render_grammar_layout_links,
+    render_grammar_links, render_links_expression, render_native_expression, render_native_feature,
     render_native_grammar, render_rule_link, run_grammar_command, serialize_grammar,
     split_grammar_source,
 };
@@ -262,6 +287,8 @@ pub use link_network::{Link, LinkId, LinkMetadata, LinkNetwork, LinkType, Networ
 pub use link_network_binary::{
     BinaryLinksError, BinaryLinksOptions, decode_link_network_binary, encode_link_network_binary,
 };
+/// The Links Notation types and parser version used by this crate.
+pub use links_notation;
 pub use lino_parser::LinksNotationReading;
 pub use lino_serialization::LinoSerializationError;
 pub use mixed_regions::{
@@ -270,6 +297,9 @@ pub use mixed_regions::{
 };
 pub use natural_language_grammar::{
     NATURAL_LANGUAGE_GRAMMAR_FIXTURES, NaturalLanguageGrammarFixture,
+};
+pub use natural_language_morphology::{
+    MorphologyReading, agree_with_number, analyze_morphology, inflect,
 };
 pub use parity::{
     DATA_FORMAT_TARGETS, GRAMMAR_EMBEDDING_TARGETS, GrammarEmbeddingTarget, LANGUAGE_FIXTURES,
@@ -338,6 +368,10 @@ pub use semantics::{ProbabilisticTruthValue, Probability, TruthValue};
 pub use shared_numeric_function_links::encode_shared_numeric_function_definition;
 pub use snapshots::{MutableNetworkSnapshot, NetworkSnapshot, StructuralDiff};
 pub use source::{ByteRange, Point, SourceSpan};
+pub use span_lookup::{
+    EditUnit, LocateOptions, LocatedSpan, SpanEdit, SpanNormalization, TextInterval, WordOverlap,
+    locate, word_ngram_overlap,
+};
 pub use sql_adapter::{
     SQL_DIALECT_PROFILES, SqlAdapterError, SqlAdapterErrorKind, SqlDialectProfile,
     SqlRelationMapping, SqlSchemaRegistry, lower_sql, lower_sql_cst,

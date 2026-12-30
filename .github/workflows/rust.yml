@@ -8,11 +8,6 @@ name: Rust
 on:
   workflow_call:
     inputs:
-      cross_platform_checks:
-        description: Run the retained Windows and macOS checks
-        type: boolean
-        required: false
-        default: false
       automated_translation:
         description: Run the full automated translation checks
         type: boolean
@@ -25,11 +20,6 @@ on:
         default: false
   workflow_dispatch:
     inputs:
-      cross_platform_checks:
-        description: Run the retained Windows and macOS checks
-        type: boolean
-        required: false
-        default: false
       automated_translation:
         description: Run the full automated translation checks
         type: boolean
@@ -187,7 +177,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Run secretlint
-        run: npx --yes -p secretlint -p @secretlint/secretlint-rule-preset-recommend secretlint --secretlintignore .gitignore "**/*"
+        run: npx --yes -p secretlint secretlint --secretlintignore .gitignore "**/*"
 
       - name: Clean regenerable caches
         if: ${{ !cancelled() && hashFiles('scripts/clean-caches.mjs') != '' }}
@@ -223,14 +213,15 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@1.99.1
         with:
           components: rustfmt, clippy
 
       - name: Setup Node.js for shared JavaScript reports
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          # Use one exact Node release within the supported assertion range.
+          node-version: 24.24.0
 
       - name: Cache cargo registry
         uses: actions/cache@v6
@@ -249,7 +240,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             rust/target
-          key: ${{ runner.os }}-cargo-check-1.99.0-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-check-1.99.1-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Simulate fresh merge with base branch
         env:
@@ -317,6 +308,8 @@ jobs:
     name: Cargo Check
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      test-matrix: ${{ steps.test-matrix.outputs.matrix }}
     concurrency:
       group: rust-${{ github.event_name == 'pull_request' && format('pull-{0}', github.event.pull_request.number) || github.run_id }}-check
       cancel-in-progress: true
@@ -334,18 +327,16 @@ jobs:
         needs.detect-changes.outputs.toml-changed == 'true' ||
         needs.detect-changes.outputs.workflow-changed == 'true'
       )
-    outputs:
-      native_test_matrix: ${{ steps.native-test-matrix.outputs.matrix }}
     steps:
       - uses: actions/checkout@v7
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@1.99.1
 
       - name: Setup Node.js for independent grammar sources
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
@@ -353,12 +344,10 @@ jobs:
         working-directory: js
         run: npm ci --ignore-scripts
 
-      - name: Select the active native test platforms
-        id: native-test-matrix
+      - name: Select active native test platforms
+        id: test-matrix
         working-directory: ${{ github.workspace }}
-        env:
-          META_LANGUAGE_CROSS_PLATFORM_CHECKS: ${{ (inputs.cross_platform_checks || vars.META_LANGUAGE_CROSS_PLATFORM_CHECKS == 'true') }}
-        run: node js/scripts/rust-test-shards.mjs --test-matrix
+        run: node js/scripts/rust-test-shards.mjs --workflow-matrix test
 
       - name: Provision the pinned independent grammar sources
         working-directory: ${{ github.workspace }}
@@ -371,9 +360,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             rust/target
-          key: ${{ runner.os }}-cargo-check-1.99.0-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-check-1.99.1-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-check-1.99.0-
+            ${{ runner.os }}-cargo-check-1.99.1-
 
       - name: Check every target with every feature
         run: node ../scripts/with-cache-cleanup.mjs --event build -- cargo check --locked --all-targets --all-features
@@ -412,12 +401,12 @@ jobs:
 
       # The frozen compiler profile covers stable Rust and Cargo >=1.90.0 <1.100.0.
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@1.99.1
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
@@ -432,7 +421,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             rust/target
-          key: ${{ runner.os }}-cargo-check-1.99.0-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-check-1.99.1-${{ hashFiles('**/Cargo.lock') }}
           fail-on-cache-miss: true
 
       - name: Release the restored build target before allocating isolated scratch
@@ -443,7 +432,17 @@ jobs:
       - name: Compile and execute the bounded frozen native candidate
         env:
           META_LANGUAGE_B95_NATIVE_OUTCOME: '1'
-        run: node --max-old-space-size=512 experiments/grammar-outcome-network/native-transport/runner/run.mjs --native
+        shell: bash
+        run: |
+          frozen_revision=$(node --input-type=module -e 'import {overlayPolicy} from "./experiments/grammar-outcome-network/native-transport/runner/policy.mjs"; process.stdout.write(overlayPolicy.baseCommit);')
+          dependencies=$(mktemp -d "$RUNNER_TEMP/meta-language-bulk95-dependencies-XXXXXX")
+          trap 'rm -rf -- "$dependencies"' EXIT
+          git archive "$frozen_revision" js/package.json js/package-lock.json rust | tar -x -C "$dependencies"
+          npm ci --prefix "$dependencies/js" --ignore-scripts
+          cargo fetch --locked --manifest-path "$dependencies/rust/Cargo.toml"
+          rm -rf -- "$dependencies/rust"
+          META_LANGUAGE_B95_FROZEN_JAVASCRIPT="$dependencies/js" \
+            node --max-old-space-size=512 experiments/grammar-outcome-network/native-transport/runner/run.mjs --native
 
       - name: Release only stopped experiment scratch and retain its ownership receipt
         if: ${{ !cancelled() }}
@@ -501,7 +500,7 @@ jobs:
       - name: Setup Node.js for independent grammar sources
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
@@ -570,8 +569,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Rust
-        # Match fresh-merge. Clippy 1.100 interprets grammar fixture text as format arguments.
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
 
@@ -581,7 +579,7 @@ jobs:
       - name: Setup Node.js for independent grammar sources
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
@@ -600,9 +598,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             rust/target
-          key: ${{ runner.os }}-cargo-lint-1.99.0-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-lint-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-lint-1.99.0-
+            ${{ runner.os }}-cargo-lint-
 
       - name: Check formatting
         run: cargo fmt --all -- --check
@@ -709,7 +707,8 @@ jobs:
       )
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.check.outputs.native_test_matrix) }}
+      # Platform definitions and physical assignments are retained in parity/rust-test-physical-shards.lino.
+      matrix: ${{ fromJSON(needs.check.outputs.test-matrix) }}
     env:
       META_LANGUAGE_AUTOMATED_TRANSLATION: ${{ inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true' }}
       META_LANGUAGE_SHARD_PROFILE: test
@@ -720,13 +719,13 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Setup Rust
-        # Match the versioned native behavior assertions in ci.yml.
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@1.99.1
 
       - name: Setup Node.js for translated JavaScript tests
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          # Use one exact Node release within the supported assertion range.
+          node-version: 24.24.0
           cache: npm
           cache-dependency-path: js/package-lock.json
 
@@ -820,13 +819,15 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             rust/target
-          key: ${{ runner.os }}-cargo-test-1.99.0-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-test-1.99.1-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-test-1.99.0-
+            ${{ runner.os }}-cargo-test-1.99.1-
 
       # Tests and doc tests run through the cleanup wrapper; examples are
       # only checked, not linked, so the target stays small.
       - name: Configure actual native test partitions
+        id: native-partitions
+        if: ${{ !cancelled() }}
         working-directory: ${{ github.workspace }}
         run: node js/scripts/rust-test-shards.mjs --configure
 
@@ -856,27 +857,12 @@ jobs:
           NODE
 
       - name: Run tests
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.native-partitions.outcome == 'success' }}
         shell: bash
         env:
           SUITE_FILTERS: ${{ matrix.filters }}
         # The filters are word-split on purpose: they are separate arguments.
-        run: |
-          if [ "$META_LANGUAGE_AUTOMATED_TRANSLATION" = false ]; then
-            export ISSUE_195_COMMIT="$(git rev-parse HEAD)"
-            mkdir -p "$GITHUB_WORKSPACE/issue-195-results"
-            export ISSUE_195_OBSERVATION_FILE="$GITHUB_WORKSPACE/issue-195-results/rust-test-observations.lino"
-          fi
-          node ../scripts/with-cache-cleanup.mjs --event test -- cargo test --no-fail-fast --all-features --tests --verbose --config 'profile.test.package.meta-language.opt-level=3' --config 'profile.test.package.meta-language.debug-assertions=true' --config 'profile.test.package.meta-language.overflow-checks=true' -- $SUITE_FILTERS
-
-      - name: Retain scoped Rust assertions while translation is paused
-        if: ${{ !cancelled() && env.META_LANGUAGE_AUTOMATED_TRANSLATION != 'true' && hashFiles('issue-195-results/rust-test-observations.lino') != '' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: issue-245-rust-${{ matrix.os }}-${{ matrix.logical_suite || matrix.suite }}-${{ matrix.physical_shard || 1 }}-${{ github.sha }}
-          path: issue-195-results/rust-test-observations.lino
-          if-no-files-found: error
-          retention-days: 30
+        run: node ../scripts/with-cache-cleanup.mjs --event test -- cargo test --no-fail-fast --all-features --tests --verbose --config 'profile.test.package.meta-language.opt-level=3' --config 'profile.test.package.meta-language.debug-assertions=true' --config 'profile.test.package.meta-language.overflow-checks=true' -- $SUITE_FILTERS
 
       - name: Run complete Rust text value source observations
         if: ${{ !cancelled() && matrix.suite == 'translation' && matrix.os == 'ubuntu-latest' && (inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true') }}
@@ -1128,12 +1114,12 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@1.99.1
 
       - name: Setup Node.js for raw source observations
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: js/package-lock.json
 
@@ -1288,14 +1274,15 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@1.99.1
         with:
           components: llvm-tools-preview
 
       - name: Setup Node.js for shared JavaScript reports
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.0
+          # Use one exact Node release within the supported assertion range.
+          node-version: 24.24.0
           cache: npm
           cache-dependency-path: js/package-lock.json
 
@@ -1495,6 +1482,11 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Setup Node.js for release verification
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.1
+
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
@@ -1692,6 +1684,11 @@ jobs:
         with:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js for release verification
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.1
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable

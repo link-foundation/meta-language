@@ -86,8 +86,8 @@ test('the unchanged unknown const model selects exact compiler diagnostics with 
  const registry=readAssertionVersionPolicy();assert.deepEqual(registry.policy,assertionVersionPolicy());
  const policy=registry.policy.assertions.find(entry=>entry.id===consumer.assertionPolicy);
  assert.deepEqual(policy.expectations.map(entry=>[entry.minimum,entry.maximum,entry.includeMinimum,entry.includeMaximum]),
-  [['5.9.2','5.9.2',true,true],['7.0.2','7.0.2',true,true]]);
- for(const version of['5.9.2','7.0.2'])assert.deepEqual(selectPublicDeclarationDiagnostics(consumer,version,registry),['TS2820']);
+  [['5.9.2','5.9.2',true,true],['7.0.2','7.0.2',true,true],['7.1.2','7.1.2',true,true]]);
+ for(const version of['5.9.2','7.0.2','7.1.2'])assert.deepEqual(selectPublicDeclarationDiagnostics(consumer,version,registry),['TS2820']);
  for(const version of['5.9.1','5.9.3','6.0.0','7.0.1','7.0.3','8.0.0'])assert.throws(
   ()=>selectPublicDeclarationDiagnostics(consumer,version,registry),/uncovered active version/u);
  assert.throws(()=>selectPublicDeclarationDiagnostics({...consumer,assertionPolicy:'unknown compiler policy'},'5.9.2',registry),/exactly one registered assertion policy/u);

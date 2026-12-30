@@ -8,6 +8,16 @@ use crate::query::{LinkQuery, QueryCaptures, QueryMatch, QueryPredicate, QueryPr
 use crate::source::{ByteRange, SourceSpan};
 use crate::substitution::{SubstitutionReport, SubstitutionRule, VariableSubstitutionRule};
 
+mod json_schema;
+pub use json_schema::{
+    JsonValidationError, JsonValidationResult, emit_json_schema, import_json_schema, validate_json,
+};
+mod json_recovery;
+pub use json_recovery::{
+    JsonRecoveryEdit, JsonRecoveryIssue, JsonRecoveryOptions, JsonRecoveryResult, JsonRecoverySpan,
+    JsonRepairKind, recover_json,
+};
+
 /// Replacement rule used by the query-and-transform surface.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReplacementRule {
@@ -597,7 +607,7 @@ fn capture_literal_arguments(predicate: &QueryPredicate) -> Option<(&str, &str)>
     ))
 }
 
-pub(crate) fn captured_text(network: &LinkNetwork, link_id: Option<LinkId>) -> Option<String> {
+fn captured_text(network: &LinkNetwork, link_id: Option<LinkId>) -> Option<String> {
     let link_id = link_id?;
     let token_ids = source_token_ids(network, link_id);
     if token_ids.is_empty() {

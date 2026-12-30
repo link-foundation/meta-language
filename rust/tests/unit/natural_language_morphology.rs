@@ -1,350 +1,298 @@
+use std::io::Read;
 use std::path::Path;
-use std::process::Command;
 
-use meta_language::link_network::morphology::{
-    MorphologyReading, agree_with_number, analyze_morphology, inflect,
+use flate2::read::GzDecoder;
+use meta_language::{
+    LinkNetwork, MorphologyReading, ParseConfiguration, agree_with_number, analyze_morphology,
+    inflect,
 };
-use meta_language::{LinkNetwork, LinkType, ParseConfiguration};
-use serde_json::Value;
+use serde::Deserialize;
 
-use super::issue_195_observations::{Observation, record};
-use super::project_data::read_project_data;
+use super::issue_195_observations::{Observation, record_in_native_test_artifacts};
 
-const FIXTURE: &str = "parity/fixtures/natural-language-morphology.lino";
+const FIXTURE_FILE: &str = "parity/fixtures/natural-language-morphology.lino";
+const FIXTURE: &str = include_str!("../../../parity/fixtures/natural-language-morphology.lino");
 
-fn has_reading(readings: &[MorphologyReading], expected: &[Value]) -> bool {
-    readings.iter().any(|reading| {
-        let feature = expected[2].as_str().unwrap();
-        expected[0].as_str() == Some(reading.lemma.as_str())
-            && expected[1].as_str() == Some(reading.upos.as_str())
-            && if feature == "_" {
-                reading.features.is_empty()
-            } else {
-                reading.features.iter().any(|tag| tag == feature)
-            }
-    })
+type VocabularyCase = (String, String, String, String, Option<String>);
+type PredictionCase = (
+    String,
+    String,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+);
+type InflectionCase = (String, String, Vec<(String, String)>, Option<String>);
+
+#[derive(Deserialize)]
+struct Fixture {
+    documents: Vec<Document>,
+    vocabulary: Vec<VocabularyCase>,
+    alternatives: Vec<Reading>,
+    predictions: Vec<PredictionCase>,
+    inflections: Vec<InflectionCase>,
+    quantities: Vec<(String, String, f64, String)>,
+}
+
+#[derive(Deserialize)]
+struct Document {
+    language: String,
+    source: String,
+    forms: Vec<(String, Option<String>)>,
+}
+
+#[derive(Deserialize)]
+struct Reading {
+    lemma: String,
+    upos: String,
+    features: Vec<String>,
+    score: u32,
+    source: String,
+}
+
+fn fixture() -> Fixture {
+    super::project_data::read_project_data(FIXTURE).unwrap()
+}
+
+fn observe(section: &str, assertion: &str, test_name: &str) {
+    record_in_native_test_artifacts(&Observation {
+        requirement_id: &format!("I195-MORPHOLOGY-{}", section.to_ascii_uppercase()),
+        suffix: "behavior",
+        fixture_id: &format!("natural-language-morphology:{section}"),
+        fixture_file: FIXTURE_FILE,
+        assertions: &[assertion],
+        test_name,
+    });
+}
+
+fn reading_terms(reading: &MorphologyReading) -> Vec<String> {
+    let mut terms = vec![
+        format!("lemma:{}", reading.lemma),
+        format!("upos:{}", reading.upos),
+    ];
+    if reading.features.is_empty() {
+        terms.push("ufeat:_".to_owned());
+    }
+    terms.extend(
+        reading
+            .features
+            .iter()
+            .map(|feature| format!("ufeat:{feature}")),
+    );
+    terms.push(format!("morphology-score:{}", reading.score));
+    terms.push(format!("morphology-source:{}", reading.source));
+    terms
 }
 
 #[test]
-fn morphology_preserves_linked_readings_and_inflects_attested_lemmas() {
-    let fixture: Value = read_project_data(include_str!(
-        "../../../parity/fixtures/natural-language-morphology.lino"
-    ))
-    .expect("morphology fixtures");
-    let text = fixture["text"].as_str().unwrap();
-    let language = fixture["language"].as_str().unwrap();
-    let network = LinkNetwork::parse(text, language, ParseConfiguration::default());
-    assert_eq!(network.reconstruct_text(), text);
-    assert!(network.verify_full_match(None).is_clean());
-    let mut surfaces = Vec::<(&str, Vec<Vec<&str>>)>::new();
-    for link in network.links() {
-        let metadata = link.metadata();
-        if !metadata
-            .term()
-            .is_some_and(|term| term.starts_with("morphology:"))
-        {
-            continue;
-        }
-        let span = metadata.span().unwrap().byte_range();
-        let spelling = &text[span.start()..span.end()];
-        let (token, children) = link.references().split_first().unwrap();
-        let token = network.link(*token).unwrap().metadata();
-        assert_eq!(token.link_type(), Some(LinkType::Token));
-        assert_eq!(token.term(), Some(spelling));
-        let terms: Vec<_> = children
-            .iter()
-            .map(|&id| {
-                let child = network.link(id).unwrap().metadata();
-                assert_eq!(child.span().unwrap().byte_range(), span);
-                child.term().unwrap()
-            })
-            .collect();
-        for required in ["lemma:", "upos:", "ufeat:"] {
-            assert!(terms.iter().any(|term| term.starts_with(required)));
-        }
-        if let Some((_, readings)) = surfaces.last_mut().filter(|(word, _)| *word == spelling) {
-            readings.push(terms);
-        } else {
-            surfaces.push((spelling, vec![terms]));
-        }
-    }
-    let words = fixture["words"].as_array().unwrap();
-    assert_eq!(surfaces.len(), words.len());
-    for ((spelling, alternatives), expected) in surfaces.iter().zip(words) {
-        let expected = expected.as_array().unwrap();
-        assert_eq!(*spelling, expected[0].as_str().unwrap());
-        assert!(
-            has_reading(&analyze_morphology(spelling, language), &expected[1..]),
-            "{spelling}"
+fn words_carry_located_morphology_links() {
+    for document in fixture().documents {
+        let network = LinkNetwork::parse(
+            &document.source,
+            &document.language,
+            ParseConfiguration::default(),
         );
-        let terms = ["lemma", "upos", "ufeat"]
-            .into_iter()
-            .zip(&expected[1..])
-            .map(|(kind, value)| format!("{kind}:{}", value.as_str().unwrap()))
-            .collect::<Vec<_>>();
-        assert!(
-            alternatives
+        assert_eq!(network.reconstruct_text(), document.source);
+        assert!(network.verify_full_match(None).is_clean());
+        let forms: Vec<_> = network
+            .links()
+            .filter_map(|link| Some((link.metadata().term()?.strip_prefix("form:")?, link)))
+            .collect();
+        assert_eq!(forms.len(), document.forms.len());
+        for ((term, form), (surface, lemma)) in forms.into_iter().zip(document.forms) {
+            assert_eq!(term, surface);
+            let range = form.metadata().span().unwrap().byte_range();
+            assert_eq!(&document.source[range.start()..range.end()], surface);
+            let actual: Vec<Vec<_>> = form
+                .references()
                 .iter()
-                .any(|nodes| terms.iter().all(|term| nodes.contains(&term.as_str()))),
-            "{spelling}"
+                .map(|&id| network.link(id).unwrap())
+                .filter(|link| link.metadata().term() == Some("morphology reading"))
+                .map(|reading| {
+                    reading
+                        .references()
+                        .iter()
+                        .map(|&id| {
+                            let metadata = network.link(id).unwrap().metadata();
+                            assert_eq!(metadata.span().unwrap().byte_range(), range);
+                            metadata.term().unwrap()
+                        })
+                        .collect()
+                })
+                .collect();
+            let Some(lemma) = lemma else {
+                assert_eq!(actual, [] as [Vec<&str>; 0]);
+                continue;
+            };
+            let expected = analyze_morphology(&surface, &document.language);
+            assert!(
+                expected.iter().any(|reading| reading.lemma == lemma),
+                "{surface}"
+            );
+            assert_eq!(
+                actual,
+                expected.iter().map(reading_terms).collect::<Vec<_>>()
+            );
+        }
+    }
+    observe(
+        "links",
+        "wordsCarryLocatedMorphologyLinks",
+        "words_carry_located_morphology_links",
+    );
+}
+
+#[test]
+fn catalog_words_have_dictionary_readings() {
+    for (language, surface, lemma, upos, feature) in fixture().vocabulary {
+        assert!(
+            analyze_morphology(&surface, &language)
+                .iter()
+                .any(|reading| reading.lemma == lemma
+                    && reading.upos == upos
+                    && reading.source == "dictionary"
+                    && feature
+                        .as_ref()
+                        .map_or(reading.features.is_empty(), |feature| {
+                            reading.features.contains(feature)
+                        })),
+            "{language}"
         );
     }
-    let ambiguous = &fixture["ambiguous"];
-    let alternatives = analyze_morphology(ambiguous["word"].as_str().unwrap(), language);
-    for reading in ambiguous["readings"].as_array().unwrap() {
-        assert!(has_reading(&alternatives, reading.as_array().unwrap()));
+    observe(
+        "vocabulary",
+        "catalogWordsHaveDictionaryReadings",
+        "catalog_words_have_dictionary_readings",
+    );
+}
+
+#[test]
+fn ambiguous_analyses_remain_scored_and_separate() {
+    let expected = fixture().alternatives;
+    let mut readings = analyze_morphology("сервисы", "Russian");
+    assert!(readings[0].features.pop().is_some());
+    let readings = analyze_morphology("сервисы", "ru");
+    assert_eq!(readings.len(), expected.len());
+    for (reading, expected) in readings.into_iter().zip(expected) {
+        assert_eq!(reading.lemma, expected.lemma);
+        assert_eq!(reading.upos, expected.upos);
+        assert_eq!(reading.features, expected.features);
+        assert_eq!(reading.score, expected.score);
+        assert_eq!(reading.source, expected.source);
     }
-    assert!(
-        alternatives
-            .iter()
-            .all(|reading| (0.0..=1.0).contains(&reading.score))
+    observe(
+        "alternatives",
+        "ambiguousAnalysesRemainScoredAndSeparate",
+        "ambiguous_analyses_remain_scored_and_separate",
     );
-    assert!(
-        alternatives
-            .windows(2)
-            .all(|pair| pair[0].score >= pair[1].score)
-    );
-    assert!(
-        (alternatives
-            .iter()
-            .map(|reading| reading.score)
-            .sum::<f64>()
-            - 1.0)
-            .abs()
-            < 0.000_01
-    );
-    let unknown = fixture["unknown"].as_array().unwrap();
-    let predictions: Vec<_> = analyze_morphology(unknown[0].as_str().unwrap(), language)
-        .into_iter()
-        .filter(|reading| reading.source == "suffix")
-        .collect();
-    assert!(has_reading(&predictions, &unknown[1..]));
-    assert_eq!(analyze_morphology("елка", language)[0].lemma, "ёлка");
-    for row in fixture["inflections"].as_array().unwrap() {
-        let features: Vec<_> = row[1]
-            .as_object()
-            .unwrap()
-            .iter()
-            .map(|(name, value)| (name.as_str(), value.as_str().unwrap()))
-            .collect();
-        assert_eq!(
-            inflect(
-                row[0].as_str().unwrap(),
-                &features,
-                row[3].as_str().unwrap()
-            )
-            .as_deref(),
-            row[2].as_str()
+}
+
+#[test]
+fn unknown_vocabulary_uses_productive_suffix_evidence() {
+    for (surface, lemma, upos, feature, evidence) in fixture().predictions {
+        let readings = analyze_morphology(&surface, "ru");
+        let Some(upos) = upos else {
+            assert_eq!(readings, [] as [MorphologyReading; 0]);
+            continue;
+        };
+        let evidence = evidence.unwrap();
+        assert!(
+            readings.iter().any(|reading| reading.lemma == lemma
+                && reading.upos == upos
+                && reading.source == evidence
+                && feature
+                    .as_ref()
+                    .is_none_or(|feature| reading.features.contains(feature))),
+            "{surface}"
+        );
+        assert!(
+            readings
+                .iter()
+                .all(|reading| (reading.score == 0) == (evidence == "unknown"))
         );
     }
     assert_eq!(
-        inflect("инженер", &[("Case", "Unsupported")], language),
-        None
+        analyze_morphology("два слова", "ru"),
+        [] as [MorphologyReading; 0]
     );
-    for row in fixture["numberAgreement"].as_array().unwrap() {
-        assert_eq!(
-            agree_with_number(
-                row[0].as_str().unwrap(),
-                row[1].as_f64().unwrap(),
-                row[3].as_str().unwrap()
-            )
-            .as_deref(),
-            row[2].as_str()
-        );
-    }
-    assert_eq!(agree_with_number("год", f64::INFINITY, language), None);
-    record(&Observation {
-        requirement_id: "I195-I236-OPEN-VOCABULARY-MORPHOLOGY",
-        suffix: "behavior",
-        fixture_id: "i195-i236-open-vocabulary-morphology",
-        fixture_file: FIXTURE,
-        assertions: &[
-            "everyWordHasLinkedReading",
-            "ambiguousReadingsAreScored",
-            "unseenWordsHaveSuffixReadings",
-            "inflectionAndNumberAgreement",
-        ],
-        test_name: "morphology_preserves_linked_readings_and_inflects_attested_lemmas",
-    });
+    assert_eq!(
+        analyze_morphology("слово\n", "ru"),
+        [] as [MorphologyReading; 0]
+    );
+    observe(
+        "suffix",
+        "unknownVocabularyUsesProductiveSuffixEvidence",
+        "unknown_vocabulary_uses_productive_suffix_evidence",
+    );
 }
 
 #[test]
-fn configured_dictionary_loads_only_for_its_language() {
-    const CHILD: &str = "META_LANGUAGE_MORPHOLOGY_TEST_CHILD";
-    const LAZY_FIXTURE: &str = "parity/fixtures/natural-language-morphology-lazy-loading.lino";
-    if std::env::var_os(CHILD).is_some() {
-        let lazy: Value = read_project_data(include_str!(
-            "../../../parity/fixtures/natural-language-morphology-lazy-loading.lino"
-        ))
-        .expect("lazy morphology fixture");
-        let word = lazy["word"].as_str().unwrap();
-        let language = lazy["language"].as_str().unwrap();
-        let lemma = format!("lemma:{}", lazy["lemma"].as_str().unwrap());
-        let network = LinkNetwork::parse(word, language, ParseConfiguration::default());
-        assert_eq!(network.reconstruct_text(), word);
-        assert!(network.verify_full_match(None).is_clean());
-        assert!(
-            network
-                .links()
-                .any(|link| link.metadata().term() == Some(lemma.as_str()))
-        );
-        let failure = std::panic::catch_unwind(|| {
-            analyze_morphology(
-                lazy["dictionaryWord"].as_str().unwrap(),
-                lazy["dictionaryLanguage"].as_str().unwrap(),
-            )
-        })
-        .expect_err("the configured dictionary path is a regular file");
-        let message = failure.downcast_ref::<String>().unwrap();
-        assert!(message.starts_with("configured OpenCorpora morphology data:"));
-        return;
-    }
-    let run = Command::new(std::env::current_exe().expect("morphology test executable"))
-        .args([
-            "--exact",
-            "natural_language_morphology::configured_dictionary_loads_only_for_its_language",
-            "--test-threads",
-            "1",
-        ])
-        .env(CHILD, "1")
-        .env(
-            "META_LANGUAGE_MORPHOLOGY_DATA",
-            Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("..")
-                .join(LAZY_FIXTURE),
-        )
-        .output()
-        .expect("isolated morphology test");
-    let stdout = String::from_utf8_lossy(&run.stdout);
-    assert!(
-        run.status.success() && stdout.contains("1 passed"),
-        "{stdout}\n{}",
-        String::from_utf8_lossy(&run.stderr)
-    );
-    record(&Observation {
-        requirement_id: "I195-I236-OPEN-VOCABULARY-MORPHOLOGY-LAZY-DICTIONARY",
-        suffix: "behavior",
-        fixture_id: "i195-i236-open-vocabulary-morphology-lazy-dictionary",
-        fixture_file: LAZY_FIXTURE,
-        assertions: &["configuredDictionaryLoadsOnlyForItsLanguage"],
-        test_name: "configured_dictionary_loads_only_for_its_language",
-    });
-}
-
-#[test]
-fn english_dictionary_preserves_alternatives_inverse_forms_and_source_spans() {
-    const FIXTURE: &str = "parity/fixtures/english-morphology.lino";
-    let fixture: Value = read_project_data(include_str!(
-        "../../../parity/fixtures/english-morphology.lino"
-    ))
-    .expect("English morphology fixture");
-    let language = fixture["language"].as_str().unwrap();
-    let text = fixture["text"].as_str().unwrap();
-    let readings = fixture["readings"].as_object().unwrap();
-    for (word, expected) in readings {
-        let actual = analyze_morphology(word, language);
-        let expected = expected.as_array().unwrap();
-        assert_eq!(actual.len(), expected.len(), "{word}");
-        for (actual, expected) in actual.iter().zip(expected) {
-            assert_eq!(Some(actual.lemma.as_str()), expected[0].as_str(), "{word}");
-            assert_eq!(Some(actual.upos.as_str()), expected[1].as_str(), "{word}");
-            assert_eq!(serde_json::json!(actual.features), expected[2], "{word}");
-            assert_eq!(Some(actual.score), expected[3].as_f64(), "{word}");
-            assert_eq!(Some(actual.source), expected[4].as_str(), "{word}");
-        }
-    }
-
-    let network = LinkNetwork::parse(text, language, ParseConfiguration::default());
-    assert_eq!(network.reconstruct_text(), text);
-    assert!(network.verify_full_match(None).is_clean());
-    let mut actual = Vec::new();
-    for link in network.links() {
-        let metadata = link.metadata();
-        let Some(term) = metadata
-            .term()
-            .filter(|term| term.starts_with("morphology:"))
-        else {
-            continue;
-        };
-        let span = metadata.span().unwrap().byte_range();
-        let (token, children) = link.references().split_first().unwrap();
-        let token = network.link(*token).unwrap().metadata();
-        assert_eq!(token.link_type(), Some(LinkType::Token));
-        assert_eq!(token.span().unwrap().byte_range(), span);
-        let terms: Vec<_> = children
+fn inflection_uses_requested_features() {
+    for (language, lemma, features, expected) in fixture().inflections {
+        let features: Vec<_> = features
             .iter()
-            .map(|&id| {
-                let child = network.link(id).unwrap().metadata();
-                assert_eq!(child.span().unwrap().byte_range(), span);
-                child.term().unwrap().to_owned()
-            })
+            .map(|(key, value)| (key.as_str(), value.as_str()))
             .collect();
-        actual.push(serde_json::json!([
-            token.term().unwrap(),
-            span.start(),
-            span.end(),
-            term,
-            terms
-        ]));
+        assert_eq!(inflect(&lemma, &features, &language), expected, "{lemma}");
     }
-    let mut expected = Vec::new();
-    for word in fixture["linkedWords"].as_array().unwrap() {
-        let spelling = word[0].as_str().unwrap();
-        let normalized = spelling.to_lowercase();
-        for reading in readings[normalized.as_str()].as_array().unwrap() {
-            let lemma = reading[0].as_str().unwrap();
-            let upos = reading[1].as_str().unwrap();
-            let features = reading[2].as_array().unwrap();
-            let score = reading[3].as_f64().unwrap();
-            let source = reading[4].as_str().unwrap();
-            let mut terms = vec![format!("lemma:{lemma}"), format!("upos:{upos}")];
-            if features.is_empty() {
-                terms.push("ufeat:_".to_owned());
+    assert_eq!(
+        inflect("сервис", &[("Case", "Ins"), ("Number", "Plur")], "ru").as_deref(),
+        Some("сервисами")
+    );
+    assert_eq!(inflect("два слова", &[("Number", "Plur")], "ru"), None);
+    observe(
+        "inflection",
+        "inflectionUsesRequestedFeatures",
+        "inflection_uses_requested_features",
+    );
+}
+
+#[test]
+fn number_agreement_matches_cardinal_quantity() {
+    for (language, lemma, number, expected) in fixture().quantities {
+        assert_eq!(
+            agree_with_number(&lemma, number, &language).as_deref(),
+            Some(expected.as_str()),
+            "{number} {lemma}"
+        );
+    }
+    for number in [f64::NAN, f64::INFINITY, -9_007_199_254_740_992.0] {
+        assert_eq!(agree_with_number("год", number, "ru"), None);
+    }
+    observe(
+        "agreement",
+        "numberAgreementMatchesCardinalQuantity",
+        "number_agreement_matches_cardinal_quantity",
+    );
+}
+
+#[test]
+fn packages_carry_identical_attributed_morphology() {
+    let rust = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let data = "src/data/natural-language-morphology";
+    for (language, ..) in fixture().vocabulary {
+        for label in [&language, &format!("{language}-suffixes")] {
+            let path = Path::new(data).join(format!("{label}.lino.gz"));
+            let javascript = std::fs::read(rust.join("../js").join(&path)).unwrap();
+            let native = std::fs::read(rust.join(&path)).unwrap();
+            assert_eq!(javascript, native, "{label}");
+            let mut links = String::new();
+            GzDecoder::new(&native[..])
+                .read_to_string(&mut links)
+                .unwrap();
+            assert!(links.contains("contributors, CC BY"));
+            if language == "ru" {
+                assert!(links.contains("meta-ontology contributors, Unlicense"));
             }
-            terms.extend(
-                features
-                    .iter()
-                    .map(|feature| format!("ufeat:{}", feature.as_str().unwrap())),
-            );
-            expected.push(serde_json::json!([
-                spelling,
-                word[1],
-                word[2],
-                format!("morphology:{source}:{score:.6}"),
-                terms
-            ]));
         }
     }
-    assert_eq!(actual, expected);
-    for row in fixture["inflections"].as_array().unwrap() {
-        let features: Vec<_> = row[1]
-            .as_object()
-            .unwrap()
-            .iter()
-            .map(|(name, value)| (name.as_str(), value.as_str().unwrap()))
-            .collect();
-        assert_eq!(
-            inflect(row[0].as_str().unwrap(), &features, language).as_deref(),
-            row[2].as_str()
-        );
-    }
-    for row in fixture["numberAgreement"].as_array().unwrap() {
-        assert_eq!(
-            agree_with_number(row[0].as_str().unwrap(), row[1].as_f64().unwrap(), language)
-                .as_deref(),
-            row[2].as_str()
-        );
-    }
-    record(&Observation {
-        requirement_id: "I195-I236-ENGLISH-DICTIONARY-MORPHOLOGY",
-        suffix: "behavior",
-        fixture_id: "i195-i236-english-dictionary-morphology",
-        fixture_file: FIXTURE,
-        assertions: &[
-            "englishDictionaryReadingsRetainAlternatives",
-            "englishMorphologyLinksRetainSourceSpans",
-            "englishInflectionAndNumberAgreement",
-        ],
-        test_name: "english_dictionary_preserves_alternatives_inverse_forms_and_source_spans",
-    });
+    assert!(analyze_morphology("маму", "ru").iter().any(|reading| {
+        reading.lemma == "мама"
+            && reading.upos == "NOUN"
+            && reading.features.iter().any(|feature| feature == "Case=Acc")
+    }));
+    observe(
+        "data",
+        "packagesCarryIdenticalAttributedMorphology",
+        "packages_carry_identical_attributed_morphology",
+    );
 }

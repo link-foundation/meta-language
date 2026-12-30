@@ -1,160 +1,231 @@
-import { ByteRange } from './primitives.js';
-import { containsOnlyJsonValues, jsonDocumentError, readJsonDocument } from './json-document.js';
-import { validateJsonDocument } from './json-schema-validation.js';
+import { readFileSync } from 'node:fs';
+import { DecoratorSet } from './decorators.js';
+import { compileGrammar } from './grammar.js';
+import { parseGrammarLinks } from './grammar-links.js';
 
-import { jsonDocumentPolicy } from './json-document-policy.js';
+const repairKinds = new Set([
+  'closeOpenContainers', 'dropTrailingCommas', 'stripCodeFence',
+  'extractFirstValue', 'stripTrailingGarbage', 'repairEscapes',
+]);
+const valueStart = /^[\t\n\r ]*(?:[\[{"-]|[0-9]|(?:true|false|null)(?![A-Za-z0-9_]))/u;
+const fenceStart = /^[\t\n\r ]*(?:```|~~~)/u;
+const proseFence = /\n[\t ]*(?:```|~~~)/u;
+const fenceMarker = /^(?:`{3,}|~{3,})/u;
+const isJsonSpace = (byte) => byte === 32 || byte === 9 || byte === 10 || byte === 13;
+const isContinuation = (byte) => (byte & 0xc0) === 0x80;
 
-const allowedActions = new Set(jsonDocumentPolicy.repair);
-const closingToken = new Map([['array', ']'], ['object', '}'], ['string', '"']]);
-const openingToken = new Map([['array', '['], ['object', '{'], ['string', '"']]);
+let parser;
+let decorators;
 
-function coversErrors(nodes, start, end) {
-  let covered = start;
-  for (const node of nodes) {
-    if (node.start > covered) return false;
-    if (node.end > covered) covered = node.end;
-    if (covered >= end) return true;
-  }
-  return false;
+export function parseRecoveryTree(bytes, startRule) {
+  parser ??= compileGrammar(parseGrammarLinks(readFileSync(new URL('./data/json-recovery-grammar.lino', import.meta.url), 'utf8')));
+  // Bound the shared recovery grammar below the JavaScript executor's call-stack limit.
+  return parser.parseTree(bytes, { startRule, recovery: 'accept', maxDepth: 192 });
 }
 
-function detectRepetitions(document) {
-  const { source, boundaries, nodes } = document;
-  const issues = [];
-  for (const node of nodes) {
-    if (node.kind !== 'string' && node.type !== 'error') continue;
-    const first = boundaries.offsetOf(node.start);
-    const last = boundaries.offsetOf(node.end);
-    let longest;
-    // Search periods up to 32 UTF-16 units in each leaf or string. Each period
-    // requires one pass and retains a single covering run.
-    for (let period = 1; period <= Math.min(32, Math.floor((last - first) / 8)); period += 1) {
-      let run = first;
-      for (let end = first + period; end <= last; end += 1) {
-        if (end < last && source[end] === source[end - period]) continue;
-        if (end - run >= period * 8 && end - run >= 32 && (!longest || end - run > longest.length)) {
-          const startByte = boundaries.get(run)?.byte;
-          const endByte = boundaries.get(end)?.byte;
-          if (startByte !== undefined && endByte !== undefined) {
-            longest = { startByte, endByte, pattern: source.slice(run, run + period), length: end - run };
-          }
-        }
-        run = end - period + 1;
+function parseValue(text) {
+  let value;
+  try {
+    value = JSON.parse(text);
+  } catch (error) {
+    if (error instanceof SyntaxError) return undefined;
+    throw error;
+  }
+  // Match the interoperable value domain of both package APIs.
+  const pending = [[value, 0]];
+  while (pending.length) {
+    const [item, depth] = pending.pop();
+    if (typeof item === 'string' && !item.isWellFormed()) return undefined;
+    if (typeof item === 'number' && !Number.isFinite(item)) return undefined;
+    if (item !== null && typeof item === 'object') {
+      if (depth === 127) return undefined;
+      for (const key of Object.keys(item)) {
+        if (!key.isWellFormed()) return undefined;
+        pending.push([item[key], depth + 1]);
       }
     }
-    if (longest) issues.push({
-      keyword: 'repetition', pointer: node.pointer, span: new ByteRange(longest.startByte, longest.endByte),
-      expected: [], linkId: node.linkId, pattern: longest.pattern,
-    });
   }
-  return issues;
+  return value;
 }
 
-/** Propose only enabled, CST-supported JSON text edits in original UTF-8 coordinates. */
-export function recoverJson(source, { allow = [], schema } = {}) {
-  if (!Array.isArray(allow) || allow.some(action => !allowedActions.has(action))) {
-    throw new RangeError('unknown JSON recovery action');
+function repetitionIssue(bytes) {
+  const minimumLength = 256;
+  let span;
+  for (let period = 1; period <= 32 && bytes.length >= minimumLength; period += 1) {
+    let start = 0;
+    for (let end = period; end <= bytes.length; end += 1) {
+      if (end < bytes.length && bytes[end] === bytes[end - period]) continue;
+      if (end - start >= Math.max(minimumLength, period * 8)) {
+        let from = start;
+        let to = end;
+        while (isContinuation(bytes[from])) from += 1;
+        while (isContinuation(bytes[to])) to -= 1;
+        if (to - from >= Math.max(minimumLength, period * 8)
+            && (!span || to - from > span.end - span.start || (to - from === span.end - span.start && from < span.start))
+            && bytes.subarray(from, from + period).some(byte => !isJsonSpace(byte))) {
+          span = { start: from, end: to };
+        }
+      }
+      start = end - period + 1;
+    }
   }
-  const actions = new Set(allow);
-  const document = readJsonDocument(source);
-  const { root, nodes, value: firstValue, boundaries } = document;
-  const errors = nodes.filter(node => node.flags.isError).sort((left, right) => left.start - right.start);
+  return span && { kind: 'degenerateRepetition', span };
+}
+
+function pointerPart(key) {
+  return key.replaceAll('~', '~0').replaceAll('/', '~1');
+}
+
+function collectMissingRequiredProperties(value, schema, issues) {
+  const pending = [[value, schema, '']];
+  while (pending.length) {
+    const [item, rule, pointer] = pending.pop();
+    if (item === null || typeof item !== 'object' || !rule || typeof rule !== 'object') continue;
+    if (Array.isArray(item)) {
+      for (let index = item.length - 1; index >= 0; index -= 1) {
+        const child = Array.isArray(rule.prefixItems) && index < rule.prefixItems.length ? rule.prefixItems[index] : rule.items;
+        if (child && typeof child === 'object') pending.push([item[index], child, `${pointer}/${index}`]);
+      }
+      continue;
+    }
+    if (Array.isArray(rule.required)) {
+      const reported = new Set();
+      for (const key of rule.required) {
+        if (typeof key !== 'string' || Object.hasOwn(item, key) || reported.has(key)) continue;
+        reported.add(key);
+        issues.push({ kind: 'missingRequiredProperty', pointer: `${pointer}/${pointerPart(key)}`, property: key });
+      }
+    }
+    if (rule.properties && typeof rule.properties === 'object') {
+      const keys = Object.keys(rule.properties).map(key => [Buffer.from(key), key]);
+      keys.sort(([left], [right]) => Buffer.compare(right, left));
+      for (const [, key] of keys) {
+        if (Object.hasOwn(item, key)) pending.push([item[key], rule.properties[key], `${pointer}/${pointerPart(key)}`]);
+      }
+    }
+  }
+}
+
+function collectEdits(tree, bytes, offset, allow, edits, fromProse = false) {
+  const stack = [[tree, '']];
+  while (stack.length) {
+    const [node, region] = stack.pop();
+    if (node.type === 'node') {
+      let childRegion = node.kind;
+      if (node.kind === 'trailing_region') {
+        const followsValue = valueStart.test(bytes.toString('utf8', offset + node.start, offset + node.end));
+        if (followsValue || fromProse || !allow.has('stripTrailingGarbage')) childRegion = 'following_value';
+      }
+      for (let index = node.children.length - 1; index >= 0; index -= 1) {
+        stack.push([node.children[index], childRegion]);
+      }
+      continue;
+    }
+    if (node.type !== 'error' && node.type !== 'missing') continue;
+    const span = { start: offset + node.start, end: offset + node.end };
+    const { kind, action } = decorators.decorate('transformation', { type: node.type, region }) ?? {};
+    if (!allow.has(kind)) return span;
+    const removed = bytes.toString('utf8', span.start, span.end);
+    let inserted = '';
+    if (action === 'insert' && node.type === 'missing') inserted = node.kind;
+    else if (action === 'escapeBackslash') inserted = '\\\\';
+    else if (action === 'escapeControl') inserted = `\\u00${bytes[span.start].toString(16).padStart(2, '0')}`;
+    else if (action !== 'remove') return span;
+    const previous = edits.at(-1);
+    if ((kind === 'stripCodeFence' || kind === 'extractFirstValue') && previous?.kind === kind && previous.span.end === span.start) {
+      previous.span.end = span.end;
+      previous.removed += removed;
+    } else {
+      edits.push({ kind, span, inserted, removed });
+    }
+  }
+  return null;
+}
+
+function applyEdits(bytes, edits) {
+  const chunks = [];
+  let offset = 0;
+  for (const { span, inserted } of edits) {
+    chunks.push(bytes.toString('utf8', offset, span.start), inserted);
+    offset = span.end;
+  }
+  chunks.push(bytes.toString('utf8', offset));
+  return chunks.join('');
+}
+
+function rejectionSpan(rejection, offset, length) {
+  const position = offset + (rejection?.offset ?? 0);
+  return { start: position, end: rejection?.reason === 'syntax' ? position : offset + length };
+}
+
+function planRecovery(text, bytes, allowed, edits) {
+  const startsWithFence = fenceStart.test(text);
+  let frame = startsWithFence ? parseRecoveryTree(bytes, 'fenced_document') : null;
+  if (frame && !frame.ok) return rejectionSpan(frame.rejection, 0, bytes.length);
+
+  let parsed = frame ? null : parseRecoveryTree(bytes, 'document');
+  let fromProse = false;
+  if (parsed && !parsed.ok && allowed.has('extractFirstValue') && !valueStart.test(text)) {
+    parsed = parseRecoveryTree(bytes, 'prose_document');
+    fromProse = true;
+    if (proseFence.test(text)) {
+      const candidate = parseRecoveryTree(bytes, 'prose_fenced_document');
+      if (candidate.ok) {
+        const opening = candidate.tree.children.find(node => node.kind === 'fenced_region').start;
+        const prefixEnd = parsed.tree?.children.find(node => node.kind === 'leading_region')?.end;
+        if (prefixEnd === undefined || opening < prefixEnd) frame = candidate;
+      }
+    }
+  }
+  if (!frame) {
+    if (!parsed.ok) return rejectionSpan(parsed.rejection, 0, bytes.length);
+    return collectEdits(parsed.tree, bytes, 0, allowed, edits, fromProse);
+  }
+
+  const frameNodes = frame.tree.children.filter(node => node.type === 'node');
+  const [opening, body, closing, tail] = frameNodes.pop().children.filter(node => node.type === 'node');
+  if (closing) {
+    const opener = bytes.toString('utf8', opening.start, opening.end).match(fenceMarker)[0];
+    const closer = bytes.toString('utf8', closing.start, closing.end).trimStart().match(fenceMarker)[0];
+    if (opener[0] !== closer[0] || closer.length < opener.length) return { start: closing.start, end: closing.end };
+  }
+  for (const prefix of [...frameNodes, opening]) {
+    const rejected = collectEdits(prefix, bytes, 0, allowed, edits);
+    if (rejected) return rejected;
+  }
+  parsed = parseRecoveryTree(bytes.subarray(body.start, body.end), 'document');
+  if (!parsed.ok) return rejectionSpan(parsed.rejection, body.start, body.end - body.start);
+  return collectEdits(parsed.tree, bytes, body.start, allowed, edits)
+    ?? (closing && collectEdits(closing, bytes, 0, allowed, edits))
+    ?? (tail && collectEdits(tail, bytes, 0, allowed, edits, fromProse))
+    ?? null;
+}
+
+/** Recover one JSON value and report every edit in original UTF-8 byte coordinates. */
+export function recoverJson(text, options = {}) {
+  if (typeof text !== 'string' || !text.isWellFormed()) throw new TypeError('JSON recovery requires a Unicode scalar string');
+  const { allow = [...repairKinds], schema } = options;
+  if (!Array.isArray(allow) || allow.some(kind => !repairKinds.has(kind))) throw new TypeError('Invalid JSON recovery allow list');
+  const allowed = new Set(allow);
+  const bytes = Buffer.from(text);
+  const repeated = repetitionIssue(bytes);
+  const issues = repeated ? [repeated] : [];
   const edits = [];
-  function add(kind, start, end, inserted, linkId) {
-    edits.push({ kind, span: new ByteRange(start, end), inserted,
-      removed: source.slice(boundaries.offsetOf(start), boundaries.offsetOf(end)), linkId });
+  let recovered = text;
+  let value = parseValue(text);
+  const refuse = (span) => ({
+    text, value: null, edits: [], complete: false, issues: [...issues, { kind: 'unrecoveredSyntax', span }],
+  });
+  if (value === undefined) {
+    decorators ??= DecoratorSet.fromLino(readFileSync(new URL('./data/json-recovery-decorators.lino', import.meta.url), 'utf8'));
+    const rejected = planRecovery(text, bytes, allowed, edits);
+    if (rejected) return refuse(rejected);
+    recovered = applyEdits(bytes, edits);
+    value = parseValue(recovered);
+    if (value === undefined) return refuse({ start: 0, end: bytes.length });
   }
-
-  if (actions.has('stripCodeFence')) {
-    const opening = /^[ \t\r\n]*(```(?:json)?)[ \t]*(?:\r?\n)/iu.exec(source);
-    const closing = /(?:\r?\n)[ \t]*(```)[ \t\r\n]*$/u.exec(source);
-    if (opening && closing && closing.index >= opening[0].length) {
-      const start = boundaries.get(opening[0].indexOf(opening[1])).byte;
-      const end = start + opening[1].length;
-      const closingStart = boundaries.get(closing.index + closing[0].indexOf(closing[1])).byte;
-      const closingEnd = closingStart + closing[1].length;
-      if (coversErrors(errors.filter(node => node.end > start), start, end)
-        && coversErrors(errors.filter(node => node.end > closingStart), closingStart, closingEnd)) {
-        add('stripCodeFence', start, end, '', errors.find(node => node.end > start).linkId);
-        add('stripCodeFence', closingStart, closingEnd, '', errors.find(node => node.end > closingStart).linkId);
-      }
-    }
-  }
-
-  if (actions.has('dropTrailingCommas')) {
-    for (const node of nodes) {
-      if (node.kind !== 'array' && node.kind !== 'object') continue;
-      const significant = node.children.filter(child => child.start < child.end && !child.trivia
-        && !(child.flags.hasError && /^[ \t\r\n]*$/u.test(child.text)));
-      const last = node.children.at(-1);
-      const [comma, closing] = actions.has('closeOpenContainers') && last?.flags.isMissing && last.end === root.end
-        ? [significant.at(-1), last] : significant.slice(-2);
-      if (comma?.text !== ',' || (closing?.kind ?? closing?.text) !== closingToken.get(node.kind)) continue;
-      const missing = node.children.find(child => child.start >= comma.end && child.end <= closing.start && child.flags.hasError);
-      if (missing || closing.flags.hasError) add('dropTrailingCommas', comma.start, comma.end, '', (missing ?? closing).linkId);
-    }
-  }
-
-  let truncated = false;
-  if (actions.has('closeOpenContainers')) {
-    for (const node of nodes) {
-      const closing = node.children.at(-1);
-      if (!closing?.flags.isMissing || closing.kind !== closingToken.get(node.kind) || closing.end !== root.end) continue;
-      if (!node.children.some(child => child.type === 'token' && child.text === openingToken.get(node.kind))) continue;
-      add('closeOpenContainers', closing.start, closing.end, closing.kind, closing.linkId);
-      truncated = true;
-    }
-  }
-
-  if (actions.has('repairEscapes')) {
-    for (const node of nodes) {
-      if (node.kind !== 'string') continue;
-      const closing = node.children.at(-1);
-      for (const error of errors) {
-        const insideString = error.start > node.start && error.end <= node.end;
-        const controlAtBoundary = closing?.flags.isMissing && error.start === closing.start
-          && /^[\u0000-\u001f]/u.test(error.text);
-        if (!insideString && !controlAtBoundary) continue;
-        const marked = insideString ? error.text : error.text[0];
-        const offset = boundaries.offsetOf(error.start);
-        for (const match of marked.matchAll(/\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4})|\\|[\u0000-\u001f]/gu)) {
-          const [character] = match;
-          if (character.length !== 1) continue;
-          const start = boundaries.get(offset + match.index).byte;
-          add('repairEscapes', start, start + 1, JSON.stringify(character).slice(1, -1), error.linkId);
-        }
-      }
-    }
-  }
-
-  if (firstValue && !firstValue.flags.hasError && edits.length === 0) {
-    const suffix = root.children.filter(child => child.flags.isError && child.start >= firstValue.end);
-    for (const child of suffix) {
-      if (actions.has('extractFirstValue') && containsOnlyJsonValues(child.text)) {
-        add('extractFirstValue', child.start, child.end, '', child.linkId);
-      } else if (actions.has('stripTrailingGarbage')) {
-        add('stripTrailingGarbage', child.start, child.end, '', child.linkId);
-      }
-    }
-  }
-
-  let text = '';
-  let cursor = 0;
-  edits.sort((left, right) => left.span.start - right.span.start);
-  const applied = [];
-  for (const edit of edits) {
-    const start = boundaries.offsetOf(edit.span.start);
-    if (start < cursor) continue;
-    text += source.slice(cursor, start) + edit.inserted;
-    cursor = boundaries.offsetOf(edit.span.end);
-    applied.push(edit);
-  }
-  text += source.slice(cursor);
-  const result = applied.length ? readJsonDocument(text) : document;
-  const issues = detectRepetitions(document);
-  const validation = schema === undefined ? undefined : validateJsonDocument(result, schema);
-  const syntax = jsonDocumentError(result);
-  issues.push(...(validation?.errors ?? (syntax ? [syntax] : [])));
-  return { text, value: syntax ? undefined : validation?.value ?? JSON.parse(text), edits: applied, complete: !truncated && !syntax,
-    issues, schemaIssues: validation?.schemaIssues ?? [], network: result.network, sourceNetwork: document.network };
+  const issueCount = issues.length;
+  collectMissingRequiredProperties(value, schema, issues);
+  const complete = issues.length === issueCount && !edits.some(({ kind }) => kind === 'closeOpenContainers');
+  return { text: recovered, value, edits, complete, issues };
 }

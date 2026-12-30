@@ -1,0 +1,58 @@
+grammar.ru: context grammar.ru
+  start russian.sentence
+# A small grammar of Russian for the rules of `parser.lino`. A noun is
+# written in the case of its role: the subject in the nominative, the
+# object in the accusative. So the order of the words is free, and
+# `мама мыла раму .` and `раму мыла мама .` are one statement: in both
+# parses the subject is `мама`. An adjective agrees with its noun in case.
+мама
+  category russian.nominative-noun
+маму
+  category russian.accusative-noun
+папа
+  category russian.nominative-noun
+папу
+  category russian.accusative-noun
+кошка
+  category russian.nominative-noun
+кошку
+  category russian.accusative-noun
+рама
+  category russian.nominative-noun
+раму
+  category russian.accusative-noun
+красивая
+  category russian.nominative-adjective
+красивую
+  category russian.accusative-adjective
+чёрная
+  category russian.nominative-adjective
+чёрную
+  category russian.accusative-adjective
+мыла
+  category russian.transitive-verb
+любит
+  category russian.transitive-verb
+видит
+  category russian.transitive-verb
+спит
+  category russian.intransitive-verb
+'.'
+  category russian.full-stop
+russian.subject
+  expands russian.nominative-noun
+  expands russian.nominative-adjective russian.subject
+russian.object
+  expands russian.accusative-noun
+  expands russian.accusative-adjective russian.object
+russian.clause
+  expands russian.subject russian.intransitive-verb
+  expands russian.intransitive-verb russian.subject
+  expands russian.subject russian.transitive-verb russian.object
+  expands russian.object russian.transitive-verb russian.subject
+  expands russian.subject russian.object russian.transitive-verb
+  expands russian.object russian.subject russian.transitive-verb
+  expands russian.transitive-verb russian.subject russian.object
+  expands russian.transitive-verb russian.object russian.subject
+russian.sentence
+  expands russian.clause russian.full-stop

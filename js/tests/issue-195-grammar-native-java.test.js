@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { compileGrammar, parseGrammarLinks, renderGrammarLinks } from '../src/index.js';
+import { compileGrammar, parseGrammarLinks, renderFlatGrammarLinks } from '../src/index.js';
 import {
   NATIVE_GRAMMARS,
   buildNativeGrammarFixture,
@@ -45,7 +45,7 @@ function leaves(tree) {
 
 test('the native Java grammar is a canonical Links Notation grammar', (context) => {
   const grammar = parseGrammarLinks(links);
-  assert.equal(renderGrammarLinks(grammar), links);
+  assert.equal(renderFlatGrammarLinks(grammar), links);
   assert.equal(grammar.start, 'program');
   for (const rule of [
     'program', 'package_declaration', 'import_declaration', 'module_declaration', 'class_declaration', 'record_declaration',

@@ -1,6 +1,7 @@
 import { compactDeclarations, RULE_ATTRIBUTES, checkGrammarSelectionIncludedRangeData } from './grammar-feature-forms.js';
 import { createGrammarParser } from './grammar-runtime.js';
 import { readGrammarLexerEntryForm } from './translation/grammar-lexer-rules.js';
+import { pestBuiltinName } from './pest-built-ins.js';
 
 /**
  * An order-preserving, serializable grammar intermediate representation. The
@@ -82,7 +83,8 @@ export class Grammar {
 
   undefinedNonterminals(allowed = []) {
     const permitted = new Set([...this.rules.keys(), ...this.externalTokens(), ...allowed]);
-    return this.referencedNonterminals().filter((name) => !permitted.has(name));
+    return this.referencedNonterminals().filter((name) => !permitted.has(name)
+      && !(this.sourceFormat === 'peg' && pestBuiltinName(name)));
   }
 
   undefined_nonterminals(allowed = []) {
@@ -365,12 +367,6 @@ function emitExpression(expression, names) {
     case 'charClass': return emitCharClass(expression);
     case 'regex': return `(${expression.value})`;
     case 'any': return '.';
-    case 'token': return `(${emitExpression(expression.item, names)})`;
-    case 'predicate':
-      if (expression.item.kind === 'empty' && expression.condition.operation === 'atStart') {
-        return '&{ return offset() === 0; }';
-      }
-      throw new Error(`unsupported grammar expression kind: ${expression.kind}`);
     default: throw new Error(`unsupported grammar expression kind: ${expression.kind}`);
   }
 }

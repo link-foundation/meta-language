@@ -80,7 +80,11 @@ fn immediate_literals(expr: &Expr, texts: &mut HashSet<Vec<u8>>) {
         | Expr::Predicate { item, .. }
         | Expr::Missing { item, .. }
         | Expr::Embed { item, .. } => immediate_literals(item, texts),
-        Expr::Empty | Expr::LexicalToken { .. } | Expr::Terminal { .. } | Expr::Ref(_) => {}
+        Expr::Empty
+        | Expr::InputStart
+        | Expr::LexicalToken { .. }
+        | Expr::Terminal { .. }
+        | Expr::Ref(_) => {}
     }
 }
 
@@ -189,7 +193,11 @@ impl Ranking {
             | Expr::Predicate { item, .. }
             | Expr::Missing { item, .. }
             | Expr::Embed { item, .. } => self.walk(item, aliased),
-            Expr::Empty | Expr::LexicalToken { .. } | Expr::Terminal { .. } | Expr::Ref(_) => {}
+            Expr::Empty
+            | Expr::InputStart
+            | Expr::LexicalToken { .. }
+            | Expr::Terminal { .. }
+            | Expr::Ref(_) => {}
         }
     }
 }

@@ -42,85 +42,40 @@ full delivery checklist and remaining fallback paths are tracked in
 
 ## Usage
 
-The JavaScript package requires Node.js 22 or later. From a Git checkout, run
-these commands to install dependencies and provision the pinned WebAssembly
-grammars used by Markdown, YAML, Kotlin and other fallback parsers.
+The package requires Node.js 22 or later.
+
+### Parse from a Git checkout
+
+From the repository root, install the JavaScript dependencies and provision the
+pinned grammar binaries before parsing languages such as Markdown, YAML, and Kotlin.
 
 ```bash
 cd js
-npm ci
-npm run grammars:provision
+npm ci --omit=dev --ignore-scripts
+npm run provision:grammars
 ```
 
-The provisioning command verifies downloaded files against their recorded
-checksums and keeps them in the ignored `.external-grammars/` directory at the
-repository root. It needs no credentials. Release packaging stages those assets
-in the npm tarball for offline parsing after installation.
+The command downloads and verifies the runtime binaries from public URLs and
+stores them in Git-ignored paths. It can reuse a verified cache on later runs.
+Release tarballs include the binaries for offline parsing.
 
-Use `LinkNetwork.languageParserAvailability()` to check the current install.
-Each entry has `language`, `available` and `missingGrammarAssets`. For example,
-`LinkNetwork.languageParserAvailability().filter(({ available }) => !available)`
-lists standalone parsers that need additional assets. A document with embedded
-languages may also need the corresponding child parsers.
-
-### Read an HTML syntax tree
-
-`LinkNetwork.parse(html, 'HTML')` returns a lossless network. Find the `document`
-link of type `LinkType.Syntax` to start at the root of the HTML concrete syntax
-tree. `Link.references()` gives the child links in source order. Follow the
-references of type `LinkType.Syntax` to visit the tree.
+Use `checkLanguageAvailability` with a catalog name or alias before accepting a
+document. It reports grammar components that are missing, unreadable, or fail
+the pinned digest check. For a list of unavailable languages in this process:
 
 ```js
-import { LinkNetwork, LinkType } from 'meta-language';
+import { LANGUAGE_CATALOG, checkLanguageAvailability } from './src/index.js';
 
-const html = '<article lang="en">Café <em>au lait</em></article>';
-const network = LinkNetwork.parse(html, 'HTML');
-const bytes = new TextEncoder().encode(html);
-const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
-const isSyntax = (link) => link.metadata().linkType === LinkType.Syntax;
-const document = network.links().find((link) =>
-  isSyntax(link) && link.metadata().language === 'HTML' &&
-  link.metadata().term === 'document');
-
-function readNode(link) {
-  const { term, span, flags } = link.metadata();
-  const { start, end } = span.byteRange;
-  return {
-    term,
-    span,
-    flags,
-    source: decoder.decode(bytes.subarray(start, end)),
-    children: link.references().map((id) => network.link(id)).filter(isSyntax).map(readNode),
-  };
-}
-
-const tree = readNode(document);
+const unavailable = LANGUAGE_CATALOG.languages
+  .map(({ name }) => checkLanguageAvailability(name))
+  .filter(({ available }) => !available);
+console.log(unavailable);
 ```
 
-In this example `tree.children[0]` is an `element`. Its `start_tag` has a
-`tag_name` (`article`) and an `attribute` with an `attribute_name` (`lang`) and
-an `attribute_value` (`en`) inside `quoted_attribute_value`. The `text` and
-nested `element` links occur before the `end_tag`. Explicit self-closing tags
-use `self_closing_tag` and also retain their attributes. Delimiters appear as syntax
-nodes, and the network keeps source tokens for spacing. Use `flags` to inspect
-missing or recovered nodes.
+The query checks the default grammar for each language. Query the language of
+any separately selected embedded region as well.
 
-`span.byteRange` has an inclusive `start` and exclusive `end` in UTF-8 bytes.
-`span.start` and `span.end` are zero-based row and byte-column pairs. For a
-JavaScript string offset, decode the UTF-8 prefix up to the boundary and take
-its `.length`, which counts UTF-16 code units.
-
-The [document tasks example](../examples/deterministic-document-tasks.mjs)
-exercises this HTML tree alongside JSON validation and recovery, extraction,
-quote location, and English and Russian morphology. Pass the namespace from
-`import * as api from 'meta-language'` to `verifyDocumentTasks(api)` to run the
-same checks against an installed package.
-
-```js
-const stringOffset = (byteOffset) => decoder.decode(bytes.subarray(0, byteOffset)).length;
-```
-
-### Query and edit source
+### Parse an installed package
 
 ```js
 import {
@@ -149,6 +104,267 @@ console.log(network.reconstructText());
 // const newName = call(newName);
 ```
 
+### Read visible text and locate it in the source
+
+```js
+import { LinkNetwork } from 'meta-language';
+
+const source = '<h2>Условия</h2><p>200&nbsp;000 <b>руб.</b></p>';
+const network = LinkNetwork.parse(source, 'HTML');
+const { text, map } = network.visibleText({ nbsp: 'space' });
+// text === 'Условия\n200 000 руб.'
+const start = Buffer.from(text).indexOf('200 000') + 3;
+const span = map.find(({ textStart, textEnd }) => textStart <= start && start < textEnd);
+console.log(Buffer.from(source).subarray(span.sourceStart, span.sourceEnd).toString()); // &nbsp;
+```
+
+Each interval is half-open. Use UTF-8 byte offsets for both strings. A search
+in a JavaScript string returns UTF-16 indices, so convert a prefix with
+`Buffer.byteLength(text.slice(0, index))`. For a match across inline elements,
+select the overlapping intervals separately to preserve intervening tags.
+A decoded entity owns its whole spelling. Inserted separators and bullets
+can point to markup or an empty source interval.
+
+HTML and Markdown default to `blockSeparator: '\n'`, `collapseWhitespace: true`,
+`decodeEntities: true`, `nbsp: 'keep'` and `listBullet: ''`. Set `listBullet: '• '`
+to prefix items. The projection omits comments, scripts, styles and templates.
+Markdown retains link labels, image descriptions and code. The projection
+uses source structure and does not compute CSS visibility.
+
+For files, use `LinkNetwork.parseDocumentBytes(bytes, language).visibleText()`
+with UTF-8 HTML or Markdown, PDF or DOCX. PDF and DOCX have format-specific
+text rules. For compressed text, inspect `span.origin` for the stream or part
+name and decoded byte interval. The source interval covers the encoded payload.
+
+### Locate a quote or shared word sequence
+
+```js
+import { LinkNetwork, locate, wordNgramOverlap } from 'meta-language';
+
+const network = new LinkNetwork();
+network.insertSourceToken('Russian', '📌 5 лет в «Примере»');
+const normalize = ['whitespace', 'quotes'];
+const [hit] = locate(network, '5 лет в "Примере"', { normalize });
+console.log(hit.start, hit.text, hit.normalizations); // 3, 5 лет в «Примере», ['whitespace', 'quotes']
+
+const hits = locate(network, '6 лет в Примере', { maxEdits: 1, unit: 'word' });
+console.log(hits.find(match => match.start === 3).edits);
+console.log(wordNgramOverlap('5 лет в компании', 'за 5 лет', 2));
+```
+
+Offsets are half-open UTF-16 code unit positions, suitable for `String.slice`.
+Use `{ normalize }` as the optional fourth argument to `wordNgramOverlap`.
+
+The default search is literal and includes overlapping matches. Choose any of
+`softHyphen`, `nfkc`, `whitespace`, `quotes`, `dashes`, `yo` and `case`.
+The result reports the rules needed for each occurrence. An empty projection
+has no matches. A positive edit budget returns all matching windows, including
+shorter or longer alternatives. Edit positions count projected graphemes
+(default) or words from zero within the match and fragment. Word comparison
+ignores separators. Words contain letters, numbers, combining marks, connector
+punctuation and internal apostrophes. Shared n-grams retain both original
+spellings, including separators. Queries reject more than 100,000 results or
+an edit band larger than 8,000,000 cells.
+
+### Compose a sentence from concepts
+
+Bind language aliases once. The sequence joins spellings verbatim, so the
+punctuation belongs to the final literal.
+
+```js
+import { LinkNetwork, resolveConceptSyntax } from 'meta-language';
+
+const syntax = resolveConceptSyntax(`languages:
+  English en
+sentence:
+  sequence greeting punctuation
+greeting:
+  English Hello
+punctuation:
+  literal "!"
+`);
+const network = new LinkNetwork();
+for (const [alias, text] of syntax.get('sentence')) {
+  network.insertConceptExpression('sentence', alias, text);
+}
+console.log(network.reconstructConcept('sentence', 'en')); // Hello!
+```
+
+### Analyze and inflect words
+
+```js
+import { agreeWithNumber, analyzeMorphology, inflect } from 'meta-language';
+
+const readings = analyzeMorphology('сервисы', 'ru');
+const instrumental = inflect('сервис', { Case: 'Ins', Number: 'Plur' }, 'ru');
+const quantity = agreeWithNumber('год', 5, 'ru');
+// instrumental is 'сервисами' and quantity is 'лет'.
+```
+
+Natural-language parses attach the same readings to the original word spans.
+See the [morphology example](../examples/natural-language-morphology.mjs) for
+an end-to-end Russian parse.
+
+### Generate and validate JSON with a schema
+
+```js
+import { emitGbnf, emitJsonSchema, emitLark, importJsonSchema, validateJson } from 'meta-language';
+
+const schema = {
+  type: 'object', required: ['status', 'evidence'], additionalProperties: false,
+  properties: { status: { enum: ['met', 'unknown'] }, evidence: { type: 'string' } },
+};
+const grammar = importJsonSchema(schema);
+const gbnf = emitGbnf(grammar).source;
+const lark = emitLark(grammar).source;
+const providerSchema = emitJsonSchema(grammar);
+const result = validateJson('{"status":"partial","evidence":"five ye', schema);
+for (const { keyword, pointer, link, expected } of result.errors) {
+  console.log(keyword, pointer, result.network.link(link).metadata().span, expected);
+}
+```
+
+The enum error points to `/status`. The missing quote at `/evidence` has a
+zero-width span at the end of the input. All ranges count original UTF-8
+bytes. Use `result.valid` to check syntax and schema together.
+
+The draft 2020-12 subset covers types, constants, enums, properties, required
+names, additional properties, tuple prefixes, array items and lengths, local
+references through `$defs`, alternatives, numeric bounds, regular patterns,
+dates, date-times, UUIDs and email addresses. Unknown keywords throw.
+Decoding uses canonical spellings for literals and bounded decimals. Objects
+with more than eight declared fields use declaration order to limit grammar
+size. Patterns support groups, character classes, repetitions, alternatives
+and outer anchors. Decoding rejects unsupported intersections and ambiguous
+`oneOf` branches that it cannot separate. Validation counts matching branches.
+Reverse conversion accepts unchanged schema grammars and finite JSON sample
+languages of up to 4096 alternatives.
+
+### Recover malformed JSON
+
+```js
+import { recoverJson } from 'meta-language';
+
+const result = recoverJson('{"status":"met"', {
+  allow: ['closeOpenContainers'],
+  schema: { required: ['status', 'evidence'] },
+});
+// result.text is '{"status":"met"}' and result.complete is false.
+// result.issues identifies the missing property at '/evidence'.
+```
+
+All six repairs are enabled by default. An empty `allow` array gives
+diagnostics without edits. Each edit gives a half-open span in the original
+UTF-8 bytes and includes the removed and inserted text. On unrecovered syntax,
+the report preserves the input, returns a null value and gives its location
+in `issues`.
+
+## Identify a natural language
+
+```js
+import { identifyLanguage } from 'meta-language';
+
+const { language, candidates, spans } = identifyLanguage(
+  'Hawaii is a state. Привет как дела!',
+  { threshold: 0.1 },
+);
+```
+
+`language` is the verdict or `null` for unknown. `candidates` ranks language
+names with heuristic confidence scores from zero to one. `spans` reports the
+same fields for each script run, with half-open UTF-8 byte offsets `start` and
+`end`. The inclusive threshold defaults to `0.1` and must be in `[0, 1]`.
+Runs with fewer than three letters such as `Да` are unknown when they require
+trigram evidence. Han and Bengali can be recognized by script alone. The
+complete scoring and sampling policy is in the [vision](../docs/vision.md#natural-language-identification).
+
+## Check controlled language
+
+```js
+import { checkControlledLanguage, loadControlledLanguageProfile } from 'meta-language';
+
+const profile = loadControlledLanguageProfile('ru');
+const findings = checkControlledLanguage(
+  'Кандидат обладает релевантным опытом, который был получен в ходе реализации проектов',
+  profile,
+);
+// forbidden-word at bytes 34–56, with replacement «нужным»
+// active-voice at bytes 86–107, with guidance to use the active voice
+```
+
+The English (`en`) and Russian (`ru`) profiles provide example vocabularies and
+configurable writing rules. To use your own vocabulary, pass a profile object
+or load one from Links Notation with `parseControlledLanguageProfile`. Use
+`checkControlledLanguageWithMorphology` to supply contextual readings, with
+one array of analyses for each word in the sentence. An empty array uses the
+profile's readings for that word.
+
+Each finding has a rule ID, half-open UTF-8 byte offsets, a message, and a
+replacement when the profile supplies one. A CI check can fail when the
+returned array is nonempty. The [vision](../docs/vision.md#controlled-language-checking)
+describes the rule model.
+
+### Parse HTML with source positions
+
+`LinkNetwork.parse(source, 'HTML')` returns the HTML concrete syntax tree as a
+`LinkNetwork`. The native grammar is identified by `native-html` in
+`network.parseGrammars()`. npm version `0.46.0` predates this grammar. To try it
+from a checkout containing the grammar, run `npm ci --prefix js` and import from
+`./js/src/index.js` in a script at the repository root.
+
+```js
+import { LinkNetwork, LinkType } from 'meta-language';
+
+const source = '<article lang="fr">été <em>🙂</em></article>';
+const network = LinkNetwork.parse(source, 'HTML');
+if (!network.parseGrammars().some(({ id }) => id === 'native-html')) {
+  throw new Error('This package version needs the native HTML grammar');
+}
+
+const isHtmlNode = (link) => {
+  const { linkType, language, named } = link.metadata();
+  return linkType === LinkType.Syntax && language === 'HTML' && named;
+};
+const children = (link) => link.references().map((id) => network.link(id)).filter(isHtmlNode);
+const kind = (link) => link.metadata().term;
+const raw = (link) => network.capturedText(link.id());
+
+const document = network.links().filter(isHtmlNode).find((link) => kind(link) === 'document');
+const article = children(document).find((link) => kind(link) === 'element');
+const opening = children(article).find((link) => kind(link) === 'start_tag');
+const tag = raw(children(opening).find((link) => kind(link) === 'tag_name'));
+const attributes = children(opening).filter((link) => kind(link) === 'attribute').map(raw);
+const content = children(article).filter((link) => ['text', 'element'].includes(kind(link)));
+console.log(tag, attributes, content.map(raw));
+// article [ 'lang="fr"' ] [ 'été', '<em>🙂</em>' ]
+
+const { start, end } = content[0].metadata().span.byteRange;
+const bytes = Buffer.from(source, 'utf8');
+const toStringOffset = (offset) => bytes.subarray(0, offset).toString('utf8').length;
+console.log([start, end], [toStringOffset(start), toStringOffset(end)]);
+// [ 19, 24 ] [ 19, 22 ]
+```
+
+Each node is a `Link` with `id()`, ordered `references()` to child link IDs,
+and `metadata()`. The metadata gives the node kind as `term`, the `language`,
+whether it is `named`, recovery `flags`, and its `span`. Resolve each child
+with `network.link(id)`. Named children of `document` include elements and
+other top-level syntax. An ordinary `element` has a `start_tag`, ordered content,
+and an `end_tag` when one is present. Void elements can have just a `start_tag`.
+An `attribute` has an `attribute_name` and, if assigned, an `attribute_value`
+or a `quoted_attribute_value` that can contain an inner `attribute_value`.
+Traverse nested elements in the same way. The tree can also contain
+`script_element`, `style_element`, `raw_text`, `entity` and `comment` nodes.
+
+`span.byteRange` uses half-open UTF-8 byte offsets. `span.start` and `span.end`
+each contain a zero-based `row` and UTF-8 byte `column`. Convert byte boundaries
+to UTF-16 code-unit offsets before using `source.slice()`, as shown above.
+`capturedText(id)` returns the original spelling within a selected node's span,
+including entity spelling and attribute quotes when applicable. Named-child
+traversal omits punctuation and some whitespace. Use `network.reconstructText()`
+for the complete source and `network.verifyFullMatch().isClean()` to check for
+parse and recovery issues before importing the document.
+
 ## Command line
 
 The package installs a `meta-language` command whose `grammar` subcommand
@@ -168,10 +384,14 @@ The same commands are available as a library through `runGrammarCommand(args,
 `grammarEmitter`, `validateGrammar`, `renderNativeGrammar` and
 `parseNativeGrammar`. `meta-language grammar help` lists every command.
 
+`renderGrammarLinks` writes indented Links under one `grammar-document:` root.
+`parseGrammarLinks` accepts both that document and flat records. For older
+readers, use `renderFlatGrammarLinks` or `renderGrammarLinks(grammar, { flat: true })`.
+
 `checkGrammarReverseConversion(source, { importGrammar, emitGrammar, accepts,
 rejects })` checks the cycle source grammar -> native links -> exported grammar
 -> native links. The emitter only sees the grammar read back from
-`renderGrammarLinks`, and the re-imported export must keep every rule, kind,
+`renderFlatGrammarLinks`, and the re-imported export must keep every rule, kind,
 definition and documentation comment and give the same answers on the accept
 and reject samples. For an exact copy of the source, `importGrammarLossless(source,
 format)` also returns a layout (definition texts, comments and spacing) that
@@ -208,26 +428,6 @@ bounded domain` or fails, and the proof stays with the source kernel. A
 statement that holds on the bounded domain but not in general therefore passes
 the check while every kernel rejects it.
 
-## Identify languages in text
-
-```js
-import { identifyLanguage } from 'meta-language';
-
-const result = identifyLanguage('Привет! Bonjour tout le monde', { minimumConfidence: 0.06 });
-console.log(result.language); // French
-for (const { language, start, end } of result.spans) {
-  console.log(language, start, end); // Russian 0 12, French 14 35
-}
-```
-
-`candidates` lists languages from highest to lowest confidence. Confidence is
-a score from zero to one based on trigram evidence. `language` is `null` when
-the leading candidate falls below the threshold or two candidates score within
-three percent of each other. The default threshold is `0.06`. A span with fewer
-than three script letters has no candidates. Longer spans with sparse evidence
-can also be unknown. The detector examines up to 2,048 Unicode scalar values
-and reports half-open UTF-8 byte spans.
-
 ## Parity
 
 Every feature in [`../parity/language-features.lino`](../parity/language-features.lino)
@@ -245,3 +445,22 @@ npm test
 npm run check:parity
 npm pack --dry-run
 ```
+
+### Read normalized values
+
+```js
+import { LinkNetwork, LinkType } from 'meta-language';
+
+const network = LinkNetwork.parse('Опыт — 3,5 года', 'Russian');
+for (const link of network.links()) {
+  const { linkType, term, span } = link.metadata();
+  if (linkType === LinkType.Semantic && term?.startsWith('value:')) {
+    const split = term.indexOf(' ');
+    console.log(term.slice(6, split), JSON.parse(term.slice(split + 1)), span.byteRange);
+  }
+}
+```
+
+The duration covers `3,5 года` and contains `{"months":42}`. The number
+`3,5` also has a reading. Byte ranges are half-open UTF-8 offsets.
+Keep all readings for a span when the source is ambiguous.

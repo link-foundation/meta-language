@@ -85,6 +85,7 @@ pub const FEATURE_EXPRESSION_FORMS: &[(&str, FormFields)] = &[
     ("longest", &[("items", FieldType::Expressions)]),
     ("token", &[("item", FieldType::Expression)]),
     ("immediateToken", &[("item", FieldType::Expression)]),
+    ("nonAtomicRule", &[("item", FieldType::Expression)]),
     (
         "alias",
         &[("name", FieldType::Name), ("item", FieldType::Expression)],
@@ -198,7 +199,6 @@ pub const OPERATION_FORMS: &[(&str, OperationCategory, FormFields)] = &[
     ("valid", CONDITION, &[("token", FieldType::Name)]),
     ("expected", CONDITION, &[("item", FieldType::Expression)]),
     ("next", CONDITION, &[("item", FieldType::Expression)]),
-    ("atStart", CONDITION, &[]),
     ("atEnd", CONDITION, &[]),
     ("equal", CONDITION, TWO_VALUES),
     ("less", CONDITION, TWO_VALUES),

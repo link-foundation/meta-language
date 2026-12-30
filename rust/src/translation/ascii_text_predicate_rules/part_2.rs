@@ -148,22 +148,20 @@ pub fn plan_rust_ascii_character_callback(
         || !(self::ml_math::is_integer(start)))
         || (start < 0f64))
         || (start >= (kinds.len() as f64))
+        || !((match (
+            self::ml_array::optional_at(kinds, self::ml_array::number_index(start)),
+            self::ml_string::Text::from_units(vec![112, 117, 110, 99, 116]),
+        ) {
+            (Some(ml_left), ml_right) => ml_left == ml_right,
+            _ => false,
+        }) && (match (
+            self::ml_array::optional_at(values, self::ml_array::number_index(start)),
+            self::ml_string::Text::from_units(vec![124]),
+        ) {
+            (Some(ml_left), ml_right) => ml_left == ml_right,
+            _ => false,
+        }))
     {
-        return Vec::<f64>::new();
-    }
-    if !(match (
-        self::ml_array::optional_at(kinds, self::ml_array::number_index(start)),
-        self::ml_string::Text::from_units(vec![112, 117, 110, 99, 116]),
-    ) {
-        (Some(ml_left), ml_right) => ml_left == ml_right,
-        _ => false,
-    }) || !(match (
-        self::ml_array::optional_at(values, self::ml_array::number_index(start)),
-        self::ml_string::Text::from_units(vec![124]),
-    ) {
-        (Some(ml_left), ml_right) => ml_left == ml_right,
-        _ => false,
-    }) {
         Vec::<f64>::new()
     } else {
         {
@@ -295,7 +293,7 @@ pub fn ml_plan_rust_ascii_character_callback_loop6(
                             literals,
                             self::ml_array::number_index(index),
                         ))
-                        .unwrap_or_else(|| -1f64))
+                        .unwrap_or(-1f64))
                 } else {
                     self::accept_ascii_character_method(&(method), scalar)
                 } {
@@ -310,15 +308,8 @@ pub fn ml_plan_rust_ascii_character_callback_loop6(
                         }
                     }
                 }
-                {
-                    {
-                        let index_3 = index + 1f64;
-                        {
-                            index = index_3;
-                            continue;
-                        }
-                    }
-                }
+                index += 1f64;
+                continue;
             }
         } else {
             accepted
@@ -592,7 +583,7 @@ pub fn ml_plan_rust_ascii_character_callback_loop3(
                                         characters,
                                         self::ml_array::number_index(at_7),
                                     ))
-                                    .unwrap_or_else(|| -1f64);
+                                    .unwrap_or(-1f64);
                                     if ((!(match (
                                         self::ml_array::optional_at(
                                             kinds,

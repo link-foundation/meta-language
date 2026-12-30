@@ -174,7 +174,10 @@ test('pull request checks use no post-merge state, and post-merge reports never 
     for (const { job, text: step } of steps(text)) {
       if (!/--online|--live\b|--checkpoint post-merge/u.test(step)) continue;
       const header = job.header.join('\n');
-      const mainOnly = /github\.event_name != 'pull_request'/u.test(step) || /github\.event_name == 'push'/u.test(header);
+      // The live delivery step explicitly requires a push to the main branch.
+      const mainOnly = /github\.event_name != 'pull_request'/u.test(step)
+        || /^ {8}if: \$\{\{ (?:[^|\r\n]+ && )?github\.event_name == 'push' && github\.ref == 'refs\/heads\/main' \}\}$/mu.test(step)
+        || /github\.event_name == 'push'/u.test(header);
       const nonBlocking = /continue-on-error: true/u.test(step) || /continue-on-error: true/u.test(header);
       assert.ok(mainOnly, `${name} ${job.id}: a post-merge step runs on pull requests:\n${step}`);
       assert.ok(nonBlocking, `${name} ${job.id}: a post-merge step can fail its workflow:\n${step}`);
@@ -187,20 +190,20 @@ test('pull request checks use no post-merge state, and post-merge reports never 
   assert.match(postMerge, /^ {4}continue-on-error: true$/mu);
   const [, condition] = /^ {4}if: \$\{\{ (.+) \}\}$/mu.exec(postMerge);
   const expression = condition.replace('needs.self-translation-report-validation', 'needs["self-translation-report-validation"]');
-  for (const eventName of ['pull_request', 'push']) {
+  for (const [eventName, ref] of [['pull_request', 'refs/pull/249/merge'], ['push', 'refs/heads/main'], ['push', 'refs/heads/topic']]) {
     for (const [workflowInput, repositoryVariable] of [[false, ''], [true, ''], [false, 'true']]) {
       for (const js of ['success', 'failure']) {
         for (const report of ['success', 'skipped', 'failure']) {
           for (const cancelled of [false, true]) {
             const actual = runInNewContext(expression, {
               cancelled: () => cancelled,
-              github: { event_name: eventName },
+              github: { event_name: eventName, ref },
               inputs: { automated_translation: workflowInput },
               vars: { META_LANGUAGE_AUTOMATED_TRANSLATION: repositoryVariable },
               needs: { js: { result: js }, 'self-translation-report-validation': { result: report } },
             });
             const requiresTranslation = workflowInput || repositoryVariable === 'true';
-            assert.equal(actual, !cancelled && eventName === 'push' && js === 'success' &&
+            assert.equal(actual, !cancelled && eventName === 'push' && ref === 'refs/heads/main' && js === 'success' &&
               (!requiresTranslation || report === 'success'));
           }
         }

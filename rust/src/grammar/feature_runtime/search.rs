@@ -1,287 +1,401 @@
-//! Grammar search over the original UTF-8 source.
-
-use super::search_policy::{inside_grammar_search_word, skip_grammar_search_start};
 use std::cell::Cell;
-use std::collections::BTreeMap;
+use std::cmp::Ordering;
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::rc::Rc;
+use std::sync::LazyLock;
 
+use super::super::{CharClassItem, GrammarExpr, pest_built_ins};
+use super::executor::{Executor, Run};
+use super::operations::State;
+use super::program::Target;
+use super::results::{Outcome, Res, Tree, TreeType, complete_order, no_children};
 use super::{
-    FeatureGrammarParser, GrammarRuntimeError, PARSE_STACK, SyntaxTree, decorate_syntax_tree,
-    decorator_error, parse_program,
+    FeatureGrammarParser, FeatureParseOptions, GrammarParseError, GrammarRuntimeError,
+    ParseWithGrammarError, SyntaxTree, decorate_syntax_tree, decorator_error, on_parse_stack,
+    parse_program,
 };
-use crate::LinkNetwork;
-use crate::link_network::text_location::{CharacterClass, character_class};
-use crate::query::{QueryCaptures, QueryPredicate, QueryPredicateHost};
-use crate::transform::{SourceTextPredicateHost, captured_text};
+use crate::{LinkId, LinkNetwork, LinkQuery, LinkType};
 
-/// How search chooses among successful results at one source position.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum GrammarMatchPolicy {
-    /// Choose the farthest end among the results admitted by the grammar.
-    #[default]
-    LeftmostLongest,
-    /// Choose the first result admitted by the grammar.
-    PegFirst,
-}
-
-/// Options for scanning text with a compiled grammar.
+/// Selects a rule and configures one left-to-right grammar search.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GrammarSearchOptions {
-    /// Rule to scan with. The parser's selected start rule is the default.
+    /// Rule to search for. Defaults to the configured start rule.
     pub rule: Option<String>,
-    /// Also test starts within a previous match.
+    /// Try every scalar boundary, including those inside a previous match.
     pub overlapping: bool,
-    /// Refuse matches which start or end inside a Unicode word.
+    /// Keep endpoints that do not split adjacent Unicode word characters.
     pub word_boundaries: bool,
-    /// Selection among multiple ends at one start position.
-    pub match_policy: GrammarMatchPolicy,
-    /// CST node kinds whose source text and spans should be returned.
+    /// Concrete rule names to collect in tree order, including repeats.
     pub captures: Vec<String>,
+    /// Optional structural query capture to search instead of the root link.
+    pub capture: Option<String>,
+    /// Executor policies and resource limits for this search.
+    pub parse_options: FeatureParseOptions,
 }
 
-/// A captured part of the original source, using UTF-8 byte offsets.
+/// The original text and UTF-8 byte interval of a rule occurrence.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct GrammarSearchSpan {
-    /// First byte of the capture.
+pub struct GrammarCapture {
+    /// Inclusive UTF-8 byte offset within the searched string.
     pub start: usize,
-    /// Byte after the capture.
+    /// Exclusive UTF-8 byte offset within the searched string.
     pub end: usize,
-    /// Exact original spelling.
+    /// Original text of the occurrence.
     pub text: String,
 }
 
-/// One nonempty recognition of the selected rule.
+/// One grammar match, including its concrete tree and selected captures.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct GrammarSearchMatch {
-    /// Exact original extent of the recognition.
-    pub span: GrammarSearchSpan,
-    /// Concrete syntax with the original source's coordinates.
+pub struct GrammarMatch {
+    /// Inclusive UTF-8 byte offset within the searched string.
+    pub start: usize,
+    /// Exclusive UTF-8 byte offset within the searched string.
+    pub end: usize,
+    /// Original text of the match.
+    pub text: String,
+    /// The concrete syntax tree with absolute byte spans.
     pub tree: SyntaxTree,
-    /// Requested CST kinds in tree order, with repeated captures retained.
-    pub captures: BTreeMap<String, Vec<GrammarSearchSpan>>,
-    /// Source registry for mapped embedded syntax.
+    /// By rule name, every captured concrete occurrence in tree order.
+    pub captures: BTreeMap<String, Vec<GrammarCapture>>,
+    /// Source planes owned by the tree's explicitly mapped grammar regions.
     pub source_planes: Option<Vec<serde_json::Value>>,
 }
 
-/// A predicate host for `#grammar-match?` and standard source text predicates.
-pub struct GrammarSearchPredicate<'a> {
-    parser: &'a FeatureGrammarParser,
-    options: GrammarSearchOptions,
+/// One grammar match in the physical text selected by a link query.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NetworkGrammarMatch {
+    /// Link whose local text contains the match.
+    pub link_id: LinkId,
+    /// Match with byte offsets relative to the selected link's text.
+    pub matched: GrammarMatch,
 }
 
-impl QueryPredicateHost for GrammarSearchPredicate<'_> {
-    fn evaluate(
-        &self,
-        predicate: &QueryPredicate,
-        captures: &QueryCaptures,
-        network: &LinkNetwork,
-    ) -> bool {
-        if predicate.name() != "grammar-match?" {
-            return SourceTextPredicateHost.evaluate(predicate, captures, network);
+static WORD_RANGES: LazyLock<Vec<Vec<(char, char)>>> = LazyLock::new(|| {
+    crate::read_structured_data_lino(include_str!(
+        "../../data/grammar-search-word-properties.lino"
+    ))
+    .expect("grammar search word properties")
+    .as_array()
+    .expect("word property list")
+    .iter()
+    .map(|name| {
+        let Some(GrammarExpr::CharClass { items, .. }) =
+            pest_built_ins::expression(name.as_str().expect("word property name"))
+        else {
+            unreachable!("word property character range")
+        };
+        items
+            .into_iter()
+            .map(|item| match item {
+                CharClassItem::Range(start, end) => (start, end),
+                CharClassItem::Char(_) => unreachable!("word property character range"),
+            })
+            .collect()
+    })
+    .collect()
+});
+
+fn is_word(character: char) -> bool {
+    WORD_RANGES.iter().any(|ranges| {
+        let index = ranges.partition_point(|(_, end)| *end < character);
+        ranges
+            .get(index)
+            .is_some_and(|(start, _)| *start <= character)
+    })
+}
+
+fn permits(source: &str, position: usize, word_boundaries: bool) -> bool {
+    source.is_char_boundary(position)
+        && (!word_boundaries
+            || !source[..position].chars().next_back().is_some_and(is_word)
+            || !source[position..].starts_with(is_word))
+}
+
+pub(super) struct SearchProbe<'a> {
+    pub(super) position: usize,
+    pub(super) steps: Rc<Cell<usize>>,
+    pub(super) source: &'a str,
+    pub(super) word_boundaries: bool,
+    pub(super) captures: BTreeMap<String, Vec<GrammarCapture>>,
+}
+
+impl SearchProbe<'_> {
+    pub(super) fn permits(&self, end: usize) -> bool {
+        permits(self.source, end, self.word_boundaries)
+    }
+
+    pub(super) fn capture(&mut self, root: &Tree) {
+        if self.captures.is_empty() {
+            return;
         }
-        let [argument] = predicate.arguments() else {
-            return false;
-        };
-        let Some(name) = argument.capture_name() else {
-            return false;
-        };
-        captured_text(network, captures.first(name)).is_some_and(|text| {
-            self.parser
-                .find_all(&text, &self.options)
-                .is_ok_and(|matches| !matches.is_empty())
-        })
-    }
-}
-
-fn is_word_character(character: char) -> bool {
-    matches!(
-        character_class(character),
-        Some(CharacterClass::Word | CharacterClass::Connector)
-    )
-}
-
-pub(super) struct SearchAttempt<'a> {
-    source: &'a str,
-    word_boundaries: bool,
-    pub(super) begin: usize,
-    pub(super) match_policy: GrammarMatchPolicy,
-    pub(super) steps: Cell<usize>,
-}
-
-impl SearchAttempt<'_> {
-    pub(super) fn accepts_boundary(&self, position: usize) -> bool {
-        self.source.is_char_boundary(position)
-            && (!self.word_boundaries
-                || !inside_grammar_search_word(
-                    self.source[..position]
-                        .chars()
-                        .next_back()
-                        .is_some_and(is_word_character),
-                    self.source[position..]
-                        .chars()
-                        .next()
-                        .is_some_and(is_word_character),
-                ))
-    }
-}
-
-fn search_span(source: &str, start: usize, end: usize) -> GrammarSearchSpan {
-    GrammarSearchSpan {
-        start,
-        end,
-        text: source[start..end].to_owned(),
-    }
-}
-
-fn search_captures(
-    tree: &SyntaxTree,
-    source: &str,
-    names: &[String],
-) -> BTreeMap<String, Vec<GrammarSearchSpan>> {
-    let mut captures: BTreeMap<String, Vec<GrammarSearchSpan>> = names
-        .iter()
-        .cloned()
-        .map(|name| (name, Vec::new()))
-        .collect();
-    let mut pending = vec![tree];
-    while let Some(node) = pending.pop() {
-        let name = match node {
-            SyntaxTree::Node { kind, children, .. } => {
-                pending.extend(children.iter().rev());
-                Some(kind)
+        let mut pending = vec![root];
+        while let Some(node) = pending.pop() {
+            if matches!(node.ty, TreeType::Node | TreeType::Token)
+                && let Some(name) = node.rule.as_ref().or(node.kind.as_ref())
+                && let Some(ranges) = self.captures.get_mut::<str>(name.as_ref())
+                && let Some(text) = self.source.get(node.start..node.end)
+            {
+                ranges.push(GrammarCapture {
+                    start: node.start,
+                    end: node.end,
+                    text: text.to_owned(),
+                });
             }
-            SyntaxTree::Token { kind, .. } => kind.as_ref(),
-            SyntaxTree::Embed {
-                source_children,
-                root,
-                ..
-            } => {
-                if let Some(children) = source_children {
-                    pending.extend(children.iter().rev());
-                } else {
-                    pending.push(root);
+            if let Some(children) = node.source_children.as_ref() {
+                pending.extend(children.iter().rev().map(Rc::as_ref));
+            } else if let Some(root) = node.root.as_deref() {
+                pending.push(root);
+            } else {
+                pending.extend(node.children.iter().rev().map(Rc::as_ref));
+            }
+        }
+    }
+}
+
+impl Executor<'_> {
+    pub(super) fn run_prefix(
+        &mut self,
+        start_rule: usize,
+        position: usize,
+        permits_end: impl Fn(usize) -> bool,
+    ) -> Run<Outcome> {
+        self.step()?;
+        let results = self.reference(
+            &Target::Rule(start_rule),
+            position,
+            &State::initial(),
+            false,
+        )?;
+        let eligible = if self.peg {
+            &results[..results.len().min(1)]
+        } else {
+            &results
+        };
+        let trailing = no_children();
+        let mut chosen: Option<&Res> = None;
+        let mut tied = false;
+        for result in eligible.iter().filter(|result| permits_end(result.end)) {
+            let order = chosen.map_or(Ordering::Greater, |best| {
+                result.end.cmp(&best.end).then_with(|| {
+                    complete_order(
+                        (result, &trailing),
+                        (best, &trailing),
+                        self.settling,
+                        self.longest_tokens,
+                    )
+                })
+            });
+            match order {
+                Ordering::Greater => {
+                    chosen = Some(result);
+                    tied = false;
                 }
-                None
+                Ordering::Equal => tied = true,
+                Ordering::Less => {}
             }
-            SyntaxTree::Missing { .. } | SyntaxTree::Error { .. } => None,
-        };
-        let (start, end) = (node.start(), node.end());
-        if let Some(found) = name.and_then(|name| captures.get_mut(name))
-            && source.get(start..end).is_some()
-        {
-            found.push(search_span(source, start, end));
         }
+        Ok(chosen.map_or_else(
+            || Outcome::Failed {
+                farthest: position,
+                expected: Vec::new(),
+                element_farthest: None,
+                partial: None,
+            },
+            |result| {
+                Outcome::Parsed(Rc::new(self.root_for_span(
+                    start_rule,
+                    result,
+                    &[],
+                    tied && self.settling.ambiguity(),
+                    (position, result.end),
+                )))
+            },
+        ))
     }
-    captures
 }
 
 impl FeatureGrammarParser {
-    /// Build a predicate host which runs grammar search on the captured source.
-    #[must_use]
-    pub const fn search_predicate(
-        &self,
-        options: GrammarSearchOptions,
-    ) -> GrammarSearchPredicate<'_> {
-        GrammarSearchPredicate {
-            parser: self,
-            options,
-        }
-    }
-
-    /// Scan original text using an existing compiled grammar.
+    /// Searches an original UTF-8 string for a compiled grammar rule.
     ///
-    /// Empty results are ignored. A candidate inside a word can be rejected
-    /// independently at both endpoints. Search uses the parser's resource
-    /// limits, with one step budget for the scan.
+    /// Generalized grammars take the longest eligible result at each start.
+    /// PEG grammars keep their first result. Empty matches advance by one
+    /// Unicode scalar and may be reported once at the end of the string.
     ///
     /// # Errors
-    ///
-    /// Returns a reference error for an unknown rule or the first execution
-    /// error encountered during the scan.
+    /// Returns a runtime error for an undefined rule or an executor failure,
+    /// and a parse error when the search exhausts a resource limit.
     pub fn find_all(
         &self,
         source: &str,
         options: &GrammarSearchOptions,
-    ) -> Result<Vec<GrammarSearchMatch>, GrammarRuntimeError> {
+    ) -> Result<Vec<GrammarMatch>, ParseWithGrammarError> {
+        let mut settings = options.parse_options.over(&self.options);
+        settings.error_recovery = Some(false);
         let program = &self.compiled.programs[self.compiled.main];
-        let rule = options
+        let start = options
             .rule
             .as_ref()
-            .or(self.options.start_rule.as_ref())
+            .or(settings.start_rule.as_ref())
             .or(program.start.as_ref());
-        let name = rule.map_or("", String::as_str);
-        let Some(&start_rule) = program.rule_index.get(name) else {
-            return Err(GrammarRuntimeError {
+        let name = start.map_or("", String::as_str);
+        let undefined = |kind, name| {
+            ParseWithGrammarError::Runtime(GrammarRuntimeError {
                 reason: "reference",
-                message: format!("undefined start rule {name}"),
-            });
+                message: format!("undefined {kind} rule {name}"),
+            })
         };
-        let parse_options = super::FeatureParseOptions {
-            error_recovery: Some(false),
-            ..self.options.clone()
-        };
-        let bytes = source.as_bytes();
-        let scan = || {
-            let mut attempt = SearchAttempt {
-                source,
-                word_boundaries: options.word_boundaries,
-                begin: 0,
-                match_policy: options.match_policy,
-                steps: Cell::new(0),
-            };
+        let start_rule = *program
+            .rule_index
+            .get(name)
+            .ok_or_else(|| undefined("start", name))?;
+        for capture in &options.captures {
+            if !program.rule_index.contains_key(capture)
+                && !program
+                    .rules
+                    .iter()
+                    .any(|rule| rule.node_kind.as_ref() == capture.as_str())
+            {
+                return Err(undefined("capture", capture));
+            }
+        }
+        on_parse_stack(|| {
             let mut matches = Vec::new();
             let mut next = 0;
-            for (begin, _) in source.char_indices() {
-                if skip_grammar_search_start(begin < next, options.overlapping)
-                    || !attempt.accepts_boundary(begin)
-                {
+            let steps = Rc::new(Cell::new(0));
+            for position in source
+                .char_indices()
+                .map(|(position, _)| position)
+                .chain([source.len()])
+            {
+                if position < next || !permits(source, position, options.word_boundaries) {
                     continue;
                 }
-                attempt.begin = begin;
-                let outcome = parse_program(
+                let mut probe = SearchProbe {
+                    position,
+                    source,
+                    steps: steps.clone(),
+                    word_boundaries: options.word_boundaries,
+                    captures: options
+                        .captures
+                        .iter()
+                        .map(|name| (name.clone(), Vec::new()))
+                        .collect(),
+                };
+                let parsed = parse_program(
                     &self.compiled,
                     start_rule,
-                    bytes,
-                    &parse_options,
-                    Some(&attempt),
-                )?;
-                if let Some(rejection) = &outcome.rejection {
-                    if matches!(
+                    source.as_bytes(),
+                    &settings,
+                    Some(&mut probe),
+                )
+                .map_err(ParseWithGrammarError::Runtime)?;
+                if let Some(rejection) = parsed.rejection
+                    && matches!(
                         rejection.reason,
                         "stepLimit" | "memoryBudget" | "nestingDepth"
-                    ) {
-                        return Err(GrammarRuntimeError {
-                            reason: rejection.reason,
-                            message: rejection.to_string(),
-                        });
-                    }
+                    )
+                {
+                    return Err(ParseWithGrammarError::Parse(GrammarParseError {
+                        rejection: Box::new(rejection),
+                    }));
+                }
+                if !parsed.ok {
                     continue;
                 }
-                let Some(tree) = outcome.tree else { continue };
-                let end = tree.end();
-                let tree = decorate_syntax_tree(&tree, &parse_options.decorators, bytes)
-                    .map_err(decorator_error)?;
-                matches.push(GrammarSearchMatch {
-                    span: search_span(source, begin, end),
-                    captures: search_captures(&tree, source, &options.captures),
-                    tree,
-                    source_planes: outcome.source_planes,
-                });
-                next = end;
+                if let Some(tree) = parsed.tree {
+                    let end = tree.end();
+                    let tree = decorate_syntax_tree(&tree, &settings.decorators, source.as_bytes())
+                        .map_err(decorator_error)
+                        .map_err(ParseWithGrammarError::Runtime)?;
+                    matches.push(GrammarMatch {
+                        start: position,
+                        end,
+                        text: source[position..end].to_owned(),
+                        tree,
+                        captures: probe.captures,
+                        source_planes: parsed.source_planes,
+                    });
+                    if !options.overlapping {
+                        next = end;
+                    }
+                }
             }
             Ok(matches)
-        };
-        std::thread::scope(|scope| {
-            std::thread::Builder::new()
-                .stack_size(PARSE_STACK)
-                .spawn_scoped(scope, scan)
-                .map_or_else(
-                    |_| scan(),
-                    |handle| {
-                        handle
-                            .join()
-                            .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
-                    },
-                )
         })
+    }
+
+    /// Runs the same search on every link selected by a structural query.
+    /// The optional capture selects the links to search within each query
+    /// match. A selected link appears once, in first query-match order.
+    ///
+    /// # Errors
+    /// Propagates an error from searching any selected source.
+    pub fn find_all_in_network(
+        &self,
+        network: &LinkNetwork,
+        query: &LinkQuery,
+        options: &GrammarSearchOptions,
+    ) -> Result<Vec<NetworkGrammarMatch>, ParseWithGrammarError> {
+        let mut matched = Vec::new();
+        let mut seen = HashSet::new();
+        let mut sources = HashMap::new();
+        let capture = options.capture.as_deref();
+        let select_root =
+            capture.is_none() || (capture == Some("match") && query.pattern_source().is_none());
+        let found = network.find(query);
+        let selected = found.iter().flat_map(|found| {
+            let root = select_root.then_some(found.link_id());
+            let captures = found
+                .captures()
+                .iter()
+                .filter(move |binding| Some(binding.name()) == capture)
+                .map(crate::QueryCapture::link_id);
+            root.into_iter().chain(captures)
+        });
+        for link_id in selected.filter(|link_id| seen.insert(*link_id)) {
+            let Some(link) = network.link(link_id) else {
+                continue;
+            };
+            let metadata = link.metadata();
+            if metadata.flags().is_missing() {
+                continue;
+            }
+            let container = matches!(
+                metadata.link_type(),
+                Some(LinkType::Syntax | LinkType::Document | LinkType::Region)
+            );
+            let local = metadata
+                .language()
+                .filter(|_| container)
+                .map(|language| network.render_source_from(link_id, language));
+            let source = if let (Some(span), Some(language)) =
+                (metadata.span(), metadata.language())
+                && metadata.link_type() != Some(LinkType::Token)
+            {
+                let range = span.byte_range();
+                let text = local
+                    .as_deref()
+                    .filter(|text| text.len() == range.end() - range.start());
+                if text.is_some() {
+                    text
+                } else {
+                    sources
+                        .entry(language)
+                        .or_insert_with(|| network.render_source(language))
+                        .get(range.start()..range.end())
+                }
+            } else {
+                local.as_deref().or_else(|| metadata.term())
+            };
+            if let Some(source) = source {
+                for hit in self.find_all(source, options)? {
+                    matched.push(NetworkGrammarMatch {
+                        link_id,
+                        matched: hit,
+                    });
+                }
+            }
+        }
+        Ok(matched)
     }
 }

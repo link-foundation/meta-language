@@ -1,8 +1,9 @@
 // Add one post-execution observation artifact without changing native commands.
 import assert from 'node:assert/strict';
-import {readFileSync,writeFileSync} from 'node:fs';
+import {existsSync,readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
+import {restoreAutomatedTranslationPauseSource} from '../../../../js/scripts/automated-translation-pause-source-history.mjs';
 import {captureGitArtifactCertificate} from '../../../../js/scripts/capture-git-artifact-certificate.mjs';
 import {verifyGitArtifactCertificate} from '../../../../js/scripts/git-object-certificate.mjs';
 import {parseNative} from '../../../../js/src/native-grammar-parser.js';
@@ -63,8 +64,14 @@ async function runHarness(binary, arguments_) {`},
   const receipt={schemaVersion:1,revision:original.certificate.revision,sources:[{file,commit:original.certificate.revision,...pin(original.blob),sourceText:source,certificate:original.certificate,current:pin(current),actions:additions}],
     boundary:'Add bounded retained-text reads and a post-verification artifact only for the selected current native number control in the evidence profile. The original command inventory output digest selection result and complete physical seal algorithms remain exact. Derived artifacts are reproducible from sealed raw inputs; they are not independent CI authentication or complete native reconstruction.'};
   const output=new URL('../../../../parity/self-translation/native-number-publication-runner.lino',import.meta.url);
-  if(check){assert.equal(readFileSync(new URL(file,root),'utf8'),current);checkProjectData(output,receipt);}
-  else{writeFileSync(new URL(file,root),current);writeProjectData(output,receipt);}
+  // The pause and later scheduling edits have independently certified inverses.
+  // Regeneration must preserve those edits and refuse unknown successors.
+  const runner=new URL(file,root);
+  const actual=check || existsSync(runner) ? readFileSync(runner,'utf8') : source;
+  if(!check && actual===source)writeFileSync(runner,current);
+  else assert.equal(restoreAutomatedTranslationPauseSource(actual,file),current);
+  if(check)checkProjectData(output,receipt);
+  else writeProjectData(output,receipt);
   return receipt;
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){

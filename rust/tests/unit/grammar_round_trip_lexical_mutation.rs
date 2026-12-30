@@ -1,6 +1,8 @@
 use meta_language::grammar::emit::emit_antlr;
 use meta_language::grammar::import::import_antlr;
-use meta_language::grammar::interchange::{parse_grammar_links, render_grammar_links};
+use meta_language::grammar::interchange::{
+    parse_grammar_links, render_flat_grammar_links, render_grammar_links,
+};
 use meta_language::{
     FeatureParseOptions, GRAMMAR_ROUND_TRIP_MARKER, compile_feature_grammar,
     mutate_grammar_start_rule,
@@ -110,16 +112,16 @@ fn lexical_owner_comparison_checks_actual_bijections_and_keeps_every_other_claus
         .grammar;
     let reimported =
         import_antlr(&source.replace("word", "term")).expect("new source revision imports");
-    let actual = render_grammar_links(&renamed);
+    let actual = render_flat_grammar_links(&renamed);
     assert!(actual.contains("(lexicalOwner word (ref term))"));
-    assert_ne!(actual, render_grammar_links(&reimported));
+    assert_ne!(actual, render_flat_grammar_links(&reimported));
     let expected =
         render_grammar_lexical_owner_comparison(&renamed).expect("checked original owners");
     assert_eq!(
         expected,
         render_grammar_lexical_owner_comparison(&reimported).expect("checked new source owners")
     );
-    assert_eq!(render_grammar_links(&renamed), actual);
+    assert_eq!(render_flat_grammar_links(&renamed), actual);
     let value: Value = serde_json::from_str(&serialize_grammar(&renamed)).expect("grammar wire");
     for mutation in 0..6 {
         let mut current = value.clone();

@@ -1,5 +1,6 @@
 // Generate both classifier adapters from the one linked-program schema; the
 // Rust decisions are translated by the same checked JavaScript pipeline.
+import { applyReviewedNativeSourceStyle } from './reviewed-native-source-styles.mjs';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -317,8 +318,8 @@ const correction = applyCompleteExpressionParenthesisStyles(document, formatted,
 });
 if (correction.document !== document) writeFileSync(styleFile, correction.document);
 formatted = correction.source;
-const rust = '// Generated from the shared typed-program-links schema through\n'
-  + '// js/scripts/generate-typed-program-link-rules.mjs. Do not edit by hand.\n' + formatted;
+const rust = applyReviewedNativeSourceStyle('rust/src/translation/typed_program_link_rules.rs', '// Generated from the shared typed-program-links schema through\n'
+  + '// js/scripts/generate-typed-program-link-rules.mjs. Do not edit by hand.\n' + formatted);
 const artifacts = [
   [javascriptFile, javascript],
   [new URL('../../rust/src/translation/typed_program_link_rules.rs', import.meta.url), rust],

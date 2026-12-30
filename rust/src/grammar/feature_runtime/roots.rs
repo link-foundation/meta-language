@@ -50,11 +50,33 @@ impl Executor<'_> {
         result: &Res,
         trailing: &[Rc<Tree>],
         several: bool,
-        end: usize,
+    ) -> Tree {
+        self.root_for_span(
+            start_rule,
+            result,
+            trailing,
+            several,
+            (self.begin, self.end),
+        )
+    }
+
+    pub(super) fn root_for_span(
+        &self,
+        start_rule: usize,
+        result: &Res,
+        trailing: &[Rc<Tree>],
+        several: bool,
+        (start, end): (usize, usize),
     ) -> Tree {
         let ambiguous = several || result.ambiguous;
         if self.separator_taken.is_empty() {
-            return self.built_root(start_rule, &result.children, trailing, ambiguous, end);
+            return self.built_root(
+                start_rule,
+                &result.children,
+                trailing,
+                ambiguous,
+                (start, end),
+            );
         }
         let children = self.widen_tokens(&result.children, &[]);
         let widened = self.widen_tokens(trailing, &[]);
@@ -63,7 +85,7 @@ impl Executor<'_> {
             children.as_deref().unwrap_or(&result.children),
             widened.as_deref().unwrap_or(trailing),
             ambiguous,
-            end,
+            (start, end),
         )
     }
 
@@ -73,7 +95,7 @@ impl Executor<'_> {
         children: &[Rc<Tree>],
         trailing: &[Rc<Tree>],
         ambiguous: bool,
-        end: usize,
+        (start, end): (usize, usize),
     ) -> Tree {
         match children {
             [only] if only.ty == TreeType::Node => {
@@ -85,7 +107,7 @@ impl Executor<'_> {
             }
             children => {
                 let kind = &self.program.rules[start_rule].node_kind;
-                let mut root = Tree::node(kind, self.begin, end, concat(children, trailing));
+                let mut root = Tree::node(kind, start, end, concat(children, trailing));
                 root.ambiguous = ambiguous;
                 root
             }
