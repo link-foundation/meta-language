@@ -61,3 +61,58 @@ fn reject_invalid_calendar_days_and_incompatible_currency_bounds() {
         );
     }
 }
+
+#[test]
+fn preserve_decimal_and_calendar_readings_and_implicit_scale_coefficients() {
+    for (language, phrase, term) in [
+        ("English", "1.2345", "value:number 1.2345"),
+        ("English", "1.2345", r#"value:date "2345-01""#),
+        (
+            "English",
+            "$1.2345",
+            r#"value:money {"min":1.2345,"max":1.2345,"currency":"USD"}"#,
+        ),
+        (
+            "English",
+            "1.2345 years",
+            r#"value:duration {"months":14.814}"#,
+        ),
+        (
+            "Russian",
+            "тысяча рублей",
+            r#"value:money {"min":1000,"max":1000,"currency":"RUB"}"#,
+        ),
+        (
+            "Russian",
+            "миллион рублей",
+            r#"value:money {"min":1000000,"max":1000000,"currency":"RUB"}"#,
+        ),
+        ("Russian", "тысяче", "value:number 1000"),
+        ("Russian", "миллион тысяча пять", "value:number 1001005"),
+        ("English", "zero thousand", "value:number 0"),
+        ("English", "0 million", "value:number 0"),
+    ] {
+        let network = LinkNetwork::parse(phrase, language, ParseConfiguration::default());
+        assert!(
+            network.links().any(|link| {
+                let metadata = link.metadata();
+                metadata.link_type() == Some(LinkType::Semantic)
+                    && metadata.term() == Some(term)
+                    && metadata.span().is_some_and(|span| {
+                        span.byte_range().start() == 0 && span.byte_range().end() == phrase.len()
+                    })
+            }),
+            "{phrase} {term}"
+        );
+    }
+    for phrase in ["k", "к", "тыс.", "млн."] {
+        let network = LinkNetwork::parse(phrase, "Russian", ParseConfiguration::default());
+        assert!(
+            !network.links().any(|link| link
+                .metadata()
+                .term()
+                .is_some_and(|term| term.starts_with("value:"))),
+            "{phrase}"
+        );
+    }
+}

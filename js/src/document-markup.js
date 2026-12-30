@@ -249,7 +249,8 @@ export function projectWordprocessingMarkup(parsed, source) {
     'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
     'http://purl.oclc.org/ooxml/wordprocessingml/main',
   ]);
-  function visit(node, namespaces, paragraph = false, run = false, text = false) {
+  let hiddenRun = false;
+  function visit(node, namespaces, paragraph = false, run = false, text = false, properties = false) {
     if (node.term === 'element') {
       const tag = node.children.find((child) => child.term === 'STag' || child.term === 'EmptyElemTag');
       const name = tag?.children.find((child) => child.term === 'Name');
@@ -270,15 +271,27 @@ export function projectWordprocessingMarkup(parsed, source) {
         paragraph = true;
         if (result.length) pendingParagraph = tag.span.byteRange;
       }
-      if (local === 'r') run = paragraph;
+      if (local === 'r') {
+        run = paragraph;
+        hiddenRun = false;
+      }
+      if (properties && local === 'vanish') {
+        const value = declarations.find((attribute) => {
+          const [prefix, key] = read(attribute.children.find((child) => child.term === 'Name')).split(':');
+          return key === 'val' && wordNamespaces.has(namespaces[prefix]);
+        });
+        const setting = value && read(value.children.find((child) => child.term === 'AttValue')).slice(1, -1);
+        hiddenRun = !['0', 'false', 'off'].includes(setting);
+      }
+      if (run && hiddenRun) return;
       if (run && (local === 'tab' || local === 'br' || local === 'cr')) emit(local === 'tab' ? '\t' : '\n', tag.span.byteRange);
       for (const child of node.children) {
-        if (child.term === 'content') visit(child, namespaces, paragraph, run, run && local === 't');
+        if (child.term === 'content') visit(child, namespaces, paragraph, run, run && local === 't', run && local === 'rPr');
       }
       return;
     }
     if (node.term === 'document' || node.term === 'content') {
-      node.children.forEach((child) => visit(child, namespaces, paragraph, run, text));
+      node.children.forEach((child) => visit(child, namespaces, paragraph, run, text, properties));
     } else if (text) {
       const range = node.span.byteRange;
       const raw = read(node);

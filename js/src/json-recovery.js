@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { DecoratorSet } from './decorators.js';
+import { prepareJsonSchema } from './json-schema.js';
 import { compileGrammar } from './grammar.js';
 import { parseGrammarLinks } from './grammar-links.js';
 
@@ -78,9 +79,32 @@ function pointerPart(key) {
 
 function collectMissingRequiredProperties(value, schema, issues) {
   const pending = [[value, schema, '']];
+  const reported = new Set();
+  const visited = new WeakMap();
+  let resolve;
+  let budget = 100_000;
   while (pending.length) {
     const [item, rule, pointer] = pending.pop();
     if (item === null || typeof item !== 'object' || !rule || typeof rule !== 'object') continue;
+    if (Object.hasOwn(rule, '$ref')) {
+      try {
+        resolve ??= prepareJsonSchema(schema).resolve;
+        const target = resolve(rule.$ref);
+        const seen = visited.get(item) ?? new Set();
+        if (!seen.has(target)) {
+          if (--budget < 0) {
+            issues.push({ kind: 'unsupportedSchema' });
+            return;
+          }
+          seen.add(target);
+          visited.set(item, seen);
+          pending.push([item, target, pointer]);
+        }
+      } catch {
+        issues.push({ kind: 'unsupportedSchema' });
+        return;
+      }
+    }
     if (Array.isArray(item)) {
       for (let index = item.length - 1; index >= 0; index -= 1) {
         const child = Array.isArray(rule.prefixItems) && index < rule.prefixItems.length ? rule.prefixItems[index] : rule.items;
@@ -89,11 +113,12 @@ function collectMissingRequiredProperties(value, schema, issues) {
       continue;
     }
     if (Array.isArray(rule.required)) {
-      const reported = new Set();
       for (const key of rule.required) {
-        if (typeof key !== 'string' || Object.hasOwn(item, key) || reported.has(key)) continue;
-        reported.add(key);
-        issues.push({ kind: 'missingRequiredProperty', pointer: `${pointer}/${pointerPart(key)}`, property: key });
+        if (typeof key !== 'string' || Object.hasOwn(item, key)) continue;
+        const path = `${pointer}/${pointerPart(key)}`;
+        if (reported.has(path)) continue;
+        reported.add(path);
+        issues.push({ kind: 'missingRequiredProperty', pointer: path, property: key });
       }
     }
     if (rule.properties && typeof rule.properties === 'object') {

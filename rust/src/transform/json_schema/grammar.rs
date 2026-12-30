@@ -327,6 +327,23 @@ fn combined(left: &Value, right: &Value, omit: &[&str]) -> Result<Value, String>
     if right == false {
         return Err("empty intersection".into());
     }
+    // A declaration in another schema cannot exempt a name or position here.
+    for (rule, other) in [(left, right), (right, left)] {
+        for (rest, declared) in [
+            ("additionalProperties", "properties"),
+            ("items", "prefixItems"),
+        ] {
+            if rule.get(rest).is_some_and(|value| value != true)
+                && rule.get(declared).is_none()
+                && (other[declared]
+                    .as_object()
+                    .is_some_and(|map| !map.is_empty())
+                    || other[declared].is_array())
+            {
+                return Err(format!("unsupported intersecting {rest} and {declared}"));
+            }
+        }
+    }
     let mut output = right.as_object().cloned().unwrap_or_default();
     for (key, value) in left.as_object().into_iter().flatten() {
         if omit.contains(&key.as_str()) {

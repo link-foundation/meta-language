@@ -1739,6 +1739,9 @@ in a search string, so captures select complete tokens even when their spelling
 uses multiple bytes. Productions search independently. For example, both a
 numeric range and a partial calendar date can cover `5-7`. Each reading adds
 a Semantic link whose term is `value:<kind>`, one space and a JSON value.
+A decimal such as `1.2345` retains its numeric and month-year readings.
+A singular scale word such as `thousand` can stand for one unit of that
+scale. A written zero remains zero and abbreviations require a coefficient.
 Money uses inclusive minimum and maximum amounts and an alphabetic currency
 code. Both value actions accumulate cardinal groups and multiply scaled
 integers with 18 fractional places. Inputs with more than 16 whole digits
@@ -2140,11 +2143,17 @@ content-stream order, tracking show-text operators and their fonts. A
 differences. An optional decoding step supplies linked content trees for
 Flate, ASCIIHex, ASCII85 and LZW streams. Its links point to the owning
 encoded stream data. Callers can disable the step in the parse configuration.
+The graphics state stack restores fonts across `q` and `Q`. Each form has
+its own stack. The document allows 10,000 nested form visits, 64 MiB of
+visited content including reused streams and 64 MiB of UTF-8 output.
+Exceeding a budget discards the incomplete projection and retains the source.
 
 The DOCX network retains the OPC ZIP file, links its XML parts and records
 their package relationships. It accepts stored and deflated entries and
 projects visible main, header, footer and note text in that order. Unpacked
 WordprocessingML uses the same paragraph, run, text, tab and break rules.
+Direct `w:vanish` run properties suppress text, tabs and breaks unless
+explicitly disabled. This projection does not resolve inherited styles.
 Both container readers bound decoded data at 16 MiB per payload and 64 MiB
 per document. The projection derives text from source markup and operators.
 Visual layout, glyph geometry and image recognition require other analyses.
@@ -2878,7 +2887,9 @@ the shared JSON productions into ordinary grammar rules. The native parser
 and grammar emitters consume those rules. A closed macro retains the provider
 tokens through Links interchange. Reverse conversion checks that rebuilding
 those rules reproduces the grammar, or derives a constant or enumeration
-from a finite grammar of JSON samples.
+from a finite grammar of JSON samples. Import rejects intersections that
+would change the scope of `additionalProperties` or `items` when combining
+a referenced schema or a branch with its siblings.
 
 Validation uses the recovery grammar on the original UTF-8 bytes. It checks
 completed values even when a sibling is unfinished. Each error identifies a
@@ -2901,7 +2912,11 @@ accepted values. For malformed input, the native recovery grammar bounds rule
 nesting at 192 calls in both runtimes.
 
 Closing a truncated value leaves it incomplete. With an optional JSON schema,
-the parsed value is traversed through `properties`, `items` and `prefixItems`.
+the parsed value is traversed through `properties`, `items`, `prefixItems` and
+local references. Recovery reports a missing pointer once across references
+and their siblings. An invalid reference or more than 100,000 distinct
+instance and target pairs produces `unsupportedSchema` and leaves the
+result incomplete.
 Missing `required` properties are reported by JSON Pointer and also leave the
 result incomplete. The traversal supplies no values. A separate diagnostic
 reports the longest source run of at least 256 bytes with a period of at most

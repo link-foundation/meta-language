@@ -85,3 +85,52 @@ fn json_recovery_closes_deeply_nested_objects_within_the_native_rule_limit() {
     assert_eq!(result.text, input + &"}".repeat(depth));
     assert!(!result.complete);
 }
+
+#[test]
+fn recovery_follows_references_alongside_siblings_and_through_recursive_properties() {
+    use serde_json::json;
+    let reference = json!({"$ref":"#/$defs/a~1b%20c"});
+    let options = JsonRecoveryOptions {
+        schema: Some(json!({
+            "$ref":reference["$ref"], "required":["x"],
+            "$defs":{"a/b c":{"required":["x","y"],"properties":{"children":{"items":reference}}}}
+        })),
+        ..JsonRecoveryOptions::default()
+    };
+    let result = recover_json(r#"{"children":[{},{}]}"#, &options);
+    assert!(!result.complete);
+    let pointers = result
+        .issues
+        .iter()
+        .map(|issue| match issue {
+            JsonRecoveryIssue::MissingRequiredProperty { pointer, .. } => pointer.as_str(),
+            _ => panic!("unexpected recovery issue"),
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        pointers,
+        [
+            "/x",
+            "/y",
+            "/children/0/x",
+            "/children/0/y",
+            "/children/1/x",
+            "/children/1/y"
+        ]
+    );
+    assert!(recover_json(r#"{"x":1,"y":2}"#, &options).complete);
+}
+
+#[test]
+fn recovery_refuses_unresolved_and_unguarded_references() {
+    for reference in ["#", "#/$defs/__proto__", "other.json"] {
+        let options = JsonRecoveryOptions {
+            schema: Some(serde_json::json!({"$defs":{}, "$ref":reference})),
+            ..JsonRecoveryOptions::default()
+        };
+        let result = recover_json("{}", &options);
+        assert!(!result.complete);
+        assert_eq!(result.value, Some(serde_json::json!({})));
+        assert_eq!(result.issues, [JsonRecoveryIssue::UnsupportedSchema]);
+    }
+}

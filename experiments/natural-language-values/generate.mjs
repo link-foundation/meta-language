@@ -13,8 +13,11 @@ common('R', '', '– — to до по');
 common('P', '', '-');
 common('J', '', ',');
 common('F', '', 'from от с');
-common('S', 1000, 'k к тыс тыс. thousand тысячи тысяч тысяча тысячам тысячами тысячах тысячу тысячей');
-common('Q', 1000000, 'million millions млн млн. миллион миллиона миллионов миллиону миллионам миллионом миллионами миллионе миллионах');
+common('S', 1000, 'k к тыс тыс. тысяч тысячам тысячами тысячах');
+common('Q', 1000000, 'millions млн млн. миллионов миллионам миллионами миллионах');
+// Mark singular scale words that can stand alone with an implicit coefficient of one.
+common('s', 1000, 'thousand тысяча тысячи тысяче тысячу тысячей тысячью тысячею');
+common('q', 1000000, 'million миллион миллиона миллиону миллионом миллионе');
 common('O', '', 'present now сегодня');
 for (const [code, signs] of Object.entries({
   USD: '$ dollar dollars', RUB: '₽ руб руб. рубль рублей рубля рублю рублям рублём рублем рублями рубле рублях',
@@ -83,10 +86,11 @@ add('Portuguese', 'U', 1, 'mês meses');
 
 // Rules search independently, including ambiguous readings of the same tokens.
 const small = '(?:T(?:P?W)?|[WE])';
-const cardinalGroup = '(?:[NY]|(?:WH|B)(?:A?' + small + ')?|' + small + ')';
-const thousands = cardinalGroup + '(?:S(?:A?' + cardinalGroup + ')?)?';
-const count = '(?:' + cardinalGroup + 'Q(?:A?' + thousands + ')?|' + thousands + ')';
-const date = '(?:MNJ?Y|NMY|MY|YPN|Y|D)';
+// X is both a decimal and a month.year date.
+const cardinalGroup = '(?:[NYX]|(?:WH|B)(?:A?' + small + ')?|' + small + ')';
+const thousands = '(?:(?:' + cardinalGroup + '[Ss]|s)(?:A?' + cardinalGroup + ')?|' + cardinalGroup + ')';
+const count = '(?:(?:' + cardinalGroup + '[Qq]|q)(?:A?' + thousands + ')?|' + thousands + ')';
+const date = '(?:MNJ?Y|NMY|MY|YPN|[YDX])';
 const rules = {
   number: '(' + count + ')',
   range: 'F?(' + count + ')[RP](' + count + ')',

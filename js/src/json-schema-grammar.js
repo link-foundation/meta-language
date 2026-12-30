@@ -314,6 +314,23 @@ function objectBody(schema, build, define) {
   return '"{" space ' + state(members) + (required.size ? '' : '?') + ' space "}"';
 }
 
+// These keywords exclude names or positions declared in their own schema only.
+// Moving declarations across a schema boundary would weaken the constraint.
+function combine(left, right) {
+  for (const [rule, other] of [[left, right], [right, left]]) {
+    for (const [rest, declared] of [['additionalProperties', 'properties'], ['items', 'prefixItems']]) {
+      if (Object.hasOwn(rule, rest) && rule[rest] !== true && !Object.hasOwn(rule, declared) &&
+          Object.hasOwn(other, declared) && Object.keys(other[declared]).length) {
+        unsupported('intersecting ' + rest + ' and ' + declared);
+      }
+    }
+  }
+  if (Object.keys(left).some(key => Object.hasOwn(right, key) && quote(right[key]) !== quote(left[key]))) {
+    unsupported('intersecting constraints');
+  }
+  return { ...right, ...left };
+}
+
 function domains(schema) {
   const declared = schema.type ?? types;
   return typeof declared === 'string' ? [declared] : declared;
@@ -372,16 +389,14 @@ export function schemaGrammar(schema, resolve, accepts) {
       if (entries.length === 1) return build(target);
       const { $ref, ...siblings } = rule;
       if (target === false) return impossible;
-      if (Object.keys(siblings).some(key => Object.hasOwn(target, key) && quote(target[key]) !== quote(siblings[key]))) unsupported('intersecting $ref constraints');
-      return build({ ...target, ...siblings });
+      return build(combine(siblings, target));
     }
     if (alternatives) {
       const { anyOf, oneOf, ...siblings } = rule;
       if (anyOf && oneOf) unsupported('joint anyOf and oneOf');
       const branches = alternatives.filter(item => item !== false).map(item => {
         if (entries.length === 1) return item;
-        if (Object.keys(siblings).some(key => Object.hasOwn(item, key) && quote(item[key]) !== quote(siblings[key]))) unsupported('intersecting alternatives');
-        return { ...siblings, ...item };
+        return combine(siblings, item);
       });
       if (oneOf) {
         const numeric = exclusiveNumbers(branches, value => accepts(rule, value));

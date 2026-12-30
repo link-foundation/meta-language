@@ -101,7 +101,7 @@ fn tokens(rule: &Value) -> Vec<String> {
         .collect()
 }
 
-struct Schema<'a> {
+pub(super) struct Schema<'a> {
     rules: BTreeMap<String, &'a Value>,
     matchers: BTreeMap<String, FeatureGrammarParser>,
     remaining: Cell<usize>,
@@ -123,7 +123,7 @@ struct Failure {
 }
 
 impl<'a> Schema<'a> {
-    fn new(root: &'a Value) -> Result<Self, String> {
+    pub(super) fn new(root: &'a Value) -> Result<Self, String> {
         let mut schema = Self {
             rules: BTreeMap::new(),
             matchers: BTreeMap::new(),
@@ -234,7 +234,7 @@ impl<'a> Schema<'a> {
         Ok(())
     }
 
-    fn resolve(&self, reference: &str) -> Result<&'a Value, String> {
+    pub(super) fn resolve(&self, reference: &str) -> Result<&'a Value, String> {
         let mut bytes = Vec::new();
         let mut input = reference.bytes();
         while let Some(byte) = input.next() {

@@ -21,7 +21,7 @@ function equal(left, right) {
     Object.hasOwn(right, key) && equal(left[key], right[key]));
 }
 
-function prepare(schema) {
+export function prepareJsonSchema(schema) {
   decorators ??= DecoratorSet.fromLino(readFileSync(new URL('./data/json-schema-decorators.lino', import.meta.url), 'utf8'));
   const matchers = new Map();
   const schemas = new Map();
@@ -156,7 +156,7 @@ function prepare(schema) {
 
 /** Lower a provider schema into ordinary, reusable native grammar rules. */
 export function importJsonSchema(schema) {
-  const { resolve, check } = prepare(schema);
+  const { resolve, check } = prepareJsonSchema(schema);
   return schemaGrammar(schema, resolve, (rule, value) => check(rule, value, '', null));
 }
 
@@ -185,7 +185,7 @@ const values = new Set(['invalid_value', 'string', 'object', 'array', 'number', 
  * Missing and erroneous leaves retain the exact original byte coordinates. */
 export function validateJson(text, schema) {
   if (typeof text !== 'string' || !text.isWellFormed()) throw new TypeError('expected Unicode JSON text');
-  const { check } = prepare(schema);
+  const { check } = prepareJsonSchema(schema);
   const bytes = Buffer.from(text);
   const network = new LinkNetwork();
   const errors = [];
