@@ -62,7 +62,7 @@ they are.
 | JavaScript engines | 1 | 1 | 0 | 0 |
 | npm packages | 39 | 39 | 0 | 0 |
 | Rust package settings | 9 | 9 | 0 | 0 |
-| Rust crates | 338 | 306 | 29 | 3 |
+| Rust crates | 340 | 308 | 29 | 3 |
 | Experiment manifests | 6 | 6 | 0 | 0 |
 | Downloaded generated parser sources | 5 | 5 | 0 | 0 |
 | Vendored runtime | 1 | 0 | 1 | 0 |
@@ -278,7 +278,6 @@ they are.
 | `tree-sitter-regex` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.25.0` | direct, development | `=0.25.0` | 0.25.0 (crates.io, tree-sitter-regex) | version | current |  |
 | `tree-sitter-ruby` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.23.1` | direct, runtime | `=0.23.1` | 0.23.1 (crates.io, tree-sitter-ruby) | version | current |  |
 | `tree-sitter-solidity` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `1.2.13` | direct, development | `=1.2.13` | 1.2.13 (crates.io, tree-sitter-solidity) | version | current |  |
-| `tree-sitter-swift` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.7.6` | direct, runtime | `=0.7.6` | 0.7.6 (crates.io, tree-sitter-swift) | version | current |  |
 | `tree-sitter-toml-ng` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.7.0` | direct, development | `=0.7.0` | 0.7.0 (crates.io, tree-sitter-toml-ng) | version | current |  |
 | `tree-sitter-typescript` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.23.2` | direct, development | `=0.23.2` | 0.23.2 (crates.io, tree-sitter-typescript) | version | current |  |
 | `tree-sitter-vb-dotnet` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.1.0` | direct, development | `=0.1.0` | 0.1.0 (crates.io, tree-sitter-vb-dotnet) | version | current |  |
@@ -319,6 +318,7 @@ they are.
 | `quote` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `1.0.47` | transitive |  | 1.0.47 (crates.io, quote) | version | current |  |
 | `rustversion` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `1.0.23` | transitive |  | 1.0.23 (crates.io, rustversion) | version | current |  |
 | `zmij` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `1.0.23` | transitive |  | 1.0.23 (crates.io, zmij) | version | current |  |
+| `tree-sitter-swift` | `rust/Cargo.lock` | `rust/Cargo.lock`, `rust/Cargo.toml` | `0.7.6` | direct, runtime | `=0.7.6` | 0.7.6 (crates.io, tree-sitter-swift) | version | current |  |
 | `proc-macro2` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.0.112` | transitive |  | 1.0.112 (crates.io, proc-macro2) | version | current |  |
 | `proc-macro2` | `rust/web/Cargo.lock` | `rust/web/Cargo.lock` | `1.0.112` | transitive |  | 1.0.112 (crates.io, proc-macro2) | version | current |  |
 | `anyhow` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.0.105` | transitive |  | 1.0.105 (crates.io, anyhow) | version | current |  |
@@ -480,6 +480,8 @@ they are.
 | `thiserror` | `rust/Cargo.lock` | `rust/Cargo.lock` | `2.0.24` | transitive |  | 2.0.24 (crates.io, thiserror) | version | current |  |
 | `uuid` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.30.0` | transitive |  | 1.30.0 (crates.io, uuid) | version | current |  |
 | `tokio` | `rust/Cargo.lock` | `rust/Cargo.lock` | `1.55.0` | transitive |  | 1.55.0 (crates.io, tokio) | version | current |  |
+| `adler32furious` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.1.2` | transitive |  | 0.1.2 (crates.io, adler32furious) | version | current |  |
+| `sirocco` | `rust/Cargo.lock` | `rust/Cargo.lock` | `0.4.3` | transitive |  | 0.4.3 (crates.io, sirocco) | version | current |  |
 
 ## Experiment manifests
 
@@ -557,8 +559,8 @@ they are.
 | `js/src/vendor/grammars/ocaml_interface.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.26.0` |  | derived | current |  |
 | `js/src/vendor/grammars/ocaml.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.26.0` |  | derived | current |  |
 | `js/src/vendor/grammars/ruby.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.23.1` |  | derived | current |  |
-| `js/src/vendor/grammars/swift.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.7.6` |  | derived | current |  |
 | `js/src/vendor/grammars/yaml.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.7.2` |  | derived | current |  |
+| `js/src/vendor/grammars/swift.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.7.6` |  | derived | current |  |
 | `js/oracles/grammars/dart.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.3.0` |  | derived | current |  |
 | `js/oracles/grammars/json5.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.1.1` |  | derived | current |  |
 | `js/oracles/grammars/powershell.wasm.gz` | `js/src/vendor/grammars/grammar-lock.lino` | `0.26.6` |  | derived | current |  |

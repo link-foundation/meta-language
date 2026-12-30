@@ -58,7 +58,11 @@ test('evidence plan covers every published-artifact verification exactly once', 
     cells.filter(({ requirement }) => requirement.id.startsWith('I195-ISSUE-197-'))
       .map(({ cell }) => [cell.testId, group])));
   assert.deepEqual(observedDependencyDelivery, dependencyDelivery);
-  const npmSurface = ['native-html', 'current'].map((name) =>
+  // Issue 245 adds four independently observed release scenarios to the
+  // original native HTML and current-dependency checks.
+  const npmSurface = [
+    'native-html', 'current', 'task-json', 'task-extraction', 'task-quotes', 'task-morphology',
+  ].map((name) =>
     `i195-delivery-npm-${name}-published-javascript-release-delivery`);
   const npmCells = plan.find(({ group }) => group === 'delivery:npm').cells;
   for (const testId of npmSurface) assert.ok(npmCells.some(({ cell }) => cell.testId === testId), testId);

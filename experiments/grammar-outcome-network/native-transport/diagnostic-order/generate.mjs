@@ -418,9 +418,9 @@ export function buildDiagnosticOrderFixtures(root=repository,{archive}={}) {
         manifest:'a40becaf55a6c28659c810aa02d74e3b92c92a54c67730520fc3f9449c38a535'},
     },
     {
-      before:{lock:'8b6ce4d49b8c25547a7a79795e41cef2429ba8bbc2d8e68f0102951da43d7eaf',
+      before:{lock:'ab8a6c569f9cabbfd746327f13d2657d01748887c28e8123863ee9bead117aa6',
         manifest:'dc8d81a81c8a4df84514384a71dda3bf0ee6ede184d03eeb0470ddc2208ae17c'},
-      release:{version:'3.5.1',lock:'e939fcbfc5e4b8a196ebd89506577e6a43965616ee979069ad6d98b45f58ecb2',
+      release:{version:'3.5.1',lock:'fcb975a101a468de68becfca103c1781ff1123d7f4a0fb2213017421dd3df594',
         manifest:'e7913d5cc779025b0f11817e1a8770e0c8bb39322d90c3be2d41328513bd4f9f'},
     },
   ];

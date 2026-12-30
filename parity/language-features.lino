@@ -5185,7 +5185,7 @@
 (5185: 2178 5176 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
 (5186: 5187 5192 (meta: (t: semantic) (n: 1) (term: object%20value) (lang: meta-language%20structured%20data)))
 (5187: 2161 2162 (meta: (t: semantic) (n: 1) (term: key%20value%20pair) (lang: meta-language%20structured%20data)))
-(5188: 5189 5190 5191 5182 5183 (meta: (t: semantic) (n: 1) (term: array%20value) (lang: meta-language%20structured%20data)))
+(5188: 5189 5190 5191 5182 (meta: (t: semantic) (n: 1) (term: array%20value) (lang: meta-language%20structured%20data)))
 (5189: (meta: (t: semantic) (n: 1) (term: string%20value) (def: rust%2Fsrc%2Fspan_lookup.rs) (lang: meta-language%20structured%20data)))
 (5190: (meta: (t: semantic) (n: 1) (term: string%20value) (def: rust%2Fsrc%2Fdata%2Fspan-lookup.lino) (lang: meta-language%20structured%20data)))
 (5191: (meta: (t: semantic) (n: 1) (term: string%20value) (def: rust%2Ftests%2Funit%2Fspan_lookup.rs) (lang: meta-language%20structured%20data)))

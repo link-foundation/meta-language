@@ -88,3 +88,26 @@ The release probe now prints only recognized diagnostics and the HTTP status.
   before a tagged release can provide registry evidence. The original
   [1.0.0 tag predates native HTML](../../../../../../docs/ci-cd/npm-trusted-publishing.md#publishing-versions-that-were-missed).
   A newer matching release cannot satisfy the separate historical 1.0.0 row.
+
+## Published-artifact coverage
+
+The [first tooling run](https://github.com/link-foundation/meta-language/actions/runs/52787550755/job/163394166139)
+reported 19 verifications where the test expected 15 at lines 1028–1045.
+The four additional rows use the same installed test module but have distinct
+assertions and identities. The evidence producer test now requires all four
+by name in the npm group, alongside every existing verification. It also
+checks uniqueness and the complete set of delivery groups. This check covers
+routing only. The consumer must still execute the assertions on the release.
+
+The [parity check](https://github.com/link-foundation/meta-language/actions/runs/52787550755/job/163394166669)
+at lines 799–805 found the JavaScript span fixture generator in the Rust
+evidence list. Both runtimes still consume the same data and run their own
+assertions. Only the JavaScript side cites the fixture generator.
+
+The [bulk grammar job](https://github.com/link-foundation/meta-language/actions/runs/52787550755/job/163394162625)
+could not fetch the locked dependencies at line 599. The missing Markdown
+source reports at lines 610, 627 and 644 followed that failure. Regenerating
+the workspace lock after the flate2 update added sirocco 0.4.3 and
+adler32furious 0.1.2. Both checksums match the crates.io index. The inventory
+records both dependencies. The native diagnostic fixtures cover the resulting
+lock before and after the patch version change.
