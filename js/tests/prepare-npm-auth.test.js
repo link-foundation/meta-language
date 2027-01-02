@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { recordIssue195Observations } from './support/issue-195-observations.js';
 
 import {
   SETUP_NODE_PLACEHOLDER_TOKEN,
@@ -256,7 +257,7 @@ test('a refused exchange reports the registry answer instead of a later ENEEDAUT
   assert.equal(result.claims.repository, 'link-foundation/meta-language');
 });
 
-test('an exchange failure preserves the observed 404 without logging reflected credentials or commands', async () => {
+test('an exchange failure preserves the observed 404 without logging reflected credentials or commands', async (context) => {
   const known = 'OIDC token exchange error - package not found';
   for (const body of [JSON.stringify({ error: known }), JSON.stringify({ message: ID_TOKEN }),
     JSON.stringify({ token: ID_TOKEN }), 'request-token\n::warning::unexpected']) {
@@ -268,6 +269,11 @@ test('an exchange failure preserves the observed 404 without logging reflected c
     assert.equal(JSON.stringify(result).includes(ID_TOKEN), false);
     assert.doesNotMatch(result.message, /request-token|::warning::/u);
   }
+  recordIssue195Observations({
+    requirementId: 'I195-NPM-PUBLISHER-GUIDANCE', suffix: 'behavior', runtime: 'tooling',
+    fixtureId: 'npm:publisher', fixtureFile: 'js/tests/prepare-npm-auth.test.js',
+    assertions: ['credentialsWithheld'], testName: context.name,
+  });
 });
 
 test('a run without id-token permission is reported before any request', async () => {
@@ -280,13 +286,17 @@ test('a run without id-token permission is reported before any request', async (
   assert.deepEqual(requests, []);
 });
 
-test('the documented trusted-publisher settings match the publish workflow', async () => {
+test('the documented trusted-publisher settings match the publish workflow', async (context) => {
   const { readFile } = await import('node:fs/promises');
   const settings = buildTrustedPublisherSettings('meta-language', 'link-foundation/meta-language', '.github/workflows/js.yml');
   const documentation = await readFile(new URL('../../docs/ci-cd/npm-trusted-publishing.md', import.meta.url), 'utf8');
   const workflow = await readFile(new URL('../../.github/workflows/js.yml', import.meta.url), 'utf8');
   const publishJob = workflow.slice(workflow.indexOf('\n  publish:\n'));
 
+  assert.match(settings, /for meta-language in link-foundation\/meta-language/u);
+  assert.match(settings, /Expired, recreate/u);
+  assert.match(settings, /Environment name: \(empty/u);
+  assert.match(settings, /retry the failed job on the same release tag/u);
   for (const [field, value] of [['Organization or user', 'link-foundation'], ['Repository', 'meta-language'], ['Workflow filename', 'js.yml']]) {
     assert.ok(settings.includes(`${field}: ${value}`), field);
     assert.ok(documentation.includes(`| ${field} | \`${value}\` |`), field);
@@ -294,4 +304,9 @@ test('the documented trusted-publisher settings match the publish workflow', asy
   assert.match(publishJob, /id-token: write/);
   assert.doesNotMatch(publishJob, /\n {4}environment:/);
   assert.match(publishJob, /node scripts\/prepare-npm-auth\.mjs --verify-exchange/);
+  recordIssue195Observations({
+    requirementId: 'I195-NPM-PUBLISHER-GUIDANCE', suffix: 'behavior', runtime: 'tooling',
+    fixtureId: 'npm:publisher', fixtureFile: 'js/tests/prepare-npm-auth.test.js',
+    assertions: ['publisherSettingsAndRemediation'], testName: context.name,
+  });
 });

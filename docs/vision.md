@@ -4914,6 +4914,12 @@ dependencies must pass npm audit. The release checks that npm and
 crates.io expose the same intended version and verifies its self-translation API
 through installed consumers. Trusted-publisher settings
 and the release-tag workflow are documented alongside the publishing machinery.
+Exchange failures identify the expected package, repository, workflow and empty
+environment while withholding credentials. After upload, bounded backoff covers
+cached 404s for the version and tarball independently. The latest metadata must
+contain exactly one matching record, either directly or in a singleton array.
+A read-only manual check can run the current verifier against an existing tag's
+manifest and commit without granting publish permissions or uploading again.
 
 ## Documentation consistency
 

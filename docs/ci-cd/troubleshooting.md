@@ -271,8 +271,9 @@ The publish job runs `js/scripts/prepare-npm-auth.mjs` between `setup-node` and
 
 If the job reports auth mode `oidc`, the step **Verify the trusted-publisher
 exchange** performs the exchange `npm publish` would perform and prints the
-registry's answer. A refused exchange means the trusted publisher is missing or
-does not match. The exact settings are in
+registry's answer. A 404 alone cannot identify the cause. Check for a missing,
+mismatched or expired publisher. If npm shows **Expired**, recreate the entry
+and retry the failed job on the same tag. The exact settings are in
 [npm Trusted Publishing](npm-trusted-publishing.md): organization
 `link-foundation`, repository `meta-language`, workflow filename `js.yml` (the
 bare filename, not the path) and an empty environment. Keep

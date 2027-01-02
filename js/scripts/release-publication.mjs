@@ -5,7 +5,8 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { copyFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { isDeepStrictEqual } from 'node:util';
+import { debuglog, isDeepStrictEqual } from 'node:util';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +15,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 // Same compressed package limit as rust/scripts/check-crate-size.rs.
 const maximumCrateBytes = 10 * 1024 * 1024;
 const registryUserAgent = 'meta-language release verification (https://github.com/link-foundation/meta-language)';
+const debug = debuglog('release-publication');
 
 export function releaseIdentity({ packageJson, packageLock, cargoManifest, env, commit }) {
   const section = /^\[package\]\s*\n([^]*?)(?=^\[|$(?![^]))/mu.exec(cargoManifest)?.[1] ?? '';
@@ -80,13 +82,17 @@ export async function releaseRegistryState(identity, { fetchImpl = fetch } = {})
   };
 }
 
+function verifyTarballUrl({ name, version, npmTarball }) {
+  if (npmTarball !== `https://registry.npmjs.org/${name}/-/${name}-${version}.tgz`) {
+    throw new Error(`npm returned an unexpected registry tarball for ${name}@${version}`);
+  }
+}
+
 export async function verifyReleaseProvenance(state, { fetchImpl = fetch } = {}) {
-  const { name, version, commit, crateChecksum, alreadyPublished, npmTarball, npmGitHead } = state;
+  const { name, version, commit, crateChecksum, alreadyPublished, npmGitHead } = state;
   const archiveName = `${name}-${version}`;
   if (alreadyPublished) {
-    if (npmTarball !== `https://registry.npmjs.org/${name}/-/${archiveName}.tgz`) {
-      throw new Error(`npm returned an unexpected registry tarball for ${name}@${version}`);
-    }
+    verifyTarballUrl(state);
     if (npmGitHead !== commit) {
       throw new Error(`the published npm ${name}@${version} records commit ${npmGitHead ?? '(missing)'}, expected ${commit}`);
     }
@@ -126,22 +132,38 @@ export async function verifyReleaseProvenance(state, { fetchImpl = fetch } = {})
   }
 }
 
-export async function verifyPublishedRelease(identity, {
-  fetchImpl = fetch, attempts = 12, delay = () => new Promise((resolve) => setTimeout(resolve, 5_000)),
-} = {}) {
+// Both the version and its tarball can independently cache a 404 for 300 seconds.
+// Allow 365 seconds of waits per resource. Only an explicit absence is retryable.
+async function waitForPublication(resource, lookup, { attempts = 15, delay = sleep }) {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
-    const state = await releaseRegistryState(identity, { fetchImpl });
-    if (state.alreadyPublished) return state;
-    if (attempt + 1 < attempts) await delay();
+    const result = await lookup();
+    if (result !== null) return result;
+    if (attempt + 1 < attempts) {
+      const milliseconds = Math.min(5_000 * 2 ** attempt, 30_000);
+      debug('%s returned 404 on check %d of %d, retrying in %d ms', resource, attempt + 1, attempts, milliseconds);
+      await delay(milliseconds);
+    }
   }
-  throw new Error(`npm does not serve ${identity.name}@${identity.version} after ${attempts} registry checks`);
+  throw new Error(`npm does not serve ${resource} after ${attempts} registry checks`);
+}
+
+export async function verifyPublishedRelease(identity, options = {}) {
+  return waitForPublication(`${identity.name}@${identity.version}`, async () => {
+    const state = await releaseRegistryState(identity, options);
+    return state.alreadyPublished ? state : null;
+  }, options);
 }
 
 export async function verifyLatestDependencies(manifest, runNpm) {
   const registry = ['--registry', 'https://registry.npmjs.org'];
-  const latest = JSON.parse(await runNpm([
+  const response = JSON.parse(await runNpm([
     'view', `${manifest.name}@latest`, 'version', 'dependencies', '--json', '--prefer-online', ...registry,
   ]));
+  const records = Array.isArray(response) ? response : [response];
+  const [latest] = records;
+  if (records.length !== 1 || !latest || typeof latest !== 'object' || Array.isArray(latest)) {
+    throw new Error('npm view must return exactly one latest package record');
+  }
   if (latest.version !== manifest.version || !isDeepStrictEqual(latest.dependencies, manifest.dependencies)) {
     throw new Error(`npm latest differs from the tagged package manifest: ${JSON.stringify(latest)}`);
   }
@@ -149,9 +171,20 @@ export async function verifyLatestDependencies(manifest, runNpm) {
   return latest;
 }
 
-export async function verifyPublishedNativeHtml({ name, version, npmIntegrity, npmTarball }, {
+export async function verifyPublishedNativeHtml(state, {
   run = execFileSync, manifest = JSON.parse(readFileSync(path.join(root, 'js/package.json'), 'utf8')),
+  fetchImpl = fetch, attempts, delay,
 } = {}) {
+  const { name, version, npmIntegrity, npmTarball } = state;
+  verifyTarballUrl(state);
+  await waitForPublication(`the tarball for ${name}@${version}`, async () => {
+    // Probe the same GET as npm, without downloading a second copy of the archive.
+    const response = await fetchImpl(npmTarball, { redirect: 'error', signal: AbortSignal.timeout(15_000) });
+    await response.body?.cancel();
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`npm tarball lookup failed (HTTP ${response.status})`);
+    return true;
+  }, { attempts, delay });
   const directory = await mkdtemp(path.join(tmpdir(), 'meta-language-published-html-'));
   try {
     await writeFile(path.join(directory, 'package.json'), '{"private":true}\n');

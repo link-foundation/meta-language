@@ -12,6 +12,9 @@ export const ISSUE_195_MANIFEST_SCHEMA_VERSION = 1;
 
 export const ISSUE_195_SOURCES = Object.freeze({
   issue: 'https://github.com/link-foundation/meta-language/issues/195',
+  npmPublisherRecovery: 'https://github.com/link-foundation/meta-language/issues/285',
+  npmVerificationRecovery: 'https://github.com/link-foundation/meta-language/issues/285#issuecomment-8294728210',
+  peggyReleaseToolchain: 'https://github.com/link-foundation/meta-language/issues/197#issuecomment-8236878655',
   dependencyUpgradeIssue: 'https://github.com/link-foundation/meta-language/issues/197',
   dependencyConsumerTracking: 'https://github.com/link-foundation/meta-language/issues/197#issuecomment-5887340274',
   treeSitterConsumerResolution: 'https://github.com/link-foundation/meta-language/issues/197#issuecomment-6382129935',
