@@ -105,7 +105,7 @@ jobs:
   report-assertions:
     name: Self-Translation Report Assertions
     needs: reports
-    if: ${{ !cancelled() && !inputs.verify_published_only && !inputs.external_reports && (inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true') }}
+    if: ${{ !cancelled() && !inputs.external_reports && !inputs.verify_published_only && (inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
