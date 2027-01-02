@@ -88,12 +88,25 @@ saves its verified grammar binaries for the publisher. Before staging them,
 the publisher checks the compressed and decoded files against the tagged
 manifest. This keeps compiler installation out of the npm 12 publish job.
 
+### Recovering v3.5.1
+
+On January 2, 2027, the [maintainer](https://github.com/link-foundation/meta-language/issues/285#issuecomment-8294728210)
+found the matching publisher marked **Expired** and recreated it with the
+settings above. The [second attempt](https://github.com/link-foundation/meta-language/actions/runs/52839117483/job/164814393953)
+published `meta-language@3.5.1` before verification timed out. The
+[third attempt](https://github.com/link-foundation/meta-language/actions/runs/52839117483/job/164817402916)
+skipped upload and received matching metadata in a one-element array.
+Use `npm install --ignore-scripts --save-exact meta-language@3.5.1` for this
+distribution. npm returned E404 for `meta-language@1.0.0` on that date.
+
 The published [Rust 1.0.0 release](https://github.com/link-foundation/meta-language/releases/tag/v1.0.0)
 uses commit `a79782093cae3b33606483ac9f3e1d05faf36de0`, which preceded
 the [native HTML grammar](https://github.com/link-foundation/meta-language/commit/5f723fc41).
 Replaying that release can only recover its original package contents. A
 matched release containing native HTML in both packages requires a new tag
 whose commit includes the grammar. [Issue #230](https://github.com/link-foundation/meta-language/issues/230)
+
+## Verifying a published release
 
 `js/scripts/release-publication.mjs` rejects publishing from a branch or a
 different commit. It checks the tag, requested version, npm manifest, both
@@ -103,10 +116,17 @@ downloads the non-yanked crate, checks its registry SHA-256 and requires
 npm HTTP 404 establishes that the npm artifact is absent. Authentication, network
 and server failures stop publication. After publishing, the workflow waits for
 npm to serve the same version and checks that its `gitHead` matches the release
-commit. It installs the exact registry tarball in a fresh consumer, verifies
+commit. Version metadata and the tarball can each return a cached 404 for five
+minutes. Each gets up to 15 checks, waiting 5, 10, 20 and then 30 seconds
+between attempts, for up to 365 seconds of waits per resource. Set
+`NODE_DEBUG=release-publication` to trace retries. Other errors fail immediately.
+
+It installs the exact registry tarball in a fresh consumer, verifies
 the installed version and integrity, and checks that
 `npm view meta-language@latest version dependencies` matches the tagged
-manifest. The consumer runs `npm audit --omit=dev --audit-level=low`, then
+manifest. The verifier accepts a single object or a one-element array containing
+that object. Empty or ambiguous results fail before the audit.
+The consumer runs `npm audit --omit=dev --audit-level=low`, then
 disables network access for the public API tests. These cover native HTML,
 recursive grammar parsing and emission, typed span search, and offline parsing
 of Markdown, YAML, Kotlin and Swift. They also exercise schema validation and
@@ -117,6 +137,18 @@ An already published version runs this verification without requesting a
 publish credential. Registry presence alone does not establish the downstream
 delivery requirements. The post-merge evidence jobs must still install and
 test the published artifacts.
+
+A retry on an old tag uses its original verifier. To check the current npm
+release with a corrected verifier, dispatch the read-only job from the ref
+containing the correction. For example, while 3.5.1 is latest, after merge run
+
+```bash
+gh workflow run js.yml --ref main -f verify_published_only=true -f release_version=3.5.1
+```
+
+The job compares the published artifacts with the manifest and commit from
+`v3.5.1`. It has read-only access, runs the audit and offline tests, and skips
+the publish job. A newer latest version will fail the comparison.
 
 ## Reference
 

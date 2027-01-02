@@ -89,7 +89,14 @@ test('a third required generated slice keeps every command and feedback producer
   ];
   const thirdSlice = "matrix.generated_slice == 'third'";
   assert.deepEqual(checks.steps.filter(step => step.text.includes(thirdSlice)).map(step => step.name), moved);
-  const previousHeader = checks.header.replace(extraCell, '').replace(extraLabel, '');
+  // The manual, read-only npm verifier has no build. Check its exact guard
+  // on both jobs before comparing the ordinary schedule with the timeout run.
+  function ordinaryHeader(job) {
+    const guard = '    if: ${{ !cancelled() && !inputs.verify_published_only }}\n';
+    assert.equal(job.header.split(guard).length, 2);
+    return job.header.replace(guard, '    if: ${{ !cancelled() }}\n');
+  }
+  const previousHeader = ordinaryHeader(checks).replace(extraCell, '').replace(extraLabel, '');
   const rawCheckoutSetup = [
     '          # Keep commit ancestry for fresh merge simulation and fetch old blobs on demand.',
     "          filter: ${{ matrix.group == 'source-model-raw' && 'blob:none' || '' }}",
@@ -120,7 +127,7 @@ test('a third required generated slice keeps every command and feedback producer
     'the schedule preserves every original command, setup step, artifact and predicate');
   const aggregate = jobs.find(job => job.id === 'test');
   const gate = aggregate.steps.find(step => step.name === 'Require every JavaScript test group');
-  const pausedGate = aggregate.header + gate.text;
+  const pausedGate = ordinaryHeader(aggregate) + gate.text;
   assert.equal(createHash('sha256').update(pausedGate).digest('hex'),
     '98d8cd21a9d83a75d6ec835ab5927cb3425472d397b5f6be30a36823a4b21ffb');
   const activeGate = pausedGate

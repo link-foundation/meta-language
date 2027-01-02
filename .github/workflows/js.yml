@@ -26,6 +26,11 @@ on:
         type: boolean
         required: false
         default: false
+      verify_published_only:
+        description: 'Check an existing release with this verifier without publishing (requires release_version)'
+        type: boolean
+        required: false
+        default: false
       release_version:
         description: 'Expected package version (optional safety check)'
         required: false
@@ -54,7 +59,7 @@ jobs:
   # ci.yml supplies its existing parallel shards and validates them separately.
   reports:
     name: Self-Translation Report (${{ matrix.shard }}/8)
-    if: ${{ (inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true') && !inputs.external_reports }}
+    if: ${{ !inputs.verify_published_only && (inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true') && !inputs.external_reports }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -100,7 +105,7 @@ jobs:
   report-assertions:
     name: Self-Translation Report Assertions
     needs: reports
-    if: ${{ !cancelled() && !inputs.external_reports && (inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true') }}
+    if: ${{ !cancelled() && !inputs.verify_published_only && !inputs.external_reports && (inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -141,6 +146,7 @@ jobs:
   # suite in one process. scripts/test-groups.mjs fails when a test file is in
   # no group or in more than one.
   tests:
+    if: ${{ !inputs.verify_published_only }}
     name: JavaScript Tests (${{ matrix.group }}, ${{ matrix.partition }}/${{ matrix.shards || 1 }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -291,7 +297,7 @@ jobs:
   translation-test-feedback:
     name: Translation Test Feedback
     needs: tests
-    if: ${{ (inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true') && (!cancelled()) }}
+    if: ${{ !inputs.verify_published_only && (inputs.automated_translation || vars.META_LANGUAGE_AUTOMATED_TRANSLATION == 'true') && (!cancelled()) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     concurrency:
@@ -361,7 +367,7 @@ jobs:
   package-checks:
     name: JavaScript Package Checks (${{ matrix.group }})${{ matrix.generated_slice == 'second' && ' / second' || matrix.generated_slice == 'third' && ' / third' || '' }}
     needs: [tests, report-assertions]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !inputs.verify_published_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -1597,7 +1603,7 @@ jobs:
   test:
     name: JavaScript Package
     needs: [tests, report-assertions, package-checks, translation-test-feedback]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !inputs.verify_published_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -1713,12 +1719,67 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: node scripts/clean-caches.mjs --event ci-teardown
 
+  verify-published:
+    name: Verify existing npm release
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_published_only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            js/scripts/release-publication.mjs
+            js/tests/downstream-native-html.test.js
+            js/tests/support/deny-consumer-network.mjs
+            /scripts/
+            /js/package.json
+            /js/src/
+          sparse-checkout-cone-mode: false
+
+      - name: Read the tagged manifest and commit
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/v${{ inputs.release_version }}
+          path: tagged
+          persist-credentials: false
+          sparse-checkout: js/package.json
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.1
+
+      - name: Check provenance, audit and run the offline consumer
+        env:
+          REQUESTED_VERSION: ${{ inputs.release_version }}
+        run: |
+          npm install -g npm@12
+          node --input-type=module <<'NODE'
+          import { execFileSync } from 'node:child_process';
+          import manifest from './tagged/js/package.json' with { type: 'json' };
+          import { verifyPublishedRelease, verifyReleaseProvenance, verifyPublishedNativeHtml } from './js/scripts/release-publication.mjs';
+          const { name, version } = manifest;
+          if (name !== 'meta-language' || version !== process.env.REQUESTED_VERSION) throw new Error('Unexpected tagged package');
+          const commit = execFileSync('git', ['-C', 'tagged', 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+          const state = await verifyPublishedRelease({ name, version, commit });
+          await verifyReleaseProvenance(state);
+          await verifyPublishedNativeHtml(state, { manifest });
+          console.log(state);
+          NODE
+
+      - name: Clean regenerable caches
+        if: ${{ !cancelled() && hashFiles('scripts/clean-caches.mjs') != '' }}
+        run: node scripts/clean-caches.mjs --event ci-teardown
+
   publish:
     name: Publish npm Package
     needs: test
     if: |
       !cancelled() && needs.test.result == 'success' && (
-        (github.event_name == 'workflow_dispatch' && !inputs.external_reports) ||
+        (github.event_name == 'workflow_dispatch' && !inputs.external_reports && !inputs.verify_published_only) ||
         (github.event_name == 'release' && github.event.action == 'published')
       )
     runs-on: ubuntu-latest

@@ -259,12 +259,14 @@ export async function verifyTrustedPublishing({
 export function buildTrustedPublisherSettings(packageName, repository, workflow) {
   const [owner, name] = repository.split('/');
   return [
+    `Check the trusted publisher for ${packageName} in ${repository}. If npm marks it Expired, recreate it with these settings.`,
     `npmjs.com > ${packageName} > Settings > Trusted Publisher > GitHub Actions:`,
     `  Organization or user: ${owner}`,
     `  Repository: ${name}`,
     `  Workflow filename: ${path.basename(workflow)}`,
     '  Environment name: (empty; the publish job declares no environment)',
     '  Allowed actions: direct npm publish enabled (staging alone is insufficient)',
+    'After checking the settings, retry the failed job on the same release tag.',
   ].join('\n');
 }
 

@@ -19,7 +19,7 @@ export const ISSUE_195_SOURCE_REGISTER_PATH = 'parity/issue-195-sources.json';
 export const ISSUE_195_SOURCE_REGISTER_SCHEMA_VERSION = 1;
 
 const REPOSITORY = 'link-foundation/meta-language';
-export const TRACKED_ISSUES = Object.freeze([195, 197, 199, 224, 230, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 248, 256, 257, 279]);
+export const TRACKED_ISSUES = Object.freeze([195, 197, 199, 224, 230, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 248, 256, 257, 279, 285]);
 export const TRACKED_PULL_REQUESTS = Object.freeze([196, 201, 226, 246, 247, 249, 250, 251, 253, 255, 258]);
 const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -329,6 +329,15 @@ export function appendDependencyUpgradeSources(register, sources) {
     ['dependencyPullRequestCiPause', 7127808977, 'comment', 'Pause Windows, macOS and automated translation checks',
       'Retain Windows and macOS jobs and bring the automated translation pause into the dependency upgrade',
       ['I195-ISSUE-197-CI-PLATFORMS', 'I195-AUTOMATED-TRANSLATION-PAUSE-']],
+    ['peggyReleaseToolchain', 8236878655, 'comment', 'Grammar generation with the refreshed parser pair',
+      'Test Peggy 5.1.1, @peggyjs/from-mem 4.0.2, source-map-generator 2.0.8 and links-notation 0.36.0 and deliver the refreshed parser pair',
+      ['I195-ISSUE-197-PEGGY', 'I195-ISSUE-197-NPM-CONSUMER', 'I195-ISSUE-197-NPM-PUBLISHED']],
+    ['npmPublisherRecovery', 285, 'issue', 'Restore npm publication for v3.5.1',
+      'Identify the trusted publisher settings safely, document the available version and verify a clean installed consumer',
+      ['I195-NPM-PUBLISHER-GUIDANCE', 'I195-DELIVERY-NPM-CURRENT-PUBLISHED']],
+    ['npmVerificationRecovery', 8294728210, 'comment', 'Verify npm metadata after registry propagation',
+      'Accept either single-record format, reject ambiguity and real mismatches, back off on visibility delays and finish verification',
+      ['I195-NPM-LATEST-RECORD', 'I195-NPM-VISIBILITY', 'I195-DELIVERY-NPM-CURRENT-PUBLISHED']],
   ];
   const reviewedKeys = new Set(reviewed.map(([key]) => key));
   const retained = register.requirementSources.filter(({ key }) => !reviewedKeys.has(key));
